@@ -307,14 +307,14 @@
       "  return smoothstep(0.055, 0.0, d) * twinkle * (h - 0.86) * 6.5;" +
       "}" +
       "float cirrusBand(vec2 p, float y0, float drift, float freq, float width){" +
-      "  float x = p.x + drift;" +
-      "  float wave = sin(x * freq) * 0.032 + sin(x * freq * 2.1 + 1.4) * 0.014;" +
+      "  float x = p.x - drift;" +
+      "  float wave = sin(x * freq) * 0.030 + sin(x * freq * 2.1 + 1.4) * 0.013;" +
       "  float band = exp(-pow((p.y - y0 - wave) / width, 2.0));" +
       "  float breakMask = 0.45 + 0.55 * sin(x * 1.45 + y0 * 9.0);" +
       "  return band * clamp(breakMask, 0.0, 1.0);" +
       "}" +
       "float moteLayer(vec2 p, float drift, float speed){" +
-      "  vec2 q = p * 7.8 + vec2(drift * 2.2, -drift * 0.35);" +
+      "  vec2 q = p * 7.8 + vec2(-drift * 2.4, drift * 0.22);" +
       "  vec2 gv = fract(q) - 0.5;" +
       "  vec2 id = floor(q);" +
       "  float h = hash21(id);" +
@@ -360,71 +360,85 @@
       "  col += vec3(0.88, 0.44, 0.42) * exp(-pow((uv.y - 0.22) * 4.2, 2.0)) * warmVis * 0.12;" +
       "" +
       "  /* High-altitude subtle aurora / upper-atmosphere limb veil at stratosphere edge */" +
-      "  float curtain = sin(p.x * 4.5 + u_drift * 0.45) * 0.045;" +
+      "  float curtain = sin(p.x * 4.5 - u_drift * 0.45) * 0.045;" +
       "  float upperLimb = exp(-pow((uv.y - (0.76 + curtain)) * 3.6, 2.0)) * exp(-pow((p.x - 0.08) * 0.95, 2.0));" +
       "  col += mix(vec3(0.22, 0.84, 0.75), vec3(0.38, 0.62, 0.98), uv.y) * upperLimb * a3 * 0.22;" +
       "" +
       "  /* Subtle horizon refraction from hovered or opened work card */" +
       "  col += u_accent * exp(-length(p - vec2(0.08, -0.44) - m * 0.06) * 1.65) * 0.16;" +
       "" +
-      "  /* Stratospheric Starfield (emerges naturally as air thins above 4,200m) */" +
+      "  /* Stratospheric Starfield (drifts subtly left -> right as cloud flies left) */" +
       "  float starMask = smoothstep(0.36, 0.92, alt) * smoothstep(0.24, 0.86, uv.y);" +
       "  if (starMask > 0.005) {" +
-      "    float s1 = starLayer(p + vec2(u_drift * 0.025, 0.0), 11.5, u_time);" +
-      "    float s2 = starLayer(p + vec2(u_drift * 0.012, 0.4), 19.5, u_time * 0.8);" +
+      "    float s1 = starLayer(p - vec2(u_drift * 0.025, 0.0), 11.5, u_time);" +
+      "    float s2 = starLayer(p - vec2(u_drift * 0.012, -0.4), 19.5, u_time * 0.8);" +
       "    col += vec3(0.86, 0.92, 1.0) * (s1 * 0.78 + s2 * 0.46) * starMask;" +
       "  }" +
       "" +
-      "  /* Plane 1: Silky High-Altitude Cirrus Wind Ribbons (gliding right -> left) */" +
+      "  /* Plane 1: Silky High-Altitude Cirrus Wind Ribbons (streaming LEFT -> RIGHT) */" +
       "  vec3 cirrusTint = mix(vec3(0.56, 0.72, 0.90), vec3(0.96, 0.80, 0.62), warmVis * 0.7);" +
       "  float cir1 = cirrusBand(p - m * 0.015, 0.30 - alt * 0.10, u_drift * 0.42, 2.3, 0.055);" +
       "  float cir2 = cirrusBand(p - m * 0.022, 0.04 - alt * 0.16, u_drift * 0.58, 1.85, 0.070);" +
       "  col += cirrusTint * (cir1 * 0.048 + cir2 * 0.042) * (0.55 + spd * 0.75);" +
       "" +
-      "  /* Plane 2: 3-Cloud Mid-Altitude Cloud Deck (glides left & sinks as you climb!) */" +
+      "  /* Plane 2: 3-Cloud Mid-Altitude Cloud Deck (streams LEFT -> RIGHT & sinks as you climb!) */" +
       "  vec3 deckCol = mix(vec3(0.46, 0.60, 0.78), vec3(0.94, 0.78, 0.62), warmVis * 0.66);" +
       "  float span = max(2.2, asp * 1.45 + 1.0);" +
       "" +
-      "  float xA = span * 0.5 - mod(u_drift * 0.52 + 0.35, span);" +
+      "  float xA = -span * 0.5 + mod(u_drift * 0.52 + 0.35, span);" +
       "  vec2 farA = vec2(xA, 0.20 - alt * 0.27 + u_scroll * 0.06) - m * 0.024;" +
       "  float dFarA = cloudLocal((p - farA) / 1.38) * 1.38;" +
       "  col += deckCol * exp(-max(0.0, dFarA) * 11.5) * (0.11 + a1 * 0.04);" +
       "" +
-      "  float xB = span * 0.5 - mod(u_drift * 0.78 + 1.45, span);" +
+      "  float xB = -span * 0.5 + mod(u_drift * 0.78 + 1.45, span);" +
       "  vec2 farB = vec2(xB, -0.04 - alt * 0.24 + u_scroll * 0.08) - m * 0.036;" +
       "  float dFarB = cloudLocal((p - farB) / 1.15) * 1.15;" +
       "  col += mix(deckCol, vec3(0.84, 0.90, 0.98), 0.25) * exp(-max(0.0, dFarB) * 12.0) * (0.095 + spd * 0.035);" +
       "" +
-      "  float xC = span * 0.5 - mod(u_drift * 0.96 + 2.25, span);" +
+      "  float xC = -span * 0.5 + mod(u_drift * 0.96 + 2.25, span);" +
       "  vec2 farC = vec2(xC, -0.26 - alt * 0.22 + u_scroll * 0.10) - m * 0.048;" +
       "  float dFarC = cloudLocal((p - farC) / 1.68) * 1.68;" +
       "  col += mix(deckCol, u_accent, 0.16) * exp(-max(0.0, dFarC) * 10.0) * 0.085;" +
       "" +
-      "  /* High-altitude pinpoint ice/air motes gliding past */" +
+      "  /* High-altitude pinpoint ice/air motes streaming LEFT -> RIGHT */" +
       "  col += vec3(0.88, 0.94, 1.0) * moteLayer(p, u_drift, spd);" +
       "" +
-      "  /* Plane 3: Hero Sculpted Wind-Up Cloud (dual-harmonic buoyancy + aerodynamic pitch) */" +
-      "  float xAnchor = mix(asp * 0.16, 0.37, wide) - spd * 0.022;" +
+      "  /* Plane 3: Hero Sculpted Wind-Up Cloud (flies LEFT propelled by right-tail butterfly blades!) */" +
+      "  float xAnchor = mix(asp * 0.14, 0.34, wide) - spd * 0.036;" +
       "  float yAnchor = mix(0.355, 0.215, wide) + u_scroll * 0.16 + alt * 0.048;" +
       "  float floatY = sin(u_time * 0.44) * (0.010 + alt * 0.005) + sin(u_time * 0.93 + 1.2) * (0.003 + spd * 0.002);" +
-      "  float driftX = cos(u_time * 0.26) * 0.009 + sin(u_time * 0.61) * 0.003;" +
+      "  float driftX = cos(u_time * 0.26) * 0.008 + sin(u_time * 0.61) * 0.003;" +
       "  vec2 cc = vec2(xAnchor + driftX, yAnchor + floatY) - m * (0.024 + wide * 0.024);" +
       "  float clScale = mix(0.50, 1.04, wide);" +
       "  vec2 cpRaw = (p - cc) / clScale;" +
       "  vec2 cp = rot2(u_pitch) * cpRaw;" +
       "  float vis = mix(0.84, 0.97, wide);" +
       "" +
-      "  /* Silky Slipstream Wake trailing softly to the left while cruising */" +
-      "  float wakeX = -cpRaw.x - 0.12;" +
-      "  if (wakeX > 0.0 && spd > 0.03) {" +
-      "    float wakeFade = exp(-wakeX * 4.2) * smoothstep(0.0, 0.09, wakeX);" +
-      "    float w1 = sin(wakeX * 14.0 - u_drift * 5.5) * 0.009;" +
-      "    float w2 = sin(wakeX * 11.0 - u_drift * 4.8 + 1.9) * 0.011;" +
-      "    float s1 = exp(-pow((cpRaw.y - (0.028 + w1)) * 46.0, 2.0));" +
-      "    float s2 = exp(-pow((cpRaw.y - (-0.044 + w2)) * 42.0, 2.0));" +
-      "    vec3 wakeCol = mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.86, 0.64), warmVis * 0.65);" +
-      "    col += wakeCol * (s1 * 0.16 + s2 * 0.13) * wakeFade * smoothstep(0.04, 0.65, spd);" +
+      "  /* 3D Double-Helix Propeller Vortex Slipstream corkscrewing RIGHT off the butterfly blades! */" +
+      "  float wx = cp.x - 0.212;" +
+      "  if (wx > -0.015 && spd > 0.025) {" +
+      "    float wxPos = max(0.0, wx);" +
+      "    float rad = 0.044 * (1.0 + wxPos * 1.15);" +
+      "    float ph1 = wxPos * 23.0 + u_keyAngle;" +
+      "    float ph2 = ph1 + 3.1415926;" +
+      "    float y1 = -0.013 + sin(ph1) * rad;" +
+      "    float y2 = -0.013 + sin(ph2) * rad;" +
+      "    float z1 = cos(ph1);" +
+      "    float z2 = cos(ph2);" +
+      "    float invW = 1.0 / (0.0075 + wxPos * 0.038);" +
+      "    float h1 = exp(-pow((cp.y - y1) * invW, 2.0)) * (0.48 + 0.52 * max(-0.4, z1));" +
+      "    float h2 = exp(-pow((cp.y - y2) * invW, 2.0)) * (0.48 + 0.52 * max(-0.4, z2));" +
+      "    float tube = exp(-pow((cp.y + 0.013) / (rad * 1.25), 2.0)) * 0.16;" +
+      "    float env = smoothstep(-0.012, 0.030, wx) * exp(-wxPos * 2.85) * smoothstep(0.025, 0.45, spd);" +
+      "    vec3 colAmber = mix(vec3(0.98, 0.80, 0.48), vec3(0.84, 0.92, 1.0), smoothstep(0.0, 0.35, wxPos));" +
+      "    vec3 colCoral = mix(vec3(0.96, 0.58, 0.46), vec3(0.72, 0.88, 1.0), smoothstep(0.0, 0.35, wxPos));" +
+      "    vec3 colTube = mix(vec3(0.68, 0.84, 0.98), vec3(0.98, 0.84, 0.62), warmVis * 0.55);" +
+      "    col += (colAmber * h1 * 0.36 + colCoral * h2 * 0.32 + colTube * tube) * env;" +
       "  }" +
+      "" +
+      "  /* Subtle translucent propeller-disc motion blur right behind the spinning blades */" +
+      "  float propDisc = exp(-pow((cp.x - 0.212) * 52.0, 2.0)) * exp(-pow((cp.y + 0.013) * 16.5, 2.0));" +
+      "  col += vec3(0.98, 0.78, 0.50) * propDisc * smoothstep(0.06, 0.75, spd) * 0.26;" +
       "" +
       "  /* Barometric Wind-Click Ripple expanding calmly from the key socket */" +
       "  if (u_pulse > 0.001 && u_pulse < 0.999) {" +
@@ -443,7 +457,7 @@
       "  col += vec3(0.98, 0.80, 0.50) * ringInner * haloMask * 0.18;" +
       "  col += vec3(0.46, 0.86, 1.0) * ringOuter * haloMask * 0.17;" +
       "" +
-      "  /* Machined horizontal butterfly wind-up key with 3D cosine foreshortening */" +
+      "  /* Machined horizontal butterfly wind-up key = dual-function tail propeller */" +
       "  float ca = cos(u_keyAngle);" +
       "  float sa = sin(u_keyAngle);" +
       "  float kw = max(0.010, abs(ca) * 0.031);" +
@@ -503,7 +517,7 @@
       "  float clMask = smoothstep(aa * 1.15, -aa * 1.15, clD);" +
       "  col = mix(col, clShade * (0.91 + alt * 0.06), clMask * vis);" +
       "" +
-      "  /* Plane 4: Ultra-subtle Foreground Mist Filament sweeping past while gliding */" +
+      "  /* Plane 4: Ultra-subtle Foreground Mist Filament streaming LEFT -> RIGHT */" +
       "  float fgWisp = cirrusBand(p - m * 0.075, 0.16 - alt * 0.06, u_drift * 1.52, 1.35, 0.042);" +
       "  col += mix(vec3(0.75, 0.86, 0.98), vec3(1.0, 0.88, 0.72), warmVis * 0.5) * fgWisp * smoothstep(0.15, 0.85, spd) * 0.042;" +
       "" +
@@ -614,7 +628,7 @@
       var py = 1.0 - clientY / h - 0.5;
       var mx = (ptr.x - 0.5) * asp;
       var my = 1.0 - ptr.y - 0.5;
-      var xAnchor = mix(asp * 0.16, 0.37, wide) - airSpeed * 0.022;
+      var xAnchor = mix(asp * 0.14, 0.34, wide) - airSpeed * 0.036;
       var yAnchor = mix(0.355, 0.215, wide) + scrollVal * 0.16 + altitude * 0.048;
       var ccx = xAnchor - mx * (0.024 + wide * 0.024);
       var ccy = yAnchor - my * (0.024 + wide * 0.024);
@@ -668,7 +682,7 @@
       if (springEnergy < 2.92) {
         springEnergy = Math.min(3.0, springEnergy + 1.0);
       }
-      holdTimer = 0.65;
+      holdTimer = 0.52;
       crankTarget += Math.PI;
       pulseProgress = 0.002;
 
@@ -752,13 +766,13 @@
       crankVel += (16.0 * (crankTarget - crankAngle) - 9.0 * crankVel) * dt;
       crankAngle += crankVel * dt;
 
-      /* Physical escapement unwind: releases stored energy gradually (~42s full cycle) */
+      /* Physical escapement unwind: spins tail butterfly propeller & sheds 3D vortex wake */
       if (holdTimer > 0) {
         holdTimer = Math.max(0, holdTimer - dt);
       } else if (springEnergy > 0.0005) {
         var release = Math.min(springEnergy, (0.048 + 0.024 * springEnergy) * dt);
         springEnergy -= release;
-        unwindAngle -= release * 4.2;
+        unwindAngle -= (1.8 + 4.8 * (springEnergy / 3.0)) * dt;
       } else {
         springEnergy = 0;
       }
