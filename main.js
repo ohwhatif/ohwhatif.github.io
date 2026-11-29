@@ -32,10 +32,10 @@
         "日常背後的小字，查給你看——把公開帳本做成 90 秒互動頁。",
       lifeOrigin:
         "每天掏錢、簽約、看新聞，背後其實都有公開法規和統計帳本，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？第一批快整理好了，先留個位置。",
-      psychTitle: "心理",
-      psychSummary: "拆解那些「明知道，卻還是做了」的日常心理。",
+      psychTitle: "心理與關係",
+      psychSummary: "不填量表、不貼標籤，30 秒把看不見的狀態變成畫面。",
       psychOrigin:
-        "很多時候卡住不是因為不懂道理，而是腦袋同時開了太多視窗，連自己都講不清楚在煩什麼。如果有一個不給雞湯、也不急著教人怎麼做的頁面，單純幫你把一團念頭慢慢攤平來看呢？",
+        "現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？",
       musicTitle: "音樂",
       musicSummary: "原創曲子與聲音實驗，開著網頁就能直接放。",
       musicOrigin:
@@ -46,7 +46,7 @@
         "現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。",
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 不追蹤",
       metaDescription:
-        "OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」：已上線 Nordic Aurora Radar｜極光即時雷達，即將推出生活成分表，以及心理、音樂與小遊戲的手記與實驗。"
+        "OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」：已上線 Nordic Aurora Radar｜極光即時雷達，即將推出生活成分表，以及心理與關係、音樂與小遊戲的手記與實驗。"
     },
     en: {
       skipLink: "Skip to main content",
@@ -74,10 +74,11 @@
         "The fine print behind everyday life—90-second interactive public ledgers.",
       lifeOrigin:
         "Every everyday bill, label, and headline has public rules and real numbers behind it—just buried in fine print nobody has time to dig through. What if someone checked the public ledger first and turned it into a quiet, ad-free interactive read you can finish in 90 seconds? The first batch is nearly ready.",
-      psychTitle: "Psychology",
-      psychSummary: "Short notes on why our brains do what they do.",
+      psychTitle: "Psychology & Relations",
+      psychSummary:
+        "No quizzes or clinical labels—30 quiet seconds to make an unseen state tangible.",
       psychOrigin:
-        "Most stuck moments aren't about lacking advice—your head just has too many tabs open at once. What if a page didn't preach or diagnose, and simply helped you lay a tangled thought flat on the table?",
+        "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite—stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
       musicTitle: "Music",
       musicSummary:
         "Original tracks and sound experiments—hit play right in the browser.",

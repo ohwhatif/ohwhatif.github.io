@@ -9,7 +9,7 @@
 ## Upcoming Works & Origin Notes
 
 - **生活成分表 / Life Ingredients** *(Coming Soon)*: Interactive 90-second public-ledger reads looking up the fine print behind everyday life—ad-free and login-free.
-- **心理 / Psychology**: Short notes and calm browser pages for laying tangled everyday thoughts flat without preaching.
+- **心理與關係 / Psychology & Relations**: Non-medical, zero-log 30-second interactive tools for turning an unseen inner or shared state into something tangible—then sending you back to real life.
 - **音樂 / Music**: Original browser-playable loops and sound experiments built to explore harmony by ear.
 - **小遊戲 / Mini-Games**: Three-minute browser games with no logins, no streaks, and no ads.
 
