@@ -1,19 +1,19 @@
 (function () {
   "use strict";
 
-  var SKY_PHASES = {
-    "zh-Hant": ["極夜", "破曉", "高空", "黃昏"],
-    en: ["Polar Night", "First Light", "High Sky", "Dusk"]
+  var ALTITUDE_LAYERS = {
+    "zh-Hant": ["低空靜止", "對流層", "雲海之上", "平流層邊緣"],
+    en: ["Resting Low", "Troposphere", "Above Clouds", "Stratosphere"]
   };
 
   var COPY = {
     "zh-Hant": {
       skipLink: "跳至主要內容",
       langGroupLabel: "切換語言",
+      windTriggerLabel: "幫天空裡的發條雲上發條",
       heroTagline: "轉兩圈，放它自己飄。",
       heroStory:
-        "這裡收集幾個生活裡冒出來的「如果⋯⋯」。不用急，幫這朵雲轉一下發條，慢慢看每個點子是怎麼長出來的。",
-      windBtn: "幫雲轉一下發條",
+        "收集生活裡冒出來的「如果⋯⋯」。點一下天上那朵雲，幫它上兩圈發條。",
       liveSectionLabel: "正在天上飄的作品",
       liveSectionHint: "點擊下方可收合這朵雲的起心動念",
       liveBadge: "已上線",
@@ -51,10 +51,10 @@
     en: {
       skipLink: "Skip to main content",
       langGroupLabel: "Switch language",
+      windTriggerLabel: "Wind the cloud in the sky",
       heroTagline: "Wind it twice. Let it drift.",
       heroStory:
-        "A quiet sky for stray \u201cwhat if\u201d thoughts from everyday life. Give the cloud a turn, and read how each little tool came to be.",
-      windBtn: "Wind the cloud",
+        "A quiet sky for stray \u201cwhat if\u201d thoughts from everyday life. Tap the cloud above to wind it twice, and let it drift.",
       liveSectionLabel: "Already in the sky",
       liveSectionHint: "Read the note behind how this started",
       liveBadge: "Live",
@@ -95,8 +95,9 @@
   };
 
   var currentLang = "zh-Hant";
-  var skyPhaseIndex = 0;
-  var windTurns = 0;
+  var meterLastText = "";
+  var meterLastTicks = -1;
+  var meterLastTurnClass = 0;
 
   function detectInitialLanguage() {
     try {
@@ -111,19 +112,41 @@
     return navLang && navLang.indexOf("zh") !== 0 ? "en" : "zh-Hant";
   }
 
-  function updatePhaseReadout() {
-    var labels = SKY_PHASES[currentLang] || SKY_PHASES["zh-Hant"];
-    var labelEl = document.getElementById("sky-phase-label");
-    if (labelEl) {
-      labelEl.textContent = labels[skyPhaseIndex % labels.length];
+  function formatMeters(m) {
+    return m.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " m";
+  }
+
+  function updateAltitudeUI(altitude, springEnergy, forceRefresh) {
+    var layers = ALTITUDE_LAYERS[currentLang] || ALTITUDE_LAYERS["zh-Hant"];
+    var meters = Math.round((400 + altitude * 8100) / 50) * 50;
+    var layerIdx = 0;
+    if (altitude >= 0.78) layerIdx = 3;
+    else if (altitude >= 0.44) layerIdx = 2;
+    else if (altitude >= 0.14) layerIdx = 1;
+
+    var text = formatMeters(meters) + " · " + layers[layerIdx];
+    if (forceRefresh || text !== meterLastText) {
+      meterLastText = text;
+      var readout = document.getElementById("altitude-readout");
+      if (readout) readout.textContent = text;
     }
-    var dots = document.querySelectorAll(".phase-dot");
-    for (var i = 0; i < dots.length; i += 1) {
-      dots[i].classList.toggle("is-active", i === skyPhaseIndex);
+
+    var filledTicks = Math.min(3, Math.ceil(springEnergy - 0.08));
+    if (filledTicks < 0) filledTicks = 0;
+    if (forceRefresh || filledTicks !== meterLastTicks) {
+      meterLastTicks = filledTicks;
+      var ticks = document.querySelectorAll(".tension-tick");
+      for (var i = 0; i < ticks.length; i += 1) {
+        ticks[i].classList.toggle("is-filled", i < filledTicks);
+      }
+      var trigger = document.getElementById("wind-trigger");
+      if (trigger) {
+        trigger.classList.toggle("is-active", filledTicks > 0);
+      }
     }
   }
 
-  function applyLanguage(lang) {
+  function applyLanguage(lang, skyCtrl) {
     currentLang = COPY[lang] ? lang : "zh-Hant";
     var dict = COPY[currentLang];
     document.documentElement.lang = currentLang;
@@ -141,6 +164,11 @@
       langGroup.setAttribute("aria-label", dict.langGroupLabel);
     }
 
+    var windTrigger = document.getElementById("wind-trigger");
+    if (windTrigger && dict.windTriggerLabel) {
+      windTrigger.setAttribute("aria-label", dict.windTriggerLabel);
+    }
+
     var metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc && dict.metaDescription) {
       metaDesc.setAttribute("content", dict.metaDescription);
@@ -152,13 +180,23 @@
       buttons[j].setAttribute("aria-pressed", btnLang === currentLang ? "true" : "false");
     }
 
-    updatePhaseReadout();
+    if (skyCtrl) {
+      var st = skyCtrl.getState();
+      updateAltitudeUI(st.altitude, st.energy, true);
+    } else {
+      updateAltitudeUI(0, 0, true);
+    }
   }
 
   /* ============================================================
-     0-Raymarch Pure-GLSL Wind-Up Cloud Sky Engine
-     Strict CSP (zero inline styles, zero third-party deps),
-     DPR-capped, overdamped springs (zeta = 1.25), IGN dithering.
+     0-Raymarch Pure-GLSL Atmospheric Optics & Clockwork Physics
+     - Winding stores elastic potential energy (0..3 turns)
+     - Releasing unwinds the key counter-clockwise via escapement
+     - Released energy drives buoyancy lift (400m -> 8,500m) and
+       integrated upper-air jet drift (continuous velocity)
+     - Sky color follows real altitude Rayleigh + horizon optics,
+       22-deg high-altitude ice-crystal halo, & stratospheric stars
+     - Strict CSP: zero inline styles, zero third-party deps
      ============================================================ */
   function initWindUpSky() {
     var canvas = document.getElementById("sky-canvas");
@@ -181,15 +219,22 @@
       "precision highp float;" +
       "uniform vec2 u_res;" +
       "uniform float u_time;" +
+      "uniform float u_drift;" +
       "uniform vec2 u_ptr;" +
       "uniform float u_scroll;" +
-      "uniform float u_wind;" +
-      "uniform vec3 u_skyA;" +
-      "uniform vec3 u_skyB;" +
+      "uniform float u_alt;" +
+      "uniform float u_energy;" +
+      "uniform float u_keyAngle;" +
+      "uniform float u_hover;" +
       "uniform vec3 u_accent;" +
       "" +
       "float ign(vec2 xy){" +
       "  return fract(52.9829189 * fract(dot(xy, vec2(0.06711056, 0.00583715))));" +
+      "}" +
+      "float hash21(vec2 p){" +
+      "  p = fract(p * vec2(234.34, 435.345));" +
+      "  p += dot(p, p + 34.23);" +
+      "  return fract(p.x * p.y);" +
       "}" +
       "float sdRBox(vec2 p, vec2 b, float r){" +
       "  vec2 d = abs(p) - b + r;" +
@@ -199,14 +244,32 @@
       "  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);" +
       "  return mix(b, a, h) - k * h * (1.0 - h);" +
       "}" +
-      "float cloudSdf(vec2 p, float s){" +
-      "  vec2 q = p / s;" +
+      "float cloudLocal(vec2 q){" +
       "  float c1 = length(q - vec2(-0.088, -0.016)) - 0.072;" +
       "  float c2 = length(q - vec2(-0.006, 0.036)) - 0.098;" +
       "  float c3 = length(q - vec2(0.094, -0.014)) - 0.066;" +
       "  float d = smin(smin(c1, c2, 0.032), c3, 0.032);" +
-      "  d = max(d, -(q.y + 0.072));" +
-      "  return d * s;" +
+      "  return max(d, -(q.y + 0.072));" +
+      "}" +
+      "float starLayer(vec2 p, float scale, float t){" +
+      "  vec2 gv = fract(p * scale) - 0.5;" +
+      "  vec2 id = floor(p * scale);" +
+      "  float h = hash21(id);" +
+      "  if (h < 0.86) return 0.0;" +
+      "  vec2 offs = vec2(fract(h * 19.3) - 0.5, fract(h * 47.7) - 0.5) * 0.62;" +
+      "  float d = length(gv - offs);" +
+      "  float twinkle = 0.65 + 0.35 * sin(t * (1.4 + fract(h * 13.0) * 2.2) + h * 40.0);" +
+      "  return smoothstep(0.055, 0.0, d) * twinkle * (h - 0.86) * 6.5;" +
+      "}" +
+      "float moteLayer(vec2 p, float drift, float alt){" +
+      "  vec2 q = p * 8.5 + vec2(-drift * 1.9, -drift * 0.72);" +
+      "  vec2 gv = fract(q) - 0.5;" +
+      "  vec2 id = floor(q);" +
+      "  float h = hash21(id);" +
+      "  if (h < 0.85) return 0.0;" +
+      "  vec2 offs = vec2(fract(h * 31.1) - 0.5, fract(h * 17.7) - 0.5) * 0.62;" +
+      "  float d = length(gv - offs);" +
+      "  return smoothstep(0.036, 0.0, d) * smoothstep(0.12, 0.60, alt) * 0.24;" +
       "}" +
       "" +
       "void main(){" +
@@ -214,69 +277,150 @@
       "  float asp = u_res.x / max(1.0, u_res.y);" +
       "  vec2 p = vec2((uv.x - 0.5) * asp, uv.y - 0.5);" +
       "  vec2 m = vec2((u_ptr.x - 0.5) * asp, (1.0 - u_ptr.y) - 0.5);" +
-      "  float t = u_time;" +
-      "" +
-      "  /* Serene twilight sky depth */" +
-      "  vec3 col = mix(vec3(0.038, 0.049, 0.074), vec3(0.062, 0.080, 0.122), uv.y);" +
-      "  col += u_skyA * exp(-length(p - vec2(0.46, 0.24) + m * 0.08) * 1.85) * 0.24;" +
-      "  col += u_skyB * exp(-length(p - vec2(-0.54, 0.14) + m * 0.11) * 1.95) * 0.16;" +
-      "  col += u_accent * exp(-length(p - vec2(0.24, -0.18) - m * 0.09) * 1.9) * 0.15;" +
-      "" +
-      "  /* Distant soft companion cloud wisps (far Z-layer for sky depth) */" +
-      "  float driftFar = sin(t * 0.07) * 0.06;" +
-      "  vec2 farA = vec2(-0.48 + driftFar, 0.26 + u_scroll * 0.06) - m * 0.03;" +
-      "  float dFarA = cloudSdf(p - farA, 1.35);" +
-      "  col += mix(u_skyB, vec3(0.75, 0.84, 0.96), 0.55) * exp(-max(0.0, dFarA) * 11.0) * 0.07;" +
-      "" +
-      "  vec2 farB = vec2(0.06 - driftFar * 0.8, -0.34 + u_scroll * 0.09) - m * 0.045;" +
-      "  float dFarB = cloudSdf(p - farB, 1.55);" +
-      "  col += mix(u_skyA, vec3(0.72, 0.84, 0.96), 0.5) * exp(-max(0.0, dFarB) * 10.0) * 0.06;" +
-      "" +
-      "  /* Main sculptural Wind-Up Cloud: framed cleanly on both desktop and mobile */" +
+      "  float alt = clamp(u_alt, 0.0, 1.0);" +
+      "  float en = clamp(u_energy, 0.0, 1.0);" +
       "  float wide = smoothstep(0.62, 1.08, asp);" +
+      "" +
+      "  /* 1. Physically-grounded Altitude Atmospheric Gradient */" +
+      "  float a1 = smoothstep(0.0, 0.36, alt);" +
+      "  float a2 = smoothstep(0.30, 0.70, alt);" +
+      "  float a3 = smoothstep(0.64, 1.0, alt);" +
+      "" +
+      "  vec3 zen0 = vec3(0.036, 0.049, 0.082);" +
+      "  vec3 zen1 = vec3(0.042, 0.105, 0.215);" +
+      "  vec3 zen2 = vec3(0.035, 0.078, 0.175);" +
+      "  vec3 zen3 = vec3(0.018, 0.028, 0.078);" +
+      "  vec3 zenith = mix(mix(mix(zen0, zen1, a1), zen2, a2), zen3, a3);" +
+      "" +
+      "  vec3 hor0 = vec3(0.068, 0.105, 0.168);" +
+      "  vec3 hor1 = vec3(0.105, 0.228, 0.368);" +
+      "  vec3 hor2 = vec3(0.175, 0.238, 0.355);" +
+      "  vec3 hor3 = vec3(0.085, 0.168, 0.285);" +
+      "  vec3 horizon = mix(mix(mix(hor0, hor1, a1), hor2, a2), hor3, a3);" +
+      "" +
+      "  vec3 col = mix(horizon, zenith, smoothstep(0.02, 0.96, uv.y));" +
+      "" +
+      "  /* Sunlit scattering band emerging above the cloud deck (5,200m+) */" +
+      "  float sunBand = exp(-pow((uv.y - (0.38 - alt * 0.14)) * 3.4, 2.0));" +
+      "  float warmVis = a2 * (1.0 - a3 * 0.35);" +
+      "  col += vec3(0.92, 0.62, 0.38) * sunBand * warmVis * 0.24;" +
+      "  col += vec3(0.88, 0.44, 0.42) * exp(-pow((uv.y - 0.22) * 4.2, 2.0)) * warmVis * 0.12;" +
+      "" +
+      "  /* High-altitude subtle aurora / upper-atmosphere limb veil at stratosphere edge */" +
+      "  float curtain = sin(p.x * 4.5 + u_drift * 0.45) * 0.045;" +
+      "  float upperLimb = exp(-pow((uv.y - (0.76 + curtain)) * 3.6, 2.0)) * exp(-pow((p.x - 0.08) * 0.95, 2.0));" +
+      "  col += mix(vec3(0.22, 0.84, 0.75), vec3(0.38, 0.62, 0.98), uv.y) * upperLimb * a3 * 0.22;" +
+      "" +
+      "  /* Subtle horizon refraction from hovered work card */" +
+      "  col += u_accent * exp(-length(p - vec2(0.08, -0.44) - m * 0.06) * 1.65) * 0.15;" +
+      "" +
+      "  /* 2. Stratospheric Starfield (emerges naturally as air thins above 4,200m) */" +
+      "  float starMask = smoothstep(0.36, 0.92, alt) * smoothstep(0.24, 0.86, uv.y);" +
+      "  if (starMask > 0.005) {" +
+      "    float s1 = starLayer(p + vec2(u_drift * 0.015, 0.0), 11.5, u_time);" +
+      "    float s2 = starLayer(p + vec2(u_drift * 0.008, 0.4), 19.5, u_time * 0.8);" +
+      "    col += vec3(0.86, 0.92, 1.0) * (s1 * 0.78 + s2 * 0.46) * starMask;" +
+      "  }" +
+      "" +
+      "  /* 3. Parallax Companion Cloud Decks (physically drop below you as you climb!) */" +
+      "  float wrapA = mod(u_drift * 0.24 + 1.2, 2.6) - 1.3;" +
+      "  vec2 farA = vec2(wrapA, 0.22 - alt * 0.26 + u_scroll * 0.06) - m * 0.025;" +
+      "  float dFarA = cloudLocal((p - farA) / 1.45) * 1.45;" +
+      "  vec3 deckCol = mix(vec3(0.45, 0.58, 0.76), vec3(0.92, 0.76, 0.60), warmVis * 0.62);" +
+      "  col += deckCol * exp(-max(0.0, dFarA) * 12.5) * (0.095 + a1 * 0.035);" +
+      "" +
+      "  float wrapB = mod(-u_drift * 0.16 + 0.6, 2.8) - 1.4;" +
+      "  vec2 farB = vec2(wrapB, -0.22 - alt * 0.22 + u_scroll * 0.09) - m * 0.04;" +
+      "  float dFarB = cloudLocal((p - farB) / 1.75) * 1.75;" +
+      "  col += mix(deckCol, u_accent, 0.18) * exp(-max(0.0, dFarB) * 10.5) * 0.075;" +
+      "" +
+      "  /* High-altitude subtle pinpoint ice/air motes */" +
+      "  col += vec3(0.88, 0.94, 1.0) * moteLayer(p, u_drift, alt);" +
+      "" +
+      "  /* 4. Hero Sculpted Wind-Up Cloud (position mirrors JS hit-test) */" +
       "  float xAnchor = mix(asp * 0.16, 0.37, wide);" +
-      "  float yAnchor = mix(0.355, 0.22, wide) + u_scroll * 0.16;" +
-      "  float floatY = sin(t * 0.36) * 0.010 + sin(u_wind * 1.57) * 0.007;" +
-      "  float driftX = cos(t * 0.21) * 0.009;" +
-      "  vec2 cc = vec2(xAnchor + driftX, yAnchor + floatY) - m * (0.028 + wide * 0.025);" +
+      "  float yAnchor = mix(0.355, 0.215, wide) + u_scroll * 0.16 + alt * 0.045;" +
+      "  float floatY = sin(u_time * (0.34 + alt * 0.35)) * (0.008 + alt * 0.005);" +
+      "  float driftX = cos(u_time * 0.20) * 0.007;" +
+      "  vec2 cc = vec2(xAnchor + driftX, yAnchor + floatY) - m * (0.024 + wide * 0.024);" +
       "  float clScale = mix(0.50, 1.04, wide);" +
       "  vec2 cp = (p - cc) / clScale;" +
-      "  float vis = mix(0.76, 0.94, wide);" +
+      "  float vis = mix(0.84, 0.97, wide);" +
       "" +
-      "  /* Machined horizontal butterfly wind-up key with smooth cosine foreshortening */" +
-      "  float angle = u_wind * 3.1415926 + t * 0.18;" +
-      "  float kw = max(0.010, abs(cos(angle)) * 0.030);" +
+      "  /* 22-degree Ice-Crystal Atmospheric Corona Halo at High Altitude */" +
+      "  float haloR = length(cp - vec2(0.01, 0.01));" +
+      "  float haloMask = smoothstep(0.45, 0.95, alt);" +
+      "  float ringInner = exp(-pow((haloR - 0.265) * 20.0, 2.0));" +
+      "  float ringOuter = exp(-pow((haloR - 0.285) * 15.0, 2.0));" +
+      "  col += vec3(0.98, 0.80, 0.50) * ringInner * haloMask * 0.18;" +
+      "  col += vec3(0.46, 0.86, 1.0) * ringOuter * haloMask * 0.17;" +
+      "" +
+      "  /* Machined horizontal butterfly wind-up key with 3D cosine foreshortening */" +
+      "  float ca = cos(u_keyAngle);" +
+      "  float sa = sin(u_keyAngle);" +
+      "  float kw = max(0.010, abs(ca) * 0.031);" +
       "  float stem = sdRBox(cp - vec2(0.155, -0.014), vec2(0.048, 0.013), 0.006);" +
       "  float wTop = sdRBox(cp - vec2(0.212, 0.032), vec2(kw, 0.042), 0.013);" +
       "  float wBot = sdRBox(cp - vec2(0.212, -0.058), vec2(kw, 0.042), 0.013);" +
       "  float keyD = min(stem, min(wTop, wBot)) * clScale;" +
       "" +
-      "  /* Soft atmospheric backlight halo behind the cloud */" +
-      "  float clD = cloudSdf(p - cc, clScale);" +
-      "  col += mix(u_skyA, vec3(0.62, 0.80, 0.98), 0.45) * exp(-max(0.0, clD) * 7.8) * 0.26;" +
-      "  col += vec3(0.95, 0.72, 0.38) * exp(-max(0.0, keyD) * 14.5) * 0.22;" +
+      "  /* Atmospheric cloud halo & stored spring-energy key radiance */" +
+      "  float clLocalD = cloudLocal(cp);" +
+      "  float clD = clLocalD * clScale;" +
+      "  vec3 clBackGlow = mix(vec3(0.42, 0.68, 0.94), vec3(0.96, 0.76, 0.48), warmVis * 0.78);" +
+      "  col += clBackGlow * exp(-max(0.0, clD) * 7.0) * (0.21 + alt * 0.16 + u_hover * 0.07);" +
+      "  col += vec3(0.98, 0.74, 0.38) * exp(-max(0.0, keyD) * 14.0) * (0.16 + en * 0.24 + u_hover * 0.14);" +
       "" +
-      "  /* Draw wind-up key behind cloud edge with crisp AA */" +
-      "  float aa = 0.0018;" +
-      "  vec3 keyColTop = mix(vec3(0.96, 0.76, 0.40), vec3(0.99, 0.90, 0.62), smoothstep(-0.02, 0.03, cp.y));" +
-      "  vec3 keyColBot = vec3(0.94, 0.49, 0.39);" +
-      "  col = mix(col, vec3(0.80, 0.54, 0.32), smoothstep(aa, -aa, stem * clScale) * 0.88 * vis);" +
-      "  col = mix(col, keyColTop, smoothstep(aa, -aa, wTop * clScale) * 0.94 * vis);" +
-      "  col = mix(col, keyColBot, smoothstep(aa, -aa, wBot * clScale) * 0.92 * vis);" +
+      "  /* Render machined anodized wind-up key with rotating metallic specular */" +
+      "  float aa = 0.0017;" +
+      "  float sheen = 0.5 + 0.5 * sa;" +
+      "  vec3 stemCol = mix(vec3(0.72, 0.48, 0.28), vec3(0.92, 0.68, 0.42), smoothstep(-0.025, 0.0, cp.y));" +
+      "  vec3 keyColTop = mix(vec3(0.93, 0.70, 0.34), vec3(1.0, 0.92, 0.66), clamp(smoothstep(-0.01, 0.06, cp.y) * 0.65 + sheen * 0.45 + u_hover * 0.2, 0.0, 1.0));" +
+      "  vec3 keyColBot = mix(vec3(0.86, 0.42, 0.34), vec3(0.99, 0.66, 0.48), clamp((1.0 - sheen) * 0.55 + u_hover * 0.2, 0.0, 1.0));" +
+      "  col = mix(col, stemCol, smoothstep(aa, -aa, stem * clScale) * 0.90 * vis);" +
+      "  col = mix(col, keyColTop, smoothstep(aa, -aa, wTop * clScale) * 0.96 * vis);" +
+      "  col = mix(col, keyColBot, smoothstep(aa, -aa, wBot * clScale) * 0.94 * vis);" +
       "" +
-      "  /* Draw sculpted backlit frosted-pearl cloud with recessed key socket */" +
-      "  float clMask = smoothstep(aa * 1.15, -aa * 1.15, clD);" +
-      "  float rim = smoothstep(0.014, 0.0, abs(clD + 0.004)) * smoothstep(-0.06, 0.08, cp.y - cp.x * 0.4);" +
+      "  /* 5. C-Infinity Smooth Gaussian Metaball 3D Studio Cloud Shading (ZERO creases!) */" +
+      "  vec2 d1 = cp - vec2(-0.084, -0.016);" +
+      "  vec2 d2 = cp - vec2(-0.006, 0.032);" +
+      "  vec2 d3 = cp - vec2(0.088, -0.014);" +
+      "  float g1 = 0.78 * exp(-dot(d1, d1) / 0.0062);" +
+      "  float g2 = 1.08 * exp(-dot(d2, d2) / 0.0108);" +
+      "  float g3 = 0.70 * exp(-dot(d3, d3) / 0.0054);" +
+      "  vec2 domeGrad = -(d1 * (g1 / 0.0031) + d2 * (g2 / 0.0054) + d3 * (g3 / 0.0027));" +
+      "  /* Soft plush pillow normal: gentle slope + silky rounded bottom cushion */" +
+      "  float botRoll = smoothstep(-0.032, -0.074, cp.y);" +
+      "  vec3 N = normalize(vec3(-domeGrad.x * 0.048, -domeGrad.y * 0.048 - botRoll * 0.45, 0.86));" +
+      "  vec3 L = normalize(vec3(-0.46, 0.72, 0.54));" +
+      "  float diff = clamp(dot(N, L), 0.0, 1.0);" +
+      "  float fresnel = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0);" +
+      "" +
+      "  vec3 shadowBase = mix(vec3(0.38, 0.49, 0.65), vec3(0.48, 0.54, 0.70), a1);" +
+      "  shadowBase = mix(shadowBase, vec3(0.54, 0.50, 0.62), warmVis * 0.42);" +
+      "  vec3 litBase = mix(vec3(0.90, 0.95, 1.0), vec3(1.0, 0.94, 0.84), warmVis * 0.76);" +
+      "  vec3 clShade = mix(shadowBase, litBase, smoothstep(0.14, 0.94, diff));" +
+      "" +
+      "  /* Subsurface edge translucency + sunlit crest rim */" +
+      "  float sss = exp(-max(0.0, -clLocalD) * 24.0) * smoothstep(-0.055, 0.08, cp.y - cp.x * 0.30);" +
+      "  vec3 rimTint = mix(vec3(0.90, 0.96, 1.0), vec3(1.0, 0.87, 0.64), warmVis * 0.88);" +
+      "  clShade += rimTint * (sss * 0.26 + fresnel * 0.14);" +
+      "" +
+      "  /* Warm internal stored-energy radiance near the spring socket when wound */" +
+      "  float coreDist = length((cp - vec2(0.115, -0.012)) * vec2(1.0, 1.15));" +
+      "  float springPulse = 0.88 + 0.12 * sin(u_time * 2.6);" +
+      "  clShade += vec3(0.99, 0.74, 0.38) * exp(-coreDist * 9.0) * en * springPulse * 0.36;" +
+      "" +
+      "  /* Recessed machined key socket shadow */" +
       "  vec2 sockP = (cp - vec2(0.146, -0.014)) / vec2(0.010, 0.022);" +
-      "  float socket = smoothstep(1.15, 0.55, length(sockP));" +
-      "  vec3 clShade = mix(vec3(0.46, 0.58, 0.74), vec3(0.93, 0.97, 1.0), clamp((cp.y + 0.08) * 5.2 - cp.x * 1.1, 0.0, 1.0));" +
-      "  clShade = mix(clShade, u_skyA * 1.05, 0.14);" +
-      "  clShade = mix(clShade, vec3(0.20, 0.27, 0.38), socket * 0.52);" +
-      "  clShade += vec3(1.0) * rim * 0.24;" +
-      "  col = mix(col, clShade * 0.88, clMask * vis);" +
+      "  float socket = smoothstep(1.15, 0.52, length(sockP));" +
+      "  clShade = mix(clShade, vec3(0.16, 0.22, 0.32), socket * 0.56);" +
       "" +
-      "  /* Gentle tone curve + IGN anti-banding dither */" +
-      "  col = col / (1.0 + col * 0.32);" +
+      "  float clMask = smoothstep(aa * 1.15, -aa * 1.15, clD);" +
+      "  col = mix(col, clShade * (0.91 + alt * 0.06), clMask * vis);" +
+      "" +
+      "  /* Filmic gentle tone curve + IGN anti-banding dither */" +
+      "  col = col / (1.0 + col * 0.28);" +
       "  col += (ign(gl_FragCoord.xy) - 0.5) / 255.0 * 2.2;" +
       "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);" +
       "}";
@@ -305,21 +449,15 @@
     var locs = {
       res: gl.getUniformLocation(prog, "u_res"),
       time: gl.getUniformLocation(prog, "u_time"),
+      drift: gl.getUniformLocation(prog, "u_drift"),
       ptr: gl.getUniformLocation(prog, "u_ptr"),
       scroll: gl.getUniformLocation(prog, "u_scroll"),
-      wind: gl.getUniformLocation(prog, "u_wind"),
-      skyA: gl.getUniformLocation(prog, "u_skyA"),
-      skyB: gl.getUniformLocation(prog, "u_skyB"),
+      alt: gl.getUniformLocation(prog, "u_alt"),
+      energy: gl.getUniformLocation(prog, "u_energy"),
+      keyAngle: gl.getUniformLocation(prog, "u_keyAngle"),
+      hover: gl.getUniformLocation(prog, "u_hover"),
       accent: gl.getUniformLocation(prog, "u_accent")
     };
-
-    /* 4 Serene Twilight Sky Moods cycled gently by winding the cloud */
-    var PHASE_PALETTES = [
-      { a: [0.23, 0.84, 0.75], b: [0.33, 0.56, 0.96] }, /* Polar Night (Teal / Cobalt) */
-      { a: [0.94, 0.52, 0.42], b: [0.94, 0.72, 0.36] }, /* First Light (Coral / Amber) */
-      { a: [0.34, 0.60, 0.96], b: [0.26, 0.78, 0.74] }, /* High Sky (Cobalt / Aqua) */
-      { a: [0.94, 0.72, 0.36], b: [0.88, 0.46, 0.44] }  /* Dusk (Amber / Rose) */
-    ];
 
     var WORK_ACCENTS = [
       [0.23, 0.84, 0.75], /* Aurora (#3ad6be) */
@@ -328,6 +466,7 @@
       [0.33, 0.56, 0.96], /* Music (#5590f5) */
       [0.94, 0.72, 0.35]  /* Mini-Games (#f0b758) */
     ];
+    var BASE_HORIZON_TINT = [0.22, 0.42, 0.68];
 
     var prefersReduced =
       window.matchMedia &&
@@ -337,14 +476,57 @@
     var ptr = { x: 0.62, y: 0.34, vx: 0, vy: 0 };
     var targetScroll = 0;
     var scrollVal = 0;
-    var targetWind = 0;
-    var windVal = 0;
-    var windVel = 0;
     var focusWork = -1;
+    var curAcc = BASE_HORIZON_TINT.slice();
 
-    var curA = PHASE_PALETTES[0].a.slice();
-    var curB = PHASE_PALETTES[0].b.slice();
-    var curAcc = [0.35, 0.62, 0.86];
+    /* Physical clockwork mainspring & buoyancy state */
+    var springEnergy = 0.0; /* 0..3 turns */
+    var holdTimer = 0.0;
+    var altitude = 0.0;     /* 0..1 normalized (400m..8,500m) */
+    var altVel = 0.0;
+    var crankTarget = 0.0;
+    var crankAngle = 0.0;
+    var crankVel = 0.0;
+    var unwindAngle = 0.0;
+    var driftPhase = 0.0;
+    var hoverTarget = 0.0;
+    var hoverVal = 0.0;
+    var isHoveringCloud = false;
+
+    function smoothstep(e0, e1, x) {
+      var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function mix(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function isInteractiveTarget(target) {
+      if (!target || !target.closest) return false;
+      return Boolean(
+        target.closest("a, button, summary, details, .featured-cloud, .cloud-card, header, footer")
+      );
+    }
+
+    function hitTestCloud(clientX, clientY) {
+      var w = Math.max(1, window.innerWidth);
+      var h = Math.max(1, window.innerHeight);
+      var asp = w / h;
+      var wide = smoothstep(0.62, 1.08, asp);
+      var px = (clientX / w - 0.5) * asp;
+      var py = 1.0 - clientY / h - 0.5;
+      var mx = (ptr.x - 0.5) * asp;
+      var my = 1.0 - ptr.y - 0.5;
+      var xAnchor = mix(asp * 0.16, 0.37, wide);
+      var yAnchor = mix(0.355, 0.215, wide) + scrollVal * 0.16 + altitude * 0.045;
+      var ccx = xAnchor - mx * (0.024 + wide * 0.024);
+      var ccy = yAnchor - my * (0.024 + wide * 0.024);
+      var clScale = mix(0.50, 1.04, wide);
+      var lx = (px - ccx) / clScale;
+      var ly = (py - ccy) / clScale;
+      return lx >= -0.20 && lx <= 0.28 && ly >= -0.13 && ly <= 0.18;
+    }
 
     function resize() {
       var dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2.0);
@@ -361,19 +543,57 @@
       resize();
       gl.uniform2f(locs.res, canvas.width, canvas.height);
       gl.uniform1f(locs.time, elapsedSec);
+      gl.uniform1f(locs.drift, driftPhase);
       gl.uniform2f(locs.ptr, ptr.x, ptr.y);
       gl.uniform1f(locs.scroll, scrollVal);
-      gl.uniform1f(locs.wind, windVal);
-      gl.uniform3f(locs.skyA, curA[0], curA[1], curA[2]);
-      gl.uniform3f(locs.skyB, curB[0], curB[1], curB[2]);
+      gl.uniform1f(locs.alt, altitude);
+      gl.uniform1f(locs.energy, Math.min(1.0, springEnergy / 3.0));
+      gl.uniform1f(locs.keyAngle, crankAngle + unwindAngle);
+      gl.uniform1f(locs.hover, hoverVal);
       gl.uniform3f(locs.accent, curAcc[0], curAcc[1], curAcc[2]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    function windOnce() {
+      if (springEnergy < 2.92) {
+        springEnergy = Math.min(3.0, springEnergy + 1.0);
+      }
+      holdTimer = 0.65;
+      crankTarget += Math.PI;
+
+      meterLastTurnClass = (meterLastTurnClass + 1) % 4;
+      var trigger = document.getElementById("wind-trigger");
+      if (trigger) {
+        trigger.classList.remove("is-turn-1", "is-turn-2", "is-turn-3");
+        if (meterLastTurnClass === 1) trigger.classList.add("is-turn-1");
+        else if (meterLastTurnClass === 2) trigger.classList.add("is-turn-2");
+        else if (meterLastTurnClass === 3) trigger.classList.add("is-turn-3");
+      }
+
+      if (prefersReduced) {
+        altitude = Math.pow(springEnergy / 3.0, 0.86);
+        crankAngle = crankTarget;
+        updateAltitudeUI(altitude, springEnergy, false);
+        draw(1.2);
+      }
     }
 
     window.addEventListener("pointermove", function (e) {
       targetPtr.x = Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth)));
       targetPtr.y = Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)));
+      var over = !isInteractiveTarget(e.target) && hitTestCloud(e.clientX, e.clientY);
+      hoverTarget = over ? 1.0 : 0.0;
+      if (over !== isHoveringCloud) {
+        isHoveringCloud = over;
+        document.body.classList.toggle("is-cloud-hover", over);
+      }
     }, { passive: true });
+
+    window.addEventListener("click", function (e) {
+      if (!isInteractiveTarget(e.target) && hitTestCloud(e.clientX, e.clientY)) {
+        windOnce();
+      }
+    });
 
     window.addEventListener("scroll", function () {
       var maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -407,7 +627,7 @@
       var dt = Math.min(0.05, Math.max(0.001, (now - last) * 0.001));
       last = now;
 
-      /* Overdamped pointer & wind-up springs (zeta = 1.25, zero overshoot) */
+      /* Overdamped pointer parallax spring (zeta = 1.25) */
       var w2 = 3.24;
       var z2w = 4.5;
       ptr.vx += (w2 * (targetPtr.x - ptr.x) - z2w * ptr.vx) * dt;
@@ -415,31 +635,47 @@
       ptr.x += ptr.vx * dt;
       ptr.y += ptr.vy * dt;
 
-      windVel += (4.8 * (targetWind - windVal) - 5.4 * windVel) * dt;
-      windVal += windVel * dt;
+      /* Mechanical winding crank spring (crisp clockwise torque, zero overshoot) */
+      crankVel += (16.0 * (crankTarget - crankAngle) - 9.0 * crankVel) * dt;
+      crankAngle += crankVel * dt;
+
+      /* Physical escapement unwind: releases stored energy gradually (~42s full cycle) */
+      if (holdTimer > 0) {
+        holdTimer = Math.max(0, holdTimer - dt);
+      } else if (springEnergy > 0.0005) {
+        var release = Math.min(springEnergy, (0.048 + 0.024 * springEnergy) * dt);
+        springEnergy -= release;
+        unwindAngle -= release * 4.2;
+      } else {
+        springEnergy = 0;
+      }
+
+      /* Decisive yet calm buoyancy & vertical lift spring (overdamped, ~1.2s climb) */
+      var targetAlt = Math.pow(springEnergy / 3.0, 0.86);
+      altVel += (6.2 * (targetAlt - altitude) - 5.4 * altVel) * dt;
+      altitude = Math.max(0, Math.min(1, altitude + altVel * dt));
+
+      /* Continuous wind-speed integration (no phase jumps when velocity shifts) */
+      var windSpeed = 0.036 + 0.34 * altitude + 0.05 * Math.min(1.0, Math.abs(crankVel));
+      driftPhase += windSpeed * dt;
 
       scrollVal += (targetScroll - scrollVal) * Math.min(1, dt * 4.0);
+      hoverVal += (hoverTarget - hoverVal) * Math.min(1, dt * 7.5);
 
-      var pal = PHASE_PALETTES[skyPhaseIndex % PHASE_PALETTES.length];
-      var accTarget = focusWork >= 0 ? WORK_ACCENTS[focusWork] : pal.b;
-      var lerpRate = Math.min(1, dt * 1.8);
+      var accTarget = focusWork >= 0 ? WORK_ACCENTS[focusWork] : BASE_HORIZON_TINT;
+      var lerpRate = Math.min(1, dt * 2.2);
       for (var c = 0; c < 3; c += 1) {
-        curA[c] += (pal.a[c] - curA[c]) * lerpRate;
-        curB[c] += (pal.b[c] - curB[c]) * lerpRate;
         curAcc[c] += (accTarget[c] - curAcc[c]) * lerpRate;
       }
 
+      updateAltitudeUI(altitude, springEnergy, false);
       draw((now - t0) * 0.001);
       rafId = window.requestAnimationFrame(tick);
     }
 
     function startLoop() {
       if (prefersReduced) {
-        var pal = PHASE_PALETTES[skyPhaseIndex % PHASE_PALETTES.length];
-        curA = pal.a.slice();
-        curB = pal.b.slice();
-        curAcc = pal.b.slice();
-        windVal = targetWind;
+        updateAltitudeUI(altitude, springEnergy, true);
         draw(1.2);
         return;
       }
@@ -463,11 +699,9 @@
     startLoop();
 
     return {
-      windOnce: function () {
-        targetWind += 1.0;
-        if (prefersReduced) {
-          startLoop();
-        }
+      windOnce: windOnce,
+      getState: function () {
+        return { altitude: altitude, energy: springEnergy };
       }
     };
   }
@@ -491,32 +725,22 @@
   }
 
   function init() {
-    applyLanguage(detectInitialLanguage());
+    var skyCtrl = initWindUpSky();
+    applyLanguage(detectInitialLanguage(), skyCtrl);
 
     var langBtns = document.querySelectorAll("[data-lang]");
     for (var i = 0; i < langBtns.length; i += 1) {
       langBtns[i].addEventListener("click", function (event) {
         var nextLang = event.currentTarget.getAttribute("data-lang");
         if (nextLang && Object.prototype.hasOwnProperty.call(COPY, nextLang)) {
-          applyLanguage(nextLang);
+          applyLanguage(nextLang, skyCtrl);
         }
       });
     }
 
-    var skyCtrl = initWindUpSky();
-
-    var windBtn = document.getElementById("wind-btn");
-    if (windBtn) {
-      windBtn.addEventListener("click", function () {
-        windTurns = (windTurns + 1) % 4;
-        skyPhaseIndex = (skyPhaseIndex + 1) % 4;
-
-        windBtn.classList.remove("is-turn-1", "is-turn-2", "is-turn-3");
-        if (windTurns === 1) windBtn.classList.add("is-turn-1");
-        else if (windTurns === 2) windBtn.classList.add("is-turn-2");
-        else if (windTurns === 3) windBtn.classList.add("is-turn-3");
-
-        updatePhaseReadout();
+    var windTrigger = document.getElementById("wind-trigger");
+    if (windTrigger) {
+      windTrigger.addEventListener("click", function () {
         if (skyCtrl) skyCtrl.windOnce();
       });
     }

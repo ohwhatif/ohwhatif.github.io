@@ -261,85 +261,77 @@ main {
   text-wrap: pretty;
 }
 
-.wind-bar {
-  margin-top: 10px;
+.sky-instrument {
+  margin-top: 8px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
 }
 
-.wind-btn {
+.altitude-meter {
   appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(240, 183, 88, 0.34);
-  background: rgba(18, 25, 39, 0.68);
-  color: var(--ink-primary);
-  font-family: var(--font-sans);
-  font-size: 0.84375rem;
-  font-weight: 500;
+  gap: 11px;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.765625rem;
+  letter-spacing: 0.03em;
   cursor: pointer;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  transition:
-    transform 280ms var(--ease-calm),
-    border-color 260ms var(--ease-calm),
-    background-color 260ms var(--ease-calm);
+  border-radius: 6px;
+  transition: color 240ms var(--ease-calm), opacity 240ms var(--ease-calm);
 }
 
-.wind-btn:hover {
-  transform: translateY(-1px);
-  border-color: rgba(240, 183, 88, 0.62);
-  background: rgba(24, 33, 50, 0.8);
+.altitude-meter:hover {
+  color: var(--ink-primary);
 }
 
-.wind-btn:active {
-  transform: translateY(0);
-}
-
-.wind-key-icon {
-  width: 16px;
-  height: 16px;
+.meter-key-icon {
+  width: 14px;
+  height: 14px;
   display: block;
   flex-shrink: 0;
-  transition: transform 520ms var(--ease-calm);
+  opacity: 0.82;
+  transition: transform 560ms var(--ease-calm), opacity 240ms var(--ease-calm);
 }
 
-.wind-btn.is-turn-1 .wind-key-icon { transform: rotate(90deg); }
-.wind-btn.is-turn-2 .wind-key-icon { transform: rotate(180deg); }
-.wind-btn.is-turn-3 .wind-key-icon { transform: rotate(270deg); }
+.altitude-meter:hover .meter-key-icon,
+.altitude-meter.is-active .meter-key-icon {
+  opacity: 1;
+}
 
-.sky-phase {
+.altitude-meter.is-turn-1 .meter-key-icon { transform: rotate(90deg); }
+.altitude-meter.is-turn-2 .meter-key-icon { transform: rotate(180deg); }
+.altitude-meter.is-turn-3 .meter-key-icon { transform: rotate(270deg); }
+
+.tension-ticks {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--ink-muted);
+  gap: 4px;
 }
 
-.phase-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.tension-tick {
+  width: 12px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(232, 240, 252, 0.16);
+  transition: background-color 360ms var(--ease-calm), box-shadow 360ms var(--ease-calm);
 }
 
-.phase-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(232, 240, 252, 0.2);
-  transition: background-color 320ms var(--ease-calm), transform 320ms var(--ease-calm);
+.tension-tick.is-filled {
+  background: #f0b758;
+  box-shadow: 0 0 8px rgba(240, 183, 88, 0.55);
 }
 
-.phase-dot.is-active {
-  background: var(--c-game);
-  transform: scale(1.25);
+.altitude-readout {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+body.is-cloud-hover {
+  cursor: pointer;
 }
 
 /* ============================================================

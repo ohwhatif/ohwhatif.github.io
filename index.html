@@ -74,28 +74,28 @@
           <h1 class="hero-title" id="studio-title">OhWhatIf</h1>
           <p class="hero-tagline" data-i18n="heroTagline">轉兩圈，放它自己飄。</p>
           <p class="hero-story" data-i18n="heroStory">
-            這裡收集幾個生活裡冒出來的「如果⋯⋯」。不用急，幫這朵雲轉一下發條，慢慢看每個點子是怎麼長出來的。
+            收集生活裡冒出來的「如果⋯⋯」。點一下天上那朵雲，幫它上兩圈發條。
           </p>
 
-          <div class="wind-bar">
-            <button type="button" class="wind-btn" id="wind-btn">
-              <svg class="wind-key-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <div class="sky-instrument">
+            <button
+              type="button"
+              class="altitude-meter"
+              id="wind-trigger"
+              aria-label="幫天空裡的發條雲上發條"
+            >
+              <svg class="meter-key-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
                 <rect x="3" y="10.2" width="8.5" height="3.6" rx="1.6" fill="#c7834c"/>
                 <rect x="11" y="3" width="5.5" height="8.2" rx="2.7" fill="#f0b758"/>
                 <rect x="11" y="12.8" width="5.5" height="8.2" rx="2.7" fill="#f07c64"/>
               </svg>
-              <span data-i18n="windBtn">幫雲轉一下發條</span>
-            </button>
-
-            <div class="sky-phase" aria-live="polite">
-              <span class="phase-dots" aria-hidden="true">
-                <span class="phase-dot is-active"></span>
-                <span class="phase-dot"></span>
-                <span class="phase-dot"></span>
-                <span class="phase-dot"></span>
+              <span class="tension-ticks" aria-hidden="true">
+                <span class="tension-tick"></span>
+                <span class="tension-tick"></span>
+                <span class="tension-tick"></span>
               </span>
-              <span id="sky-phase-label">極夜</span>
-            </div>
+              <span class="altitude-readout" id="altitude-readout" aria-live="polite">400 m · 低空靜止</span>
+            </button>
           </div>
         </div>
       </section>
