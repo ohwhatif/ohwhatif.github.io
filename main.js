@@ -381,7 +381,7 @@
     "uniform vec2 u_cloudPos;",
     "uniform float u_cloudScale;",
     "uniform float u_wide;",
-    "uniform float u_cloudAlpha;",
+    "uniform float u_cloudDepth;",
     "uniform float u_meteor;",
     "",
     "float sq(float x){ return x * x; }",
@@ -533,8 +533,8 @@
     "  }",
     "  vec3 skyBeforeHero = col / (1.0 + col * 0.22);",
     "",
-    "  /* Plane 3: Hero Wind-Up Cloud (Full early-out when faded off-screen on scroll) */",
-    "  if (u_cloudAlpha > 0.002) {",
+    "  /* Plane 3: Hero Wind-Up Cloud (3D perspective recession into deep twilight sky) */",
+    "  if (u_cloudDepth < 0.995) {",
     "    vec2 cc = u_cloudPos - m * (0.014 + u_wide * 0.032);",
     "    float clScale = u_cloudScale;",
     "    vec2 cpRaw = (p - cc) / clScale;",
@@ -618,9 +618,10 @@
     "      float clLocalD = cloudLocal(cpCloud);",
     "      float clD = clLocalD * clScale;",
     "      float shD = cloudLocal(cpCloud - vec2(0.004, -0.016)) * clScale;",
-    "      col *= 1.0 - 0.42 * exp(-max(0.0, shD) * 28.0);",
+    "      float shVis = 1.0 - smoothstep(0.0, 0.50, u_cloudDepth);",
+    "      col *= 1.0 - 0.42 * shVis * exp(-max(0.0, shD) * 28.0);",
     "",
-    "      float aa = invH * 0.95;",
+    "      float aa = invH * (0.95 + sq(u_cloudDepth) * 6.5);",
     "      float sY = clamp((cp.y - (yMid - 0.012)) / 0.024, 0.0, 1.0);",
     "      vec3 stemCol = mix(vec3(0.41, 0.27, 0.15), vec3(0.89, 0.73, 0.48), smoothstep(0.08, 0.78, sY)) + vec3(0.16) * exp(-sq((sY - 0.72) * 7.5));",
     "      vec3 collarCol = mix(vec3(0.46, 0.30, 0.16), vec3(0.95, 0.82, 0.58), smoothstep(0.08, 0.82, sY)) + vec3(0.18) * exp(-sq((sY - 0.74) * 8.0));",
@@ -685,8 +686,19 @@
     "        clShade *= 1.0 - smoothstep(1.1, 0.35, length(sockP)) * 0.22;",
     "        col = mix(col, clShade, clMask);",
     "      }",
+    "",
+    "      /* Rayleigh aerial perspective veil strictly on the receding cloud + brass */",
+    "      if (u_cloudDepth > 0.002) {",
+    "        float objAlpha = max(max(max(m1, m2), max(mStem, mHub)), max(mCollar, clMask));",
+    "        if (objAlpha > 0.001) {",
+    "          float haze = smoothstep(0.04, 0.86, u_cloudDepth);",
+    "          vec3 veilCol = mix(skyBeforeHero, vec3(0.34, 0.45, 0.62), 0.28 * (1.0 - smoothstep(0.42, 0.96, u_cloudDepth)));",
+    "          col = mix(col, veilCol, objAlpha * haze * 0.88);",
+    "        }",
+    "      }",
     "    }",
-    "    col = mix(skyBeforeHero, col, u_cloudAlpha);",
+    "    float farFade = 1.0 - smoothstep(0.46, 1.0, u_cloudDepth);",
+    "    col = mix(skyBeforeHero, col, farFade);",
     "  } else {",
     "    col = skyBeforeHero;",
     "  }",
@@ -754,7 +766,7 @@
         cloudPos: gl.getUniformLocation(prog, "u_cloudPos"),
         cloudScale: gl.getUniformLocation(prog, "u_cloudScale"),
         wide: gl.getUniformLocation(prog, "u_wide"),
-        cloudAlpha: gl.getUniformLocation(prog, "u_cloudAlpha"),
+        cloudDepth: gl.getUniformLocation(prog, "u_cloudDepth"),
         meteor: gl.getUniformLocation(prog, "u_meteor")
       }
     };
@@ -820,7 +832,7 @@
     var titleEl = document.getElementById("studio-title");
 
     /* Pre-allocated placement struct (zero GC allocations at 120Hz) */
-    var placement = { x: 0.34, y: 0.215, scale: 1.04, wide: 1.0, alpha: 1.0 };
+    var placement = { x: 0.34, y: 0.215, scale: 1.04, wide: 1.0, depth: 0.0 };
 
     /* Input, scroll, & color state */
     var targetPtr = { x: 0.62, y: 0.34 };
@@ -918,24 +930,28 @@
       var sy = scrollYNow;
 
       if (w <= 860) {
-        var targetH = Math.min(Math.max(w * 0.23, 80), Math.min(104, stageHeightPx * 0.58));
-        var clScale = targetH / (0.196 * h);
-        var visualCenterViewY = stageCenterDocY - sy * 1.12;
+        var zM = smoothstep(4, 205, sy);
+        var perspM = 1.0 / (1.0 + zM * 3.5);
+        var baseH = Math.min(Math.max(w * 0.23, 80), Math.min(104, stageHeightPx * 0.58));
+        var clScale = (baseH / (0.196 * h)) * perspM;
+        var visualCenterViewY = stageCenterDocY - sy * 0.64 - zM * 14.0;
         var anchorViewY = visualCenterViewY + 0.020 * clScale * h;
-        out.x = asp * 0.03 - 0.032 * clScale - airSpeed * 0.026;
+        out.x = asp * 0.03 - 0.032 * clScale - zM * asp * 0.14 - airSpeed * 0.026;
         out.y = 0.5 - anchorViewY / h + altitude * 0.042;
         out.scale = clScale;
         out.wide = 0.0;
-        out.alpha = 1.0 - smoothstep(14, 108, sy);
+        out.depth = zM;
         return out;
       }
 
       var wide = smoothstep(860, 1140, w);
-      out.x = mix(0.28, 0.34, wide) - airSpeed * 0.038;
-      out.y = mix(0.23, 0.215, wide) + (sy / h) * 0.62 + altitude * 0.048;
-      out.scale = mix(0.84, 1.04, wide);
+      var zD = smoothstep(20, 420, sy);
+      var perspD = 1.0 / (1.0 + zD * 3.2);
+      out.x = mix(0.28, 0.34, wide) - zD * 0.14 - airSpeed * 0.038;
+      out.y = mix(0.23, 0.215, wide) + (sy / h) * 0.22 + zD * 0.09 + altitude * 0.048;
+      out.scale = mix(0.84, 1.04, wide) * perspD;
       out.wide = wide;
-      out.alpha = 1.0 - smoothstep(140, 390, sy);
+      out.depth = zD;
       return out;
     }
 
@@ -946,7 +962,7 @@
       var mx = (ptr.x - 0.5) * asp;
       var my = 1.0 - ptr.y - 0.5;
       var pl = computeCloudPlacement(placement);
-      if (pl.alpha < 0.25) return false;
+      if (pl.depth > 0.65) return false;
       var ccx = pl.x + Math.cos(elapsedNow * 0.26) * 0.007 - mx * (0.014 + pl.wide * 0.032);
       var ccy = pl.y + Math.sin(elapsedNow * waveFreq) * waveAmp - my * (0.014 + pl.wide * 0.032);
       var lx = (px - ccx) / pl.scale;
@@ -962,7 +978,8 @@
       elapsedNow = elapsedSec;
       var locs = pipe.locs;
       var pl = computeCloudPlacement(placement);
-      var keyAngle = crankAngle + unwindAngle;
+      var keyAngle = crankAngle + unwindAngle + pl.depth * 1.45;
+      var totalPitch = pitchVal - pl.depth * 0.085;
       var cloudX = pl.x + Math.cos(elapsedSec * 0.26) * 0.007;
       var cloudY = pl.y + Math.sin(elapsedSec * waveFreq) * waveAmp;
 
@@ -975,7 +992,7 @@
       gl.uniform1f(locs.energy, Math.min(1.0, springEnergy / 3.0));
       gl.uniform1f(locs.keyAngle, keyAngle);
       gl.uniform2f(locs.keyCS, Math.cos(keyAngle), Math.sin(keyAngle));
-      gl.uniform2f(locs.pitchCS, Math.cos(pitchVal), Math.sin(pitchVal));
+      gl.uniform2f(locs.pitchCS, Math.cos(totalPitch), Math.sin(totalPitch));
       gl.uniform1f(locs.speed, airSpeed);
       gl.uniform1f(locs.pulse, pulseProgress);
       gl.uniform1f(locs.hover, hoverVal);
@@ -985,7 +1002,7 @@
       gl.uniform2f(locs.cloudPos, cloudX, cloudY);
       gl.uniform1f(locs.cloudScale, pl.scale);
       gl.uniform1f(locs.wide, pl.wide);
-      gl.uniform1f(locs.cloudAlpha, pl.alpha);
+      gl.uniform1f(locs.cloudDepth, pl.depth);
       gl.uniform1f(locs.meteor, meteorProgress);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -1233,7 +1250,7 @@
       /* Battery-saver adaptive pacing when hero cloud is scrolled off-screen & idle */
       var pl = computeCloudPlacement(placement);
       var isOffscreenIdle =
-        pl.alpha <= 0.002 &&
+        pl.depth >= 0.995 &&
         springEnergy <= 0.0005 &&
         pulseProgress >= 1.0 &&
         meteorProgress >= 1.0 &&

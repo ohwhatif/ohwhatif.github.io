@@ -470,23 +470,64 @@ body.is-cloud-hover {
   color: var(--ink-faint);
 }
 
-/* Featured Live Cloud — Nordic Aurora Radar */
+/* Shared SVG gradient defs container (zero layout footprint) */
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@keyframes wakeFlow {
+  0% {
+    stroke-dashoffset: 64;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cardKeyWind {
+  0% {
+    transform: rotate(0deg);
+  }
+  42% {
+    transform: rotate(-142deg) scale(1.06);
+  }
+  78% {
+    transform: rotate(-18deg) scale(1.02);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+/* Featured Live Cloud — Soft Cumulus Mist Card + Flight Wake */
 .featured-cloud {
   position: relative;
-  border-radius: 20px;
-  background: var(--glass-featured);
-  border: 1px solid var(--border-default);
+  border-radius: 28px;
+  border: 0;
+  background:
+    radial-gradient(ellipse 64% 58% at 18% -6%, rgba(232, 245, 255, 0.13), transparent 66%),
+    radial-gradient(ellipse 56% 52% at 86% 6%, rgba(58, 214, 190, 0.11), transparent 64%),
+    radial-gradient(ellipse 88% 82% at 50% 48%, rgba(20, 30, 48, 0.80) 0%, rgba(13, 20, 34, 0.58) 100%);
   box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(235, 244, 255, 0.08);
+    0 24px 62px -12px rgba(3, 6, 14, 0.60),
+    0 0 42px -4px rgba(170, 210, 248, 0.11),
+    0 0 18px -2px rgba(214, 234, 255, 0.08),
+    inset 0 22px 34px -18px rgba(242, 249, 255, 0.24),
+    inset 0 -22px 36px -22px rgba(128, 172, 224, 0.16),
+    inset 22px 0 34px -22px rgba(206, 228, 252, 0.14),
+    inset -22px 0 34px -22px rgba(172, 228, 224, 0.13);
   contain: layout style;
   overflow: hidden;
   transition:
-    border-color 320ms var(--ease-calm),
-    background-color 320ms var(--ease-calm),
+    box-shadow 420ms var(--ease-calm),
     transform 380ms var(--ease-calm);
 }
 
+/* Soft backlit cumulus top-crown mist veil (replaces hard 1px hairline) */
 .featured-cloud::before,
 .cloud-card::before {
   content: "";
@@ -494,27 +535,79 @@ body.is-cloud-hover {
   top: 0;
   left: 0;
   right: 0;
-  height: 1px;
+  height: 52px;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgba(244, 248, 255, 0.28) 0%,
-    rgba(244, 248, 255, 0.11) 42%,
-    rgba(244, 248, 255, 0.02) 82%,
-    transparent 100%
-  );
+  background:
+    radial-gradient(ellipse 46% 88% at 20% -26%, rgba(244, 249, 255, 0.17), transparent 72%),
+    radial-gradient(ellipse 52% 96% at 54% -34%, rgba(232, 244, 255, 0.12), transparent 74%),
+    radial-gradient(ellipse 40% 82% at 86% -18%, rgba(220, 238, 255, 0.10), transparent 70%);
+}
+
+/* Soft underbelly mist dissipation along bottom edge */
+.featured-cloud::after,
+.cloud-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 74% 110% at 50% 135%, rgba(162, 198, 242, 0.11), transparent 72%);
 }
 
 .featured-cloud:hover {
-  border-color: var(--border-hover);
-  background: var(--glass-featured-hover);
+  transform: translateY(-2px);
+  box-shadow:
+    0 28px 68px -10px rgba(3, 6, 14, 0.64),
+    0 0 48px -2px rgba(132, 224, 212, 0.16),
+    0 0 20px -1px rgba(224, 242, 255, 0.11),
+    inset 0 24px 36px -17px rgba(246, 251, 255, 0.28),
+    inset 0 -22px 36px -22px rgba(128, 178, 228, 0.19),
+    inset 22px 0 34px -22px rgba(214, 234, 255, 0.17),
+    inset -22px 0 34px -22px rgba(140, 232, 218, 0.18);
+}
+
+/* Top-right flight wake indicator (airborne live work) */
+.card-state-wake {
+  position: absolute;
+  top: 22px;
+  right: clamp(24px, 3.6vw, 36px);
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.86;
+  pointer-events: none;
+  transition: opacity 320ms var(--ease-calm), transform 360ms var(--ease-calm);
+}
+
+.featured-cloud:hover .card-state-wake {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+.wake-svg {
+  display: block;
+  filter: drop-shadow(0 0 8px rgba(58, 214, 190, 0.36));
+}
+
+.wake-ribbon-1 {
+  stroke-dasharray: 24 8;
+  animation: wakeFlow 3.0s linear infinite;
+}
+
+.wake-ribbon-2 {
+  stroke-dasharray: 18 14;
+  animation: wakeFlow 3.8s linear infinite;
 }
 
 .featured-main {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) auto;
   gap: 24px;
-  align-items: center;
+  align-items: end;
   padding: clamp(24px, 3.6vw, 36px);
 }
 
@@ -574,6 +667,7 @@ body.is-cloud-hover {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  margin-bottom: 2px;
   padding: 11px 20px;
   border-radius: 999px;
   border: 1px solid rgba(58, 214, 190, 0.36);
@@ -613,14 +707,26 @@ body.is-cloud-hover {
    Smooth Bi-Directional Origin Note Drawer
    ============================================================ */
 .note-drawer {
-  border-top: 1px solid var(--border-soft);
-  padding: 12px clamp(24px, 3.6vw, 36px) 16px;
-  background: rgba(8, 12, 20, 0.28);
+  position: relative;
+  z-index: 1;
+  border-top: 0;
+  padding: 13px clamp(24px, 3.6vw, 36px) 16px;
+  background-color: rgba(8, 12, 21, 0.22);
+  background-image: linear-gradient(
+    90deg,
+    transparent 4%,
+    rgba(226, 238, 255, 0.11) 26%,
+    rgba(226, 238, 255, 0.11) 74%,
+    transparent 96%
+  );
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+  background-position: top center;
   transition: background-color 320ms var(--ease-calm);
 }
 
 .note-drawer.is-open {
-  background: rgba(8, 12, 20, 0.36);
+  background-color: rgba(8, 12, 21, 0.30);
 }
 
 .note-summary {
@@ -724,49 +830,129 @@ body.is-cloud-hover {
 .cloud-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 20px;
   align-items: start;
 }
 
 .cloud-card {
   position: relative;
-  border-radius: 16px;
-  background: var(--glass-bg);
-  border: 1px solid var(--border-soft);
+  border-radius: 24px;
+  border: 0;
+  background:
+    radial-gradient(ellipse 68% 54% at 22% -8%, rgba(232, 244, 255, 0.11), transparent 68%),
+    radial-gradient(ellipse 88% 82% at 50% 48%, rgba(18, 27, 43, 0.77) 0%, rgba(12, 18, 31, 0.54) 100%);
   box-shadow:
-    0 16px 42px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(235, 244, 255, 0.06);
+    0 20px 52px -12px rgba(3, 6, 14, 0.54),
+    0 0 34px -4px rgba(176, 208, 248, 0.095),
+    0 0 15px -2px rgba(214, 232, 255, 0.065),
+    inset 0 20px 30px -18px rgba(240, 248, 255, 0.21),
+    inset 0 -20px 32px -22px rgba(132, 168, 218, 0.14),
+    inset 20px 0 30px -22px rgba(206, 228, 252, 0.12),
+    inset -20px 0 30px -22px rgba(206, 228, 252, 0.12);
   contain: layout style;
   overflow: hidden;
   transition:
-    transform 360ms var(--ease-calm),
-    border-color 300ms var(--ease-calm),
-    background-color 300ms var(--ease-calm);
+    transform 380ms var(--ease-calm),
+    box-shadow 400ms var(--ease-calm);
 }
 
 .cloud-card-teaser {
-  border-color: rgba(169, 232, 134, 0.24);
+  background:
+    radial-gradient(ellipse 64% 52% at 22% -8%, rgba(234, 246, 255, 0.11), transparent 66%),
+    radial-gradient(ellipse 56% 52% at 88% 12%, rgba(169, 232, 134, 0.095), transparent 68%),
+    radial-gradient(ellipse 88% 82% at 50% 48%, rgba(18, 28, 43, 0.78) 0%, rgba(12, 19, 31, 0.56) 100%);
+  box-shadow:
+    0 20px 52px -12px rgba(3, 6, 14, 0.54),
+    0 0 36px -4px rgba(169, 232, 134, 0.10),
+    0 0 16px -2px rgba(214, 238, 224, 0.07),
+    inset 0 20px 30px -18px rgba(240, 249, 255, 0.22),
+    inset 0 -20px 32px -22px rgba(142, 186, 178, 0.14),
+    inset 20px 0 30px -22px rgba(206, 228, 252, 0.12),
+    inset -20px 0 30px -22px rgba(169, 232, 134, 0.12);
 }
 
 .cloud-card-teaser-psych {
-  border-color: rgba(240, 124, 100, 0.24);
+  background:
+    radial-gradient(ellipse 64% 52% at 22% -8%, rgba(234, 246, 255, 0.11), transparent 66%),
+    radial-gradient(ellipse 56% 52% at 88% 12%, rgba(240, 124, 100, 0.095), transparent 68%),
+    radial-gradient(ellipse 88% 82% at 50% 48%, rgba(19, 27, 43, 0.78) 0%, rgba(13, 18, 31, 0.56) 100%);
+  box-shadow:
+    0 20px 52px -12px rgba(3, 6, 14, 0.54),
+    0 0 36px -4px rgba(240, 134, 114, 0.10),
+    0 0 16px -2px rgba(238, 218, 224, 0.07),
+    inset 0 20px 30px -18px rgba(244, 246, 255, 0.22),
+    inset 0 -20px 32px -22px rgba(176, 152, 186, 0.14),
+    inset 20px 0 30px -22px rgba(206, 228, 252, 0.12),
+    inset -20px 0 30px -22px rgba(240, 124, 100, 0.12);
+}
+
+.cloud-card-music {
+  background:
+    radial-gradient(ellipse 64% 52% at 22% -8%, rgba(234, 246, 255, 0.11), transparent 66%),
+    radial-gradient(ellipse 56% 52% at 88% 12%, rgba(85, 144, 245, 0.095), transparent 68%),
+    radial-gradient(ellipse 88% 82% at 50% 48%, rgba(18, 27, 44, 0.78) 0%, rgba(12, 18, 32, 0.56) 100%);
+  box-shadow:
+    0 20px 52px -12px rgba(3, 6, 14, 0.54),
+    0 0 36px -4px rgba(105, 160, 248, 0.10),
+    0 0 16px -2px rgba(212, 228, 252, 0.07),
+    inset 0 20px 30px -18px rgba(240, 247, 255, 0.22),
+    inset 0 -20px 32px -22px rgba(132, 168, 232, 0.14),
+    inset 20px 0 30px -22px rgba(206, 228, 252, 0.12),
+    inset -20px 0 30px -22px rgba(110, 165, 248, 0.12);
+}
+
+.cloud-card-game {
+  background:
+    radial-gradient(ellipse 64% 52% at 22% -8%, rgba(234, 246, 255, 0.11), transparent 66%),
+    radial-gradient(ellipse 56% 52% at 88% 12%, rgba(240, 183, 88, 0.09), transparent 68%),
+    radial-gradient(ellipse 88% 82% at 50% 48%, rgba(19, 27, 43, 0.78) 0%, rgba(13, 18, 31, 0.56) 100%);
+  box-shadow:
+    0 20px 52px -12px rgba(3, 6, 14, 0.54),
+    0 0 36px -4px rgba(240, 188, 102, 0.095),
+    0 0 16px -2px rgba(244, 232, 212, 0.07),
+    inset 0 20px 30px -18px rgba(245, 248, 255, 0.22),
+    inset 0 -20px 32px -22px rgba(178, 164, 152, 0.14),
+    inset 20px 0 30px -22px rgba(206, 228, 252, 0.12),
+    inset -20px 0 30px -22px rgba(240, 183, 88, 0.12);
 }
 
 .cloud-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-default);
-  background: var(--glass-bg-hover);
+  transform: translateY(-3px);
+  box-shadow:
+    0 26px 60px -10px rgba(3, 6, 14, 0.60),
+    0 0 42px -2px rgba(196, 222, 255, 0.15),
+    0 0 18px -1px rgba(230, 242, 255, 0.10),
+    inset 0 22px 34px -17px rgba(246, 250, 255, 0.27),
+    inset 0 -20px 32px -22px rgba(146, 182, 232, 0.18),
+    inset 20px 0 32px -22px rgba(216, 234, 255, 0.16),
+    inset -20px 0 32px -22px rgba(216, 234, 255, 0.16);
 }
 
 .cloud-card-teaser:hover {
-  border-color: rgba(169, 232, 134, 0.42);
+  box-shadow:
+    0 26px 60px -10px rgba(3, 6, 14, 0.60),
+    0 0 44px -2px rgba(169, 232, 134, 0.16),
+    0 0 18px -1px rgba(224, 246, 230, 0.10),
+    inset 0 22px 34px -17px rgba(246, 251, 255, 0.27),
+    inset 0 -20px 32px -22px rgba(146, 198, 178, 0.18),
+    inset 20px 0 32px -22px rgba(216, 234, 255, 0.16),
+    inset -20px 0 32px -22px rgba(169, 232, 134, 0.19);
 }
 
 .cloud-card-teaser-psych:hover {
-  border-color: rgba(240, 124, 100, 0.42);
+  box-shadow:
+    0 26px 60px -10px rgba(3, 6, 14, 0.60),
+    0 0 44px -2px rgba(240, 124, 100, 0.16),
+    0 0 18px -1px rgba(248, 226, 228, 0.10),
+    inset 0 22px 34px -17px rgba(246, 250, 255, 0.27),
+    inset 0 -20px 32px -22px rgba(196, 152, 176, 0.18),
+    inset 20px 0 32px -22px rgba(216, 234, 255, 0.16),
+    inset -20px 0 32px -22px rgba(240, 124, 100, 0.19);
 }
 
 .cloud-card-head {
+  position: relative;
+  z-index: 1;
   padding: 22px 24px 18px;
   display: flex;
   flex-direction: column;
@@ -778,6 +964,45 @@ body.is-cloud-hover {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.cloud-meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Top-right miniature HD-1 brass wind-up key (upcoming ideas being wound up) */
+.card-state-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  opacity: 0.72;
+  transition: opacity 260ms var(--ease-calm);
+}
+
+.card-key-svg {
+  display: block;
+  transform-origin: 66% 50%;
+  filter: drop-shadow(0 2px 6px rgba(212, 156, 82, 0.24));
+  transition: transform 420ms var(--ease-calm), filter 320ms var(--ease-calm);
+}
+
+.cloud-card:hover .card-state-key,
+.cloud-card:has(.note-drawer.is-open) .card-state-key {
+  opacity: 1;
+}
+
+.cloud-card:hover .card-key-svg {
+  animation: cardKeyWind 780ms var(--ease-calm);
+  filter: drop-shadow(0 2px 10px rgba(240, 200, 120, 0.42));
+}
+
+.cloud-card:has(.note-drawer.is-open) .card-key-svg {
+  transform: rotate(-32deg) scale(1.06);
+  filter: drop-shadow(0 2px 10px rgba(240, 200, 120, 0.46));
 }
 
 .cloud-dot {
