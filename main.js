@@ -212,8 +212,22 @@
     }
   }
 
+  function syncLanguageUrl(lang) {
+    try {
+      if (!window.history || typeof window.history.replaceState !== "function") return;
+      var url = new URL(window.location.href);
+      var param = lang === "en" ? "en" : "zh";
+      if (url.searchParams.get("lang") === param) return;
+      url.searchParams.set("lang", param);
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    } catch (_) {
+      // Ignore restricted History API environments.
+    }
+  }
+
   function switchLanguageSmooth(nextLang, skyCtrl, prefersReduced) {
     if (nextLang === currentLang) return;
+    syncLanguageUrl(nextLang);
     if (prefersReduced) {
       commitLanguage(nextLang, skyCtrl);
       return;
