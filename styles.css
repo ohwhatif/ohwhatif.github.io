@@ -158,6 +158,9 @@ body.is-lang-fading [data-i18n] {
    ============================================================ */
 .masthead {
   padding-top: 26px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .masthead-bar {
@@ -281,6 +284,9 @@ main {
 
 .hero {
   padding: clamp(54px, 9.5vh, 108px) 0 clamp(48px, 8vh, 84px);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .hero-inner {
@@ -336,6 +342,8 @@ main {
   letter-spacing: 0.03em;
   cursor: pointer;
   border-radius: 6px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: color 240ms var(--ease-calm), transform 220ms var(--ease-calm);
 }
 
@@ -888,6 +896,9 @@ body.is-cloud-hover {
     border: 0;
     background: transparent;
     cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }

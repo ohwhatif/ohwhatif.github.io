@@ -1095,6 +1095,12 @@
       cloudStageBtn.addEventListener("click", function () {
         if (skyCtrl) skyCtrl.windOnce();
       });
+      cloudStageBtn.addEventListener("selectstart", function (event) {
+        event.preventDefault();
+      });
+      cloudStageBtn.addEventListener("contextmenu", function (event) {
+        event.preventDefault();
+      });
     }
 
     /* Brand mark gentle breeze + smooth scroll to top (no abrupt reload) */
