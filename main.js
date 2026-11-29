@@ -193,6 +193,11 @@
       windTrigger.setAttribute("aria-label", dict.windTriggerLabel);
     }
 
+    var cloudStageBtn = document.getElementById("cloud-stage-btn");
+    if (cloudStageBtn && dict.windTriggerLabel) {
+      cloudStageBtn.setAttribute("aria-label", dict.windTriggerLabel);
+    }
+
     var metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc && dict.metaDescription) {
       metaDesc.setAttribute("content", dict.metaDescription);
@@ -289,6 +294,7 @@
       "uniform vec2 u_cloudAnchor;" +
       "uniform float u_cloudScale;" +
       "uniform float u_wide;" +
+      "uniform float u_cloudAlpha;" +
       "" +
       "float sq(float x){ return x * x; }" +
       "float ign(vec2 xy){" +
@@ -427,6 +433,7 @@
       "" +
       "  /* High-altitude pinpoint ice/air motes streaming LEFT -> RIGHT */" +
       "  col += vec3(0.90, 0.93, 0.96) * moteLayer(p, u_drift, spd);" +
+      "  vec3 skyBeforeHero = col / (1.0 + col * 0.22);" +
       "" +
       "  /* Plane 3: Hero Wind-Up Cloud (M4 Wave Soaring + V4 Elastic Breath + Original Silhouette) */" +
       "  float floatY = sin(u_time * u_waveFreq) * u_waveAmp;" +
@@ -597,6 +604,7 @@
       "  clShade *= 1.0 - smoothstep(1.1, 0.35, length(sockP)) * 0.22;" +
       "" +
       "  col = mix(col, clShade, smoothstep(aa, -aa, clD));" +
+      "  col = mix(skyBeforeHero, col, u_cloudAlpha);" +
       "" +
       "  /* Plane 4: Ultra-subtle Foreground Mist Filament streaming LEFT -> RIGHT */" +
       "  float fgWisp = cirrusBand(p - m * 0.075, 0.16 - alt * 0.06, u_drift * 1.52, 1.35, 0.042);" +
@@ -646,7 +654,8 @@
       accent: gl.getUniformLocation(prog, "u_accent"),
       cloudAnchor: gl.getUniformLocation(prog, "u_cloudAnchor"),
       cloudScale: gl.getUniformLocation(prog, "u_cloudScale"),
-      wide: gl.getUniformLocation(prog, "u_wide")
+      wide: gl.getUniformLocation(prog, "u_wide"),
+      cloudAlpha: gl.getUniformLocation(prog, "u_cloudAlpha")
     };
 
     var WORK_ACCENTS = [
@@ -720,6 +729,12 @@
     }
 
     function measureHeroStage() {
+      var stageBtn = document.getElementById("cloud-stage-btn");
+      if (stageBtn && stageBtn.offsetHeight > 60) {
+        stageHeightPx = stageBtn.offsetHeight;
+        stageCenterDocY = getDocOffsetTop(stageBtn) + stageHeightPx * 0.48;
+        return;
+      }
       var headerEl = document.querySelector(".masthead");
       var titleEl = document.getElementById("studio-title");
       if (!headerEl || !titleEl) return;
@@ -733,48 +748,53 @@
     }
 
     function getCloudPlacement() {
-      var w = Math.max(1, window.innerWidth);
-      var h = Math.max(1, window.innerHeight);
+      var w = Math.max(1, canvas.clientWidth || window.innerWidth);
+      var h = Math.max(1, canvas.clientHeight || window.innerHeight);
       var asp = w / h;
       var sy = window.scrollY || 0;
 
       if (w <= 860) {
-        var targetH = Math.min(Math.max(w * 0.23, 80), Math.min(104, stageHeightPx * 0.60));
+        var targetH = Math.min(Math.max(w * 0.23, 80), Math.min(104, stageHeightPx * 0.58));
         var clScale = targetH / (0.196 * h);
-        var visualCenterViewY = stageCenterDocY - sy * 1.08;
+        var visualCenterViewY = stageCenterDocY - sy * 1.12;
         var anchorViewY = visualCenterViewY + 0.020 * clScale * h;
-        var yAnchor = 0.5 - anchorViewY / h + altitude * 0.048;
+        var yAnchor = 0.5 - anchorViewY / h + altitude * 0.042;
         var xAnchor = asp * 0.03 - 0.032 * clScale - airSpeed * 0.026;
-        return { x: xAnchor, y: yAnchor, scale: clScale, wide: 0.0 };
+        var alpha = 1.0 - smoothstep(14, 108, sy);
+        return { x: xAnchor, y: yAnchor, scale: clScale, wide: 0.0, alpha: alpha };
       }
 
       var wide = smoothstep(860, 1140, w);
       var clScaleD = mix(0.84, 1.04, wide);
       var xAnchorD = mix(0.28, 0.34, wide) - airSpeed * 0.038;
       var yAnchorD = mix(0.23, 0.215, wide) + (sy / h) * 0.62 + altitude * 0.048;
-      return { x: xAnchorD, y: yAnchorD, scale: clScaleD, wide: wide };
+      var alphaD = 1.0 - smoothstep(140, 390, sy);
+      return { x: xAnchorD, y: yAnchorD, scale: clScaleD, wide: wide, alpha: alphaD };
     }
 
     function hitTestCloud(clientX, clientY) {
-      var w = Math.max(1, window.innerWidth);
-      var h = Math.max(1, window.innerHeight);
+      var w = Math.max(1, canvas.clientWidth || window.innerWidth);
+      var h = Math.max(1, canvas.clientHeight || window.innerHeight);
       var asp = w / h;
       var px = (clientX / w - 0.5) * asp;
       var py = 1.0 - clientY / h - 0.5;
       var mx = (ptr.x - 0.5) * asp;
       var my = 1.0 - ptr.y - 0.5;
       var pl = getCloudPlacement();
+      if (pl.alpha < 0.25) return false;
       var ccx = pl.x + Math.cos(elapsedNow * 0.26) * 0.007 - mx * (0.014 + pl.wide * 0.032);
       var ccy = pl.y + Math.sin(elapsedNow * waveFreq) * waveAmp - my * (0.014 + pl.wide * 0.032);
       var lx = (px - ccx) / pl.scale;
       var ly = (py - ccy) / pl.scale;
-      return lx >= -0.20 && lx <= 0.28 && ly >= -0.13 && ly <= 0.18;
+      return lx >= -0.25 && lx <= 0.34 && ly >= -0.18 && ly <= 0.22;
     }
 
     function resize() {
-      var dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 2.0 : 2.5);
-      var w = Math.max(1, Math.floor(window.innerWidth * dpr));
-      var h = Math.max(1, Math.floor(window.innerHeight * dpr));
+      var cssW = Math.max(1, canvas.clientWidth || window.innerWidth);
+      var cssH = Math.max(1, canvas.clientHeight || window.innerHeight);
+      var dpr = Math.min(window.devicePixelRatio || 1, cssW < 768 ? 2.0 : 2.5);
+      var w = Math.max(1, Math.floor(cssW * dpr));
+      var h = Math.max(1, Math.floor(cssH * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -805,6 +825,7 @@
       gl.uniform2f(locs.cloudAnchor, pl.x, pl.y);
       gl.uniform1f(locs.cloudScale, pl.scale);
       gl.uniform1f(locs.wide, pl.wide);
+      gl.uniform1f(locs.cloudAlpha, pl.alpha);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -859,11 +880,28 @@
       }
     }, { passive: true });
 
-    window.addEventListener("click", function (e) {
-      if (!isInteractiveTarget(e.target) && hitTestCloud(e.clientX, e.clientY)) {
-        windOnce();
+    var tapDown = null;
+    document.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (isInteractiveTarget(e.target)) {
+        tapDown = null;
+        return;
       }
-    });
+      tapDown = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    }, { passive: true });
+
+    document.addEventListener("pointerup", function (e) {
+      if (!tapDown || e.pointerId !== tapDown.id) return;
+      var dx = e.clientX - tapDown.x;
+      var dy = e.clientY - tapDown.y;
+      var dtMs = performance.now() - tapDown.t;
+      tapDown = null;
+      if (dx * dx + dy * dy <= 196 && dtMs <= 500 && !isInteractiveTarget(e.target)) {
+        if (hitTestCloud(e.clientX, e.clientY)) {
+          windOnce();
+        }
+      }
+    }, { passive: true });
 
     window.addEventListener("scroll", function () {
       var maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -1044,10 +1082,17 @@
       });
     }
 
-    /* Borderless altitude-meter wind trigger */
+    /* Borderless altitude-meter & mobile sky-stage wind triggers */
     var windTrigger = document.getElementById("wind-trigger");
     if (windTrigger) {
       windTrigger.addEventListener("click", function () {
+        if (skyCtrl) skyCtrl.windOnce();
+      });
+    }
+
+    var cloudStageBtn = document.getElementById("cloud-stage-btn");
+    if (cloudStageBtn) {
+      cloudStageBtn.addEventListener("click", function () {
         if (skyCtrl) skyCtrl.windOnce();
       });
     }

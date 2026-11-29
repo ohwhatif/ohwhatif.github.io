@@ -867,12 +867,29 @@ body.is-cloud-hover {
   pointer-events: none;
 }
 
+.cloud-stage-btn {
+  display: none;
+}
+
 /* ============================================================
    Responsive Breakpoints
    ============================================================ */
 @media (max-width: 860px) {
   .hero {
-    padding-top: clamp(148px, 21vh, 178px);
+    padding-top: 0;
+  }
+
+  .cloud-stage-btn {
+    display: block;
+    width: 100%;
+    height: clamp(160px, 23vh, 196px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 }
 
