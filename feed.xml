@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>OhWhatIf</title>
+  <subtitle>轉兩圈，放它自己飄。Wind it twice. Let it drift.</subtitle>
+  <link href="https://ohwhatif.com/feed.xml" rel="self" type="application/atom+xml"/>
+  <link href="https://ohwhatif.com/" rel="alternate" type="text/html"/>
+  <id>https://ohwhatif.com/</id>
+  <updated>2026-11-29T00:00:00Z</updated>
+  <author>
+    <name>OhWhatIf</name>
+    <email>hello@ohwhatif.com</email>
+  </author>
+
+  <entry>
+    <title>Nordic Aurora Radar｜極光即時雷達</title>
+    <link href="https://ohwhatif.com/nordic-aurora-radar/" rel="alternate" type="text/html"/>
+    <id>https://ohwhatif.com/nordic-aurora-radar/</id>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>看今晚北歐有沒有極光，值不值得出門吹風。Live Nordic aurora radar—so you know if it's worth going outside tonight.</summary>
+  </entry>
+</feed>

@@ -12,25 +12,29 @@
   var COPY = {
     "zh-Hant": {
       skipLink: "跳至主要內容",
+      spectrumNavLabel: "作品快速導覽",
       langGroupLabel: "切換語言",
       windTriggerLabel: "幫天空裡的發條雲上發條",
       heroTagline: "轉兩圈，放它自己飄。",
       heroStory:
-        "收集生活裡冒出來的「如果⋯⋯」。點一下天上那朵雲，幫它上兩圈發條。",
+        "把生活裡冒出來的「如果⋯⋯」，做成不用登入的小工具。點一下天上那朵雲，幫它上兩圈發條。",
       liveSectionLabel: "正在天上飄的作品",
       liveSectionHint: "點擊下方可收合這朵雲的起心動念",
       liveBadge: "已上線",
       auroraTitle: "極光即時雷達",
       auroraSummary: "看今晚北歐有沒有極光，值不值得出門吹風。",
       auroraCta: "開啟雷達",
-      notePromptLive: "為什麼想做這個 What If",
+      notePromptLive: "零下十度那一晚發生了什麼",
       auroraOrigin:
         "在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。",
       upcomingSectionLabel: "正在上發條的四個點子",
       upcomingSectionHint: "點開每一張卡片，讀讀背後的起心動念",
       statusNext: "即將上線",
       statusSoon: "醞釀中",
-      notePrompt: "這個 What If 怎麼來的",
+      notePromptLife: "為什麼想翻這些小字",
+      notePromptPsych: "為什麼只留這 30 秒",
+      notePromptMusic: "沒有鼓手時發生了什麼",
+      notePromptGame: "為什麼想做反其道的小遊戲",
       lifeTitle: "生活成分表",
       lifeSummary:
         "日常背後的小字，查給你看——90 秒就能滑完的互動小刊物。",
@@ -50,15 +54,16 @@
         "現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。",
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 不追蹤",
       metaDescription:
-        "OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」：已上線極光即時雷達，即將推出生活成分表，以及心理與關係、音樂與小遊戲的手記與實驗。"
+        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達，即將推出生活成分表，以及心理與關係、音樂與小遊戲。"
     },
     en: {
       skipLink: "Skip to main content",
+      spectrumNavLabel: "Jump to a project",
       langGroupLabel: "Switch language",
       windTriggerLabel: "Wind the cloud in the sky",
       heroTagline: "Wind it twice. Let it drift.",
       heroStory:
-        "A quiet sky for stray \u201cwhat if\u201d thoughts from everyday life. Tap the cloud above to wind it twice, and let it drift.",
+        "Tiny, ad-free web tools born from everyday \u201cwhat if\u201d moments. Tap the cloud above to wind it twice.",
       liveSectionLabel: "Already in the sky",
       liveSectionHint: "Read the note behind how this started",
       liveBadge: "Live",
@@ -66,14 +71,17 @@
       auroraSummary:
         "Live Nordic aurora radar—so you know if it's worth going outside tonight.",
       auroraCta: "Open Radar",
-      notePromptLive: "Why this what if",
+      notePromptLive: "The -10°C night behind this",
       auroraOrigin:
         "Standing outside in -10°C Nordic wind with five weather tabs open, still guessing whether to head out. Turned out clear skies matter far more than the Kp number—so I asked what if one calm page answered the only question that counts: should I step outside tonight?",
       upcomingSectionLabel: "Four more winding up",
       upcomingSectionHint: "Open any card to read the thought behind it",
       statusNext: "Coming Soon",
       statusSoon: "Brewing",
-      notePrompt: "How this what if started",
+      notePromptLife: "Why dig into fine print",
+      notePromptPsych: "Why only 30 quiet seconds",
+      notePromptMusic: "When there’s no drummer",
+      notePromptGame: "Why games without streaks",
       lifeTitle: "Life Ingredients",
       lifeSummary:
         "The fine print behind everyday life—interactive 90-second reads.",
@@ -96,10 +104,11 @@
         "Too many modern games nag with streaks and pop-ups until playing feels like a chore. What if a tiny browser game asked for nothing—no login, no ads, three minutes while coffee brews, and you close the tab feeling lighter?",
       footerNote: "© 2026 OhWhatIf · No cookies · No trackers",
       metaDescription:
-        "OhWhatIf — Wind it twice. Let it drift. Live: Nordic Aurora Radar. Coming soon: Life Ingredients, Psychology & Relations, plus upcoming notes and web tools in music and mini-games."
+        "OhWhatIf — Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar. Coming soon: Life Ingredients, Psychology & Relations, Music, and Mini-Games."
     }
   };
 
+  var WORK_TITLE_KEYS = ["auroraTitle", "lifeTitle", "psychTitle", "musicTitle", "gameTitle"];
   var WORK_ACCENTS = [
     [0.23, 0.84, 0.75], /* Aurora (#3ad6be) */
     [0.66, 0.91, 0.53], /* 生活成分表 (#a9e886) */
@@ -115,6 +124,8 @@
     ticks: null,
     windTrigger: null,
     cloudStageBtn: null,
+    spectrumNav: null,
+    spectrumDots: null,
     langGroup: null,
     langBtns: null,
     metaDesc: null,
@@ -125,17 +136,71 @@
   var meterLastText = "";
   var meterLastTicks = -1;
   var meterLastTurnClass = 0;
+  var activeDotLast = -2;
   var langFadeTimer = 0;
+  var audioCtx = null;
 
   function cacheDom() {
     dom.readout = document.getElementById("altitude-readout");
     dom.ticks = document.querySelectorAll(".tension-tick");
     dom.windTrigger = document.getElementById("wind-trigger");
     dom.cloudStageBtn = document.getElementById("cloud-stage-btn");
+    dom.spectrumNav = document.getElementById("spectrum-dots");
+    dom.spectrumDots = document.querySelectorAll("[data-dot-work]");
     dom.langGroup = document.getElementById("lang-switch");
     dom.langBtns = document.querySelectorAll("[data-lang]");
     dom.metaDesc = document.querySelector('meta[name="description"]');
     dom.i18nNodes = document.querySelectorAll("[data-i18n]");
+  }
+
+  function setActiveWorkDot(idx) {
+    if (idx === activeDotLast || !dom.spectrumNav || !dom.spectrumDots) return;
+    activeDotLast = idx;
+    dom.spectrumNav.classList.toggle("has-active", idx >= 0);
+    for (var i = 0; i < dom.spectrumDots.length; i += 1) {
+      dom.spectrumDots[i].classList.toggle("is-active", i === idx);
+    }
+  }
+
+  /* Whisper-quiet horological brass ratchet click (100% Web Audio, zero assets, user-gesture only) */
+  function playWindTick(turnLevel) {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      var now = audioCtx.currentTime;
+      var pitch = 1.0 + Math.min(2, Math.max(0, turnLevel)) * 0.13;
+
+      var osc = audioCtx.createOscillator();
+      var clickGain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(1680 * pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(620 * pitch, now + 0.022);
+      clickGain.gain.setValueAtTime(0.0001, now);
+      clickGain.gain.linearRampToValueAtTime(0.040, now + 0.002);
+      clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+      osc.connect(clickGain);
+      clickGain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.028);
+
+      var body = audioCtx.createOscillator();
+      var bodyGain = audioCtx.createGain();
+      body.type = "sine";
+      body.frequency.setValueAtTime(420 * pitch, now);
+      body.frequency.exponentialRampToValueAtTime(240 * pitch, now + 0.035);
+      bodyGain.gain.setValueAtTime(0.0001, now);
+      bodyGain.gain.linearRampToValueAtTime(0.020, now + 0.003);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.040);
+      body.connect(bodyGain);
+      bodyGain.connect(audioCtx.destination);
+      body.start(now);
+      body.stop(now + 0.042);
+    } catch (_) {
+      // Ignore Web Audio restrictions cleanly.
+    }
   }
 
   function detectInitialLanguage() {
@@ -217,6 +282,18 @@
     }
 
     if (dom.langGroup) dom.langGroup.setAttribute("aria-label", dict.langGroupLabel);
+    if (dom.spectrumNav && dict.spectrumNavLabel) {
+      dom.spectrumNav.setAttribute("aria-label", dict.spectrumNavLabel);
+    }
+    if (dom.spectrumDots) {
+      for (var k = 0; k < dom.spectrumDots.length; k += 1) {
+        var tKey = WORK_TITLE_KEYS[k];
+        if (tKey && dict[tKey]) {
+          dom.spectrumDots[k].setAttribute("aria-label", dict[tKey]);
+          dom.spectrumDots[k].setAttribute("title", dict[tKey]);
+        }
+      }
+    }
     if (dom.windTrigger && dict.windTriggerLabel) {
       dom.windTrigger.setAttribute("aria-label", dict.windTriggerLabel);
     }
@@ -305,6 +382,7 @@
     "uniform float u_cloudScale;",
     "uniform float u_wide;",
     "uniform float u_cloudAlpha;",
+    "uniform float u_meteor;",
     "",
     "float sq(float x){ return x * x; }",
     "float ign(vec2 xy){",
@@ -403,6 +481,23 @@
     "    float s1 = starLayer(p - vec2(u_drift * 0.025, 0.0), 11.5, u_time);",
     "    float s2 = starLayer(p - vec2(u_drift * 0.012, -0.4), 19.5, u_time * 0.8);",
     "    col += vec3(0.92, 0.94, 0.98) * (s1 * 0.72 + s2 * 0.42) * starMask;",
+    "  }",
+    "",
+    "  /* 8,500m Stratosphere Easter Egg: Quiet Silver Shooting Star */",
+    "  if (u_meteor > 0.001 && u_meteor < 0.999) {",
+    "    vec2 mStart = vec2(-0.52 * asp, 0.44);",
+    "    vec2 mDir = vec2(0.9206, -0.3905);",
+    "    vec2 mHead = mStart + mDir * (u_meteor * (0.78 * asp + 0.35));",
+    "    vec2 mRel = p - mHead;",
+    "    float along = dot(mRel, mDir);",
+    "    float across = abs(dot(mRel, vec2(-mDir.y, mDir.x)));",
+    "    float tailLen = 0.24;",
+    "    float tailT = clamp(-along / tailLen, 0.0, 1.0);",
+    "    float tailMask = step(along, 0.012) * smoothstep(tailLen, 0.0, -along);",
+    "    float streak = exp(-sq(across / (0.0014 + tailT * 0.0030))) * tailMask * sq(1.0 - tailT);",
+    "    float head = exp(-dot(mRel, mRel) / 0.000032);",
+    "    float env = smoothstep(0.0, 0.14, u_meteor) * smoothstep(1.0, 0.55, u_meteor);",
+    "    col += (vec3(0.99, 0.97, 0.92) * head * 1.15 + vec3(0.84, 0.90, 0.98) * streak * 0.72) * env;",
     "  }",
     "",
     "  /* Plane 1: Silky High-Altitude Cirrus Wind Ribbons */",
@@ -659,7 +754,8 @@
         cloudPos: gl.getUniformLocation(prog, "u_cloudPos"),
         cloudScale: gl.getUniformLocation(prog, "u_cloudScale"),
         wide: gl.getUniformLocation(prog, "u_wide"),
-        cloudAlpha: gl.getUniformLocation(prog, "u_cloudAlpha")
+        cloudAlpha: gl.getUniformLocation(prog, "u_cloudAlpha"),
+        meteor: gl.getUniformLocation(prog, "u_meteor")
       }
     };
   }
@@ -858,6 +954,9 @@
       return lx >= -0.25 && lx <= 0.34 && ly >= -0.18 && ly <= 0.22;
     }
 
+    var meteorProgress = 1.0;
+    var meteorEarned = false;
+
     function draw(elapsedSec) {
       if (contextLost || !pipe) return;
       elapsedNow = elapsedSec;
@@ -887,6 +986,7 @@
       gl.uniform1f(locs.cloudScale, pl.scale);
       gl.uniform1f(locs.wide, pl.wide);
       gl.uniform1f(locs.cloudAlpha, pl.alpha);
+      gl.uniform1f(locs.meteor, meteorProgress);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -923,6 +1023,17 @@
         springEnergy = 0;
       }
 
+      /* 8,500m stratosphere shooting star easter egg (once per full 3-turn wind-up) */
+      if (springEnergy < 1.8) {
+        meteorEarned = false;
+      } else if (!meteorEarned && altitude >= 0.78 && springEnergy >= 2.75) {
+        meteorEarned = true;
+        meteorProgress = 0.002;
+      }
+      if (meteorProgress < 1.0) {
+        meteorProgress = Math.min(1.0, meteorProgress + dt * 0.85);
+      }
+
       /* Exact frame-rate-independent exponential smoothing */
       var targetSpeed = Math.min(1.0, altitude * 0.94 + Math.min(0.24, Math.abs(crankVel) * 0.08));
       airSpeed = damp(airSpeed, targetSpeed, 2.6, dt);
@@ -950,6 +1061,7 @@
       }
 
       var activeWork = focusWork >= 0 ? focusWork : stickyWork;
+      setActiveWorkDot(activeWork);
       var accTarget = activeWork >= 0 ? WORK_ACCENTS[activeWork] : BASE_HORIZON_TINT;
       var accFactor = 1 - Math.exp(-2.2 * dt);
       for (var c = 0; c < 3; c += 1) {
@@ -967,17 +1079,20 @@
         markActive();
         stickyWork = idx;
         stickyTimer = 2.6;
+        setActiveWorkDot(idx);
       }
     }
 
     function windOnce() {
       markActive();
+      var turnBefore = Math.floor(springEnergy);
       if (springEnergy < 2.92) {
         springEnergy = Math.min(3.0, springEnergy + 1.0);
       }
       holdTimer = 0.42;
       crankTarget -= Math.PI;
       pulseProgress = 0.002;
+      if (!prefersReduced) playWindTick(turnBefore);
 
       meterLastTurnClass = (meterLastTurnClass + 1) % 4;
       if (dom.windTrigger) {
@@ -1121,6 +1236,7 @@
         pl.alpha <= 0.002 &&
         springEnergy <= 0.0005 &&
         pulseProgress >= 1.0 &&
+        meteorProgress >= 1.0 &&
         stickyTimer <= 0 &&
         (now - lastActivityMs) > 600;
 
@@ -1305,6 +1421,38 @@
         });
       })(drawers[d]);
     }
+
+    /* Interactive 5-dot work constellation nav (scroll to work + horizon tint pulse) */
+    if (dom.spectrumDots) {
+      for (var sd = 0; sd < dom.spectrumDots.length; sd += 1) {
+        (function (dot) {
+          var workIdx = Number(dot.getAttribute("data-dot-work"));
+          var targetId = dot.getAttribute("data-target");
+          dot.addEventListener("click", function () {
+            var targetEl = targetId ? document.getElementById(targetId) : null;
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "center" });
+            }
+            if (skyCtrl && !isNaN(workIdx)) {
+              skyCtrl.pulseWork(workIdx);
+            }
+          });
+        })(dom.spectrumDots[sd]);
+      }
+    }
+
+    /* Desktop Spacebar wind-up shortcut (only when not focused on interactive controls) */
+    document.addEventListener("keydown", function (event) {
+      if (event.code !== "Space" || event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
+      if (tag === "button" || tag === "a" || tag === "input" || tag === "textarea" || tag === "select") {
+        return;
+      }
+      event.preventDefault();
+      if (skyCtrl) skyCtrl.windOnce();
+    });
 
     scheduleIdleTask(trackProductionPageview);
   }

@@ -12,9 +12,9 @@
   --border-hover: rgba(232, 240, 252, 0.26);
 
   --ink-primary: #f4f7fb;
-  --ink-secondary: #b2bccb;
-  --ink-muted: #7d889a;
-  --ink-faint: #596375;
+  --ink-secondary: #c4cedd;
+  --ink-muted: #9aa6ba;
+  --ink-faint: #8290a6;
 
   --c-aurora: #3ad6be;
   --c-life: #a9e886;
@@ -218,14 +218,40 @@ body.is-lang-fading [data-i18n] {
 .spectrum-dots {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
 }
 
 .s-dot {
-  width: 6px;
-  height: 6px;
+  position: relative;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  transition: transform 320ms var(--ease-calm), opacity 320ms var(--ease-calm);
+  cursor: pointer;
+  opacity: 0.78;
+  transition:
+    transform 300ms var(--ease-calm),
+    opacity 300ms var(--ease-calm),
+    box-shadow 300ms var(--ease-calm);
+}
+
+.s-dot::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+.spectrum-dots.has-active .s-dot {
+  opacity: 0.34;
+}
+
+.s-dot:hover,
+.spectrum-dots.has-active .s-dot:hover,
+.spectrum-dots.has-active .s-dot.is-active {
+  opacity: 1;
+  transform: scale(1.42);
 }
 
 .s-dot-aurora { background: var(--c-aurora); }
@@ -233,6 +259,17 @@ body.is-lang-fading [data-i18n] {
 .s-dot-psych { background: var(--c-psych); }
 .s-dot-music { background: var(--c-music); }
 .s-dot-game { background: var(--c-game); }
+
+.s-dot-aurora.is-active,
+.s-dot-aurora:hover { box-shadow: 0 0 10px rgba(58, 214, 190, 0.72); }
+.s-dot-life.is-active,
+.s-dot-life:hover { box-shadow: 0 0 10px rgba(169, 232, 134, 0.72); }
+.s-dot-psych.is-active,
+.s-dot-psych:hover { box-shadow: 0 0 10px rgba(240, 124, 100, 0.72); }
+.s-dot-music.is-active,
+.s-dot-music:hover { box-shadow: 0 0 10px rgba(85, 144, 245, 0.72); }
+.s-dot-game.is-active,
+.s-dot-game:hover { box-shadow: 0 0 10px rgba(240, 183, 88, 0.72); }
 
 .lang-switch {
   display: inline-flex;
@@ -357,11 +394,11 @@ main {
 }
 
 .meter-key-icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   display: block;
   flex-shrink: 0;
-  opacity: 0.82;
+  opacity: 0.9;
   transition: transform 560ms var(--ease-calm), opacity 240ms var(--ease-calm);
 }
 
@@ -436,12 +473,13 @@ body.is-cloud-hover {
 
 /* Featured Live Cloud — Nordic Aurora Radar */
 .featured-cloud {
+  position: relative;
   border-radius: 20px;
   background: var(--glass-featured);
   border: 1px solid var(--border-default);
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(235, 244, 255, 0.14);
+    inset 0 1px 0 rgba(235, 244, 255, 0.08);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   contain: layout style;
@@ -450,6 +488,24 @@ body.is-cloud-hover {
     border-color 320ms var(--ease-calm),
     background-color 320ms var(--ease-calm),
     transform 380ms var(--ease-calm);
+}
+
+.featured-cloud::before,
+.cloud-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(244, 248, 255, 0.28) 0%,
+    rgba(244, 248, 255, 0.11) 42%,
+    rgba(244, 248, 255, 0.02) 82%,
+    transparent 100%
+  );
 }
 
 .featured-cloud:hover {
@@ -676,12 +732,13 @@ body.is-cloud-hover {
 }
 
 .cloud-card {
+  position: relative;
   border-radius: 16px;
   background: var(--glass-bg);
   border: 1px solid var(--border-soft);
   box-shadow:
     0 16px 42px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(235, 244, 255, 0.1);
+    inset 0 1px 0 rgba(235, 244, 255, 0.06);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   contain: layout style;
@@ -895,12 +952,13 @@ body.is-cloud-hover {
 @media (max-width: 860px) {
   .hero {
     padding-top: 0;
+    padding-bottom: clamp(28px, 4.5vh, 44px);
   }
 
   .cloud-stage-btn {
     display: block;
     width: 100%;
-    height: clamp(160px, 23vh, 196px);
+    height: clamp(138px, 19.5vh, 168px);
     margin: 0;
     padding: 0;
     border: 0;

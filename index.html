@@ -16,6 +16,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0d14">
   <link rel="canonical" href="https://ohwhatif.com/">
+  <link rel="alternate" type="application/atom+xml" title="OhWhatIf" href="/feed.xml">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261129c">
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png?v=20261129c">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261129c">
@@ -41,10 +42,10 @@
   >
   <meta name="twitter:image" content="https://ohwhatif.com/og-image.png?v=20261129c">
 
-  <link rel="preload" href="./styles.css?v=20261129n" as="style">
-  <link rel="preload" href="./main.js?v=20261129n" as="script">
-  <link rel="stylesheet" href="./styles.css?v=20261129n">
-  <script src="./main.js?v=20261129n" defer></script>
+  <link rel="preload" href="./styles.css?v=20261129o" as="style">
+  <link rel="preload" href="./main.js?v=20261129o" as="script">
+  <link rel="stylesheet" href="./styles.css?v=20261129o">
+  <script src="./main.js?v=20261129o" defer></script>
 </head>
 <body id="top">
   <canvas class="sky-canvas" id="sky-canvas" aria-hidden="true"></canvas>
@@ -61,13 +62,13 @@
           </a>
 
           <div class="masthead-right">
-            <div class="spectrum-dots" aria-hidden="true">
-              <span class="s-dot s-dot-aurora"></span>
-              <span class="s-dot s-dot-life"></span>
-              <span class="s-dot s-dot-psych"></span>
-              <span class="s-dot s-dot-music"></span>
-              <span class="s-dot s-dot-game"></span>
-            </div>
+            <nav class="spectrum-dots" id="spectrum-dots" aria-label="作品快速導覽">
+              <button type="button" class="s-dot s-dot-aurora" data-dot-work="0" data-target="work-nordic-aurora-radar" aria-label="極光即時雷達" title="極光即時雷達"></button>
+              <button type="button" class="s-dot s-dot-life" data-dot-work="1" data-target="preview-life" aria-label="生活成分表" title="生活成分表"></button>
+              <button type="button" class="s-dot s-dot-psych" data-dot-work="2" data-target="preview-psychology" aria-label="心理與關係" title="心理與關係"></button>
+              <button type="button" class="s-dot s-dot-music" data-dot-work="3" data-target="preview-music" aria-label="音樂" title="音樂"></button>
+              <button type="button" class="s-dot s-dot-game" data-dot-work="4" data-target="preview-mini-games" aria-label="小遊戲" title="小遊戲"></button>
+            </nav>
 
             <div class="lang-switch" id="lang-switch" role="group" aria-label="切換語言">
               <button type="button" class="lang-btn" id="lang-zh" data-lang="zh-Hant" aria-pressed="true">繁中</button>
@@ -90,7 +91,7 @@
           <h1 class="hero-title" id="studio-title">OhWhatIf</h1>
           <p class="hero-tagline" data-i18n="heroTagline">轉兩圈，放它自己飄。</p>
           <p class="hero-story" data-i18n="heroStory">
-            收集生活裡冒出來的「如果⋯⋯」。點一下天上那朵雲，幫它上兩圈發條。
+            把生活裡冒出來的「如果⋯⋯」，做成不用登入的小工具。點一下天上那朵雲，幫它上兩圈發條。
           </p>
 
           <div class="sky-instrument">
@@ -100,10 +101,28 @@
               id="wind-trigger"
               aria-label="幫天空裡的發條雲上發條"
             >
-              <svg class="meter-key-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                <rect x="3" y="10.2" width="8.5" height="3.6" rx="1.6" fill="#c7834c"/>
-                <rect x="11" y="3" width="5.5" height="8.2" rx="2.7" fill="#f0b758"/>
-                <rect x="11" y="12.8" width="5.5" height="8.2" rx="2.7" fill="#f07c64"/>
+              <svg class="meter-key-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <defs>
+                  <linearGradient id="mk-brass" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f2d699"/>
+                    <stop offset="52%" stop-color="#c99352"/>
+                    <stop offset="100%" stop-color="#6f4826"/>
+                  </linearGradient>
+                  <linearGradient id="mk-ochre" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f6dda3"/>
+                    <stop offset="100%" stop-color="#c48a43"/>
+                  </linearGradient>
+                  <linearGradient id="mk-coral" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ea9580"/>
+                    <stop offset="100%" stop-color="#b55442"/>
+                  </linearGradient>
+                </defs>
+                <rect x="2.2" y="10.1" width="9.8" height="3.8" rx="1.6" fill="url(#mk-brass)"/>
+                <rect x="10.4" y="8.8" width="2.4" height="6.4" rx="1" fill="url(#mk-brass)"/>
+                <rect x="12.8" y="2.6" width="6.2" height="8.6" rx="3.1" fill="url(#mk-ochre)"/>
+                <rect x="12.8" y="12.8" width="6.2" height="8.6" rx="3.1" fill="url(#mk-coral)"/>
+                <circle cx="15.9" cy="12" r="2.7" fill="url(#mk-brass)"/>
+                <circle cx="15.9" cy="12" r="1.05" fill="#4f3118"/>
               </svg>
               <span class="tension-ticks" aria-hidden="true">
                 <span class="tension-tick"></span>
@@ -178,7 +197,7 @@
             <div class="note-drawer" data-note-drawer data-work-idx="1">
               <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-life">
                 <span class="note-chevron" aria-hidden="true">&#9656;</span>
-                <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
+                <span data-i18n="notePromptLife">為什麼想翻這些小字</span>
               </button>
               <div class="note-panel" id="note-life">
                 <div class="note-panel-inner">
@@ -204,7 +223,7 @@
             <div class="note-drawer" data-note-drawer data-work-idx="2">
               <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-psych">
                 <span class="note-chevron" aria-hidden="true">&#9656;</span>
-                <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
+                <span data-i18n="notePromptPsych">為什麼只留這 30 秒</span>
               </button>
               <div class="note-panel" id="note-psych">
                 <div class="note-panel-inner">
@@ -230,7 +249,7 @@
             <div class="note-drawer" data-note-drawer data-work-idx="3">
               <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-music">
                 <span class="note-chevron" aria-hidden="true">&#9656;</span>
-                <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
+                <span data-i18n="notePromptMusic">沒有鼓手時發生了什麼</span>
               </button>
               <div class="note-panel" id="note-music">
                 <div class="note-panel-inner">
@@ -256,7 +275,7 @@
             <div class="note-drawer" data-note-drawer data-work-idx="4">
               <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-game">
                 <span class="note-chevron" aria-hidden="true">&#9656;</span>
-                <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
+                <span data-i18n="notePromptGame">為什麼想做反其道的小遊戲</span>
               </button>
               <div class="note-panel" id="note-game">
                 <div class="note-panel-inner">
@@ -277,6 +296,7 @@
           <ul class="footer-links">
             <li><a id="footer-email" href="mailto:hello@ohwhatif.com">hello@ohwhatif.com</a></li>
             <li><a id="footer-github" href="https://github.com/ohwhatif" rel="noopener noreferrer">GitHub</a></li>
+            <li><a id="footer-rss" class="footer-mono" href="/feed.xml">RSS</a></li>
             <li><a id="footer-llms" class="footer-mono" href="/llms.txt">/llms.txt</a></li>
           </ul>
           <p class="footer-note" data-i18n="footerNote">© 2026 OhWhatIf · 零 Cookie · 不追蹤</p>
