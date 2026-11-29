@@ -37,9 +37,9 @@
       psychOrigin:
         "現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？",
       musicTitle: "音樂",
-      musicSummary: "原創曲子與聲音實驗，開著網頁就能直接放。",
+      musicSummary: "手邊沒譜也沒鼓手時，替你的彈唱找到合拍的鼓點與節奏。",
       musicOrigin:
-        "不一定要先背樂理，有時候隨手按到某兩個音碰在一起，心裡就會突然安靜下來。想把平常寫下的小旋律和聲音實驗收在這裡，當成一個開瀏覽器就能隨手試音的草稿本。",
+        "自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。如果能直接讓網頁聽懂你的節奏與速度，幫你配出順耳的鼓點陪你唱呢？",
       gameTitle: "小遊戲",
       gameSummary: "三分鐘就能開一局的網頁小遊戲，沒教學也能直接上手。",
       gameOrigin:
@@ -81,9 +81,9 @@
         "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite—stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
       musicTitle: "Music",
       musicSummary:
-        "Original tracks and sound experiments—hit play right in the browser.",
+        "When there's no sheet music and no drummer—find a beat that fits your song.",
       musicOrigin:
-        "You don't need music theory to feel two notes click into place and quiet a whole room. I wanted a browser-native sketchpad for small original loops and sound experiments—open a tab, press play, tinker by ear.",
+        "When you're playing and singing without sheet music, a bare metronome feels stiff, and digging through hundreds of drum presets breaks the mood. What if a browser page could listen to your tempo and groove, and quietly match a beat that plays along with you?",
       gameTitle: "Mini-Games",
       gameSummary:
         "Three-minute browser games you can figure out in ten seconds.",
@@ -91,7 +91,7 @@
         "Too many modern games nag with streaks and pop-ups until playing feels like a chore. What if a tiny browser game asked for nothing—no login, no ads, three minutes while coffee brews, and you close the tab feeling lighter?",
       footerNote: "© 2026 OhWhatIf · No cookies · No trackers",
       metaDescription:
-        "OhWhatIf — Wind it twice. Let it drift. Live: Nordic Aurora Radar. Coming soon: Life Ingredients, plus upcoming notes and web tools in psychology, music, and mini-games."
+        "OhWhatIf — Wind it twice. Let it drift. Live: Nordic Aurora Radar. Coming soon: Life Ingredients, Psychology & Relations, plus upcoming notes and web tools in music and mini-games."
     }
   };
 
@@ -109,8 +109,29 @@
     } catch (_) {
       // Ignore malformed query string.
     }
-    var navLang = (navigator.language || "").toLowerCase();
-    return navLang && navLang.indexOf("zh") !== 0 ? "en" : "zh-Hant";
+
+    var langs = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : (navigator.language ? [navigator.language] : []);
+
+    for (var i = 0; i < langs.length; i += 1) {
+      var code = String(langs[i] || "").toLowerCase();
+      if (!code) continue;
+      if (code.indexOf("zh") === 0) return "zh-Hant";
+      if (code.indexOf("en") === 0) return "en";
+      /* Any other non-Chinese primary system language defaults to English */
+      return "en";
+    }
+
+    try {
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      if (tz === "Asia/Taipei" || tz === "Asia/Hong_Kong" || tz === "Asia/Macau") {
+        return "zh-Hant";
+      }
+    } catch (_) {
+      // Ignore Intl errors.
+    }
+    return "en";
   }
 
   function formatMeters(m) {

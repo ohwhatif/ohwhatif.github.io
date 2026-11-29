@@ -17,6 +17,5 @@
   <rect x="46.2" y="35.3" width="7.2" height="12.2" rx="3.6" fill="#f07c64"/>
   <line x1="48.6" y1="24.2" x2="48.6" y2="30.5" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.55"/>
   <path d="M 15.5 43.5 H 37.5 A 7.2 7.2 0 0 0 38.2 29.3 A 10.6 10.6 0 0 0 18.8 25.5 A 8.8 8.8 0 0 0 15.5 43.5 Z" fill="url(#cloud-pearl)"/>
-  <ellipse cx="41.5" cy="34.5" rx="1.6" ry="3.2" fill="#3a4a63" opacity="0.55"/>
-  <path d="M 19.5 23.8 A 8 8 0 0 1 30.2 20.8" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
+  <ellipse cx="41.5" cy="34.5" rx="1.6" ry="3.2" fill="#3a4a63" opacity="0.58"/>
 </svg>
