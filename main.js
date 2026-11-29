@@ -411,23 +411,26 @@
     "  float cir2 = cirrusBand(p - m * 0.022, 0.04 - alt * 0.16, u_drift * 0.58, 1.85, 0.070);",
     "  col += cirrusTint * (cir1 * 0.042 + cir2 * 0.036) * (0.55 + spd * 0.75);",
     "",
-    "  /* Plane 2: 3-Cloud Mid-Altitude Cloud Deck */",
+    "  /* Plane 2: 3-Cloud Mid-Altitude Cloud Deck (AABB culled per cloud) */",
     "  vec3 deckCol = mix(vec3(0.50, 0.60, 0.74), vec3(0.90, 0.78, 0.64), warmVis * 0.60);",
     "  float span = max(2.2, asp * 1.45 + 1.0);",
-    "  float xA = -span * 0.5 + mod(u_drift * 0.52 + 0.35, span);",
-    "  vec2 farA = vec2(xA, 0.20 - alt * 0.27 + u_scroll * 0.06) - m * 0.024;",
-    "  float dFarA = cloudLocal((p - farA) / 1.38) * 1.38;",
-    "  col += deckCol * exp(-max(0.0, dFarA) * 11.5) * (0.095 + a1 * 0.03);",
+    "  vec2 qA = p - (vec2(-span * 0.5 + mod(u_drift * 0.52 + 0.35, span), 0.20 - alt * 0.27 + u_scroll * 0.06) - m * 0.024);",
+    "  if (abs(qA.x) < 0.92 && abs(qA.y) < 0.72) {",
+    "    float dFarA = cloudLocal(qA / 1.38) * 1.38;",
+    "    col += deckCol * exp(-max(0.0, dFarA) * 11.5) * (0.095 + a1 * 0.03);",
+    "  }",
     "",
-    "  float xB = -span * 0.5 + mod(u_drift * 0.78 + 1.45, span);",
-    "  vec2 farB = vec2(xB, -0.04 - alt * 0.24 + u_scroll * 0.08) - m * 0.036;",
-    "  float dFarB = cloudLocal((p - farB) / 1.15) * 1.15;",
-    "  col += mix(deckCol, vec3(0.84, 0.88, 0.94), 0.25) * exp(-max(0.0, dFarB) * 12.0) * (0.082 + spd * 0.03);",
+    "  vec2 qB = p - (vec2(-span * 0.5 + mod(u_drift * 0.78 + 1.45, span), -0.04 - alt * 0.24 + u_scroll * 0.08) - m * 0.036);",
+    "  if (abs(qB.x) < 0.80 && abs(qB.y) < 0.62) {",
+    "    float dFarB = cloudLocal(qB / 1.15) * 1.15;",
+    "    col += mix(deckCol, vec3(0.84, 0.88, 0.94), 0.25) * exp(-max(0.0, dFarB) * 12.0) * (0.082 + spd * 0.03);",
+    "  }",
     "",
-    "  float xC = -span * 0.5 + mod(u_drift * 0.96 + 2.25, span);",
-    "  vec2 farC = vec2(xC, -0.26 - alt * 0.22 + u_scroll * 0.10) - m * 0.048;",
-    "  float dFarC = cloudLocal((p - farC) / 1.68) * 1.68;",
-    "  col += mix(deckCol, u_accent, 0.14) * exp(-max(0.0, dFarC) * 10.0) * 0.072;",
+    "  vec2 qC = p - (vec2(-span * 0.5 + mod(u_drift * 0.96 + 2.25, span), -0.26 - alt * 0.22 + u_scroll * 0.10) - m * 0.048);",
+    "  if (abs(qC.x) < 1.06 && abs(qC.y) < 0.82) {",
+    "    float dFarC = cloudLocal(qC / 1.68) * 1.68;",
+    "    col += mix(deckCol, u_accent, 0.14) * exp(-max(0.0, dFarC) * 10.0) * 0.072;",
+    "  }",
     "",
     "  /* High-altitude pinpoint ice/air motes */",
     "  if (spd > 0.08) {",
@@ -573,7 +576,7 @@
     "        vec2 domeGrad = -(d1 * (g1 / 0.0031) + d2 * (g2 / 0.0054) + d3 * (g3 / 0.0027));",
     "        float botRoll = smoothstep(-0.024, -0.072, cpCloud.y);",
     "        vec3 N = normalize(vec3(-domeGrad.x * 0.052, -domeGrad.y * 0.052 - botRoll * 0.56, 0.84));",
-    "        float diff = clamp(dot(N, normalize(vec3(-0.42, 0.74, 0.52))), 0.0, 1.0);",
+    "        float diff = clamp(dot(N, vec3(-0.42118, 0.74208, 0.52146)), 0.0, 1.0);",
     "        vec3 shadowBase = mix(vec3(0.52, 0.58, 0.68), vec3(0.58, 0.58, 0.67), warmVis * 0.35);",
     "        vec3 litBase = mix(vec3(0.99, 0.985, 0.97), vec3(1.0, 0.97, 0.92), warmVis * 0.45);",
     "        vec3 clShade = mix(shadowBase, vec3(0.88, 0.90, 0.93), smoothstep(0.10, 0.56, diff));",
@@ -760,6 +763,37 @@
       );
     }
 
+    /* Hardware-tier & Dynamic Resolution Scaling (DRS) state */
+    var isLowSpecDevice = Boolean(
+      (navigator.connection && navigator.connection.saveData) ||
+      (typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 2) ||
+      (typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 2)
+    );
+    var drsScale = 1.0;
+    var emaFrameMs = 16.0;
+    var slowFrames = 0;
+    var fastFrames = 0;
+    var lastActivityMs = performance.now();
+    var lastPacedDrawMs = 0;
+
+    function markActive() {
+      lastActivityMs = performance.now();
+    }
+
+    function applyCanvasResolution() {
+      if (contextLost) return;
+      var baseCap = isLowSpecDevice ? 1.5 : (viewW < 768 ? 2.0 : 2.5);
+      var nativeDpr = Math.min(window.devicePixelRatio || 1, baseCap);
+      var effDpr = Math.max(1.0, nativeDpr * drsScale);
+      var w = Math.max(1, Math.floor(viewW * effDpr));
+      var h = Math.max(1, Math.floor(viewH * effDpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        gl.viewport(0, 0, w, h);
+      }
+    }
+
     function measureLayout() {
       viewW = Math.max(1, canvas.clientWidth || window.innerWidth);
       viewH = Math.max(1, canvas.clientHeight || window.innerHeight);
@@ -778,16 +812,7 @@
         }
       }
 
-      if (!contextLost) {
-        var dpr = Math.min(window.devicePixelRatio || 1, viewW < 768 ? 2.0 : 2.5);
-        var w = Math.max(1, Math.floor(viewW * dpr));
-        var h = Math.max(1, Math.floor(viewH * dpr));
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-          gl.viewport(0, 0, w, h);
-        }
-      }
+      applyCanvasResolution();
     }
 
     function computeCloudPlacement(out) {
@@ -933,17 +958,20 @@
     }
 
     function triggerBreeze() {
+      markActive();
       pulseProgress = 0.002;
     }
 
     function pulseWork(idx) {
       if (idx >= 0 && idx < WORK_ACCENTS.length) {
+        markActive();
         stickyWork = idx;
         stickyTimer = 2.6;
       }
     }
 
     function windOnce() {
+      markActive();
       if (springEnergy < 2.92) {
         springEnergy = Math.min(3.0, springEnergy + 1.0);
       }
@@ -967,11 +995,14 @@
         pulseProgress = 1.0;
         updateAltitudeUI(altitude, springEnergy, false);
         draw(1.2);
+      } else {
+        updateAltitudeUI(altitude, springEnergy, false);
       }
     }
 
     /* Event bindings (all passive where scroll/touch could block) */
     window.addEventListener("pointermove", function (e) {
+      markActive();
       targetPtr.x = Math.max(0, Math.min(1, e.clientX / viewW));
       targetPtr.y = Math.max(0, Math.min(1, e.clientY / viewH));
       var over = !isInteractiveTarget(e.target) && hitTestCloud(e.clientX, e.clientY);
@@ -984,6 +1015,7 @@
 
     var tapDown = null;
     document.addEventListener("pointerdown", function (e) {
+      markActive();
       if (e.pointerType === "mouse" && e.button !== 0) return;
       if (isInteractiveTarget(e.target)) {
         tapDown = null;
@@ -1006,12 +1038,14 @@
     }, { passive: true });
 
     window.addEventListener("scroll", function () {
+      markActive();
       scrollYNow = window.scrollY || 0;
       targetScroll = Math.max(0, Math.min(1, scrollYNow / maxScrollPx));
       if (prefersReduced) draw(1.2);
     }, { passive: true });
 
     function onViewportChange() {
+      markActive();
       measureLayout();
       if (prefersReduced) draw(1.2);
     }
@@ -1026,12 +1060,18 @@
     for (var i = 0; i < workCards.length; i += 1) {
       (function (el) {
         var idx = Number(el.getAttribute("data-work-focus"));
-        el.addEventListener("pointerenter", function () { focusWork = idx; });
-        el.addEventListener("pointerleave", function () { focusWork = -1; });
+        el.addEventListener("pointerenter", function () {
+          markActive();
+          focusWork = idx;
+        });
+        el.addEventListener("pointerleave", function () {
+          markActive();
+          focusWork = -1;
+        });
       })(workCards[i]);
     }
 
-    /* Native VSync rAF loop + visibility & WebGL context recovery */
+    /* Native VSync rAF loop + DRS + off-screen idle battery pacing + bfcache */
     var t0 = performance.now();
     var last = t0;
     var rafId = 0;
@@ -1043,15 +1083,60 @@
       }
     }
 
+    function updateDynamicResolution(rawFrameMs) {
+      if (rawFrameMs <= 1.0 || rawFrameMs > 100.0) return;
+      emaFrameMs += (rawFrameMs - emaFrameMs) * 0.08;
+      if (emaFrameMs > 25.0) {
+        slowFrames += 1;
+        fastFrames = 0;
+        if (slowFrames >= 40 && drsScale > 0.72) {
+          drsScale = drsScale > 0.86 ? 0.85 : 0.72;
+          slowFrames = 0;
+          applyCanvasResolution();
+        }
+      } else if (emaFrameMs < 13.5) {
+        fastFrames += 1;
+        slowFrames = 0;
+        if (fastFrames >= 120 && drsScale < 1.0) {
+          drsScale = drsScale < 0.84 ? 0.85 : 1.0;
+          fastFrames = 0;
+          applyCanvasResolution();
+        }
+      } else {
+        slowFrames = 0;
+      }
+    }
+
     function tick(now) {
       if (document.visibilityState === "hidden" || contextLost || prefersReduced) {
         rafId = 0;
         return;
       }
 
-      var dt = Math.min(0.05, Math.max(0.001, (now - last) * 0.001));
+      var rawMs = now - last;
+
+      /* Battery-saver adaptive pacing when hero cloud is scrolled off-screen & idle */
+      var pl = computeCloudPlacement(placement);
+      var isOffscreenIdle =
+        pl.alpha <= 0.002 &&
+        springEnergy <= 0.0005 &&
+        pulseProgress >= 1.0 &&
+        stickyTimer <= 0 &&
+        (now - lastActivityMs) > 600;
+
+      if (isOffscreenIdle && (now - lastPacedDrawMs) < 33) {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      var dt = Math.min(0.05, Math.max(0.001, rawMs * 0.001));
       last = now;
+      lastPacedDrawMs = now;
       var elapsed = (now - t0) * 0.001;
+
+      if (!isOffscreenIdle) {
+        updateDynamicResolution(rawMs);
+      }
 
       stepPhysics(dt, elapsed);
       updateAltitudeUI(altitude, springEnergy, false);
@@ -1069,6 +1154,7 @@
       }
       if (!rafId && document.visibilityState !== "hidden") {
         last = performance.now();
+        lastPacedDrawMs = 0;
         rafId = window.requestAnimationFrame(tick);
       }
     }
@@ -1076,6 +1162,15 @@
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") stopLoop();
       else startLoop();
+    });
+
+    /* Instant bfcache Back/Forward navigation support */
+    window.addEventListener("pagehide", stopLoop);
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) {
+        measureLayout();
+        startLoop();
+      }
     });
 
     canvas.addEventListener("webglcontextlost", function (event) {
@@ -1130,6 +1225,14 @@
     pixel.decoding = "async";
     pixel.alt = "";
     pixel.src = "https://ohwhatif.goatcounter.com/count?" + params.toString();
+  }
+
+  function scheduleIdleTask(fn) {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(fn, { timeout: 2500 });
+    } else {
+      window.setTimeout(fn, 1200);
+    }
   }
 
   function init() {
@@ -1203,7 +1306,7 @@
       })(drawers[d]);
     }
 
-    trackProductionPageview();
+    scheduleIdleTask(trackProductionPageview);
   }
 
   if (document.readyState === "loading") {

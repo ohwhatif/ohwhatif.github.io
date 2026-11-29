@@ -444,6 +444,7 @@ body.is-cloud-hover {
     inset 0 1px 0 rgba(235, 244, 255, 0.14);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  contain: layout style;
   overflow: hidden;
   transition:
     border-color 320ms var(--ease-calm),
@@ -683,6 +684,7 @@ body.is-cloud-hover {
     inset 0 1px 0 rgba(235, 244, 255, 0.1);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  contain: layout style;
   overflow: hidden;
   transition:
     transform 360ms var(--ease-calm),
@@ -795,9 +797,16 @@ body.is-cloud-hover {
 /* ============================================================
    Footer
    ============================================================ */
+.section.reveal-4 {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 460px;
+}
+
 .site-footer {
   margin-top: auto;
   padding: 12px 0 38px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
 }
 
 .footer-bar {
@@ -906,6 +915,12 @@ body.is-cloud-hover {
 }
 
 @media (max-width: 780px) {
+  .featured-cloud,
+  .cloud-card {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
   .featured-main {
     grid-template-columns: 1fr;
     gap: 18px;
