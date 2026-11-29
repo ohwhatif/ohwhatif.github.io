@@ -801,7 +801,7 @@
     return y;
   }
 
-  function initWindUpSky() {
+  function initWindUpSky(cardBadges) {
     var canvas = document.getElementById("sky-canvas");
     if (!canvas) return null;
 
@@ -1239,6 +1239,8 @@
       }
     }
 
+    var lastBadgeMs = performance.now();
+
     function tick(now) {
       if (document.visibilityState === "hidden" || contextLost || prefersReduced) {
         rafId = 0;
@@ -1246,6 +1248,13 @@
       }
 
       var rawMs = now - last;
+      var badgeDt = Math.min(0.05, Math.max(0.001, (now - lastBadgeMs) * 0.001));
+      lastBadgeMs = now;
+      var elapsedNowSec = (now - t0) * 0.001;
+
+      if (cardBadges) {
+        cardBadges.stepAndDraw(elapsedNowSec, badgeDt);
+      }
 
       /* Battery-saver adaptive pacing when hero cloud is scrolled off-screen & idle */
       var pl = computeCloudPlacement(placement);
@@ -1265,15 +1274,14 @@
       var dt = Math.min(0.05, Math.max(0.001, rawMs * 0.001));
       last = now;
       lastPacedDrawMs = now;
-      var elapsed = (now - t0) * 0.001;
 
       if (!isOffscreenIdle) {
         updateDynamicResolution(rawMs);
       }
 
-      stepPhysics(dt, elapsed);
+      stepPhysics(dt, elapsedNowSec);
       updateAltitudeUI(altitude, springEnergy, false);
-      draw(elapsed);
+      draw(elapsedNowSec);
       rafId = window.requestAnimationFrame(tick);
     }
 
@@ -1283,10 +1291,12 @@
         stopLoop();
         updateAltitudeUI(altitude, springEnergy, true);
         draw(1.2);
+        if (cardBadges) cardBadges.stepAndDraw(0.85, 0);
         return;
       }
       if (!rafId && document.visibilityState !== "hidden") {
         last = performance.now();
+        lastBadgeMs = last;
         lastPacedDrawMs = 0;
         rafId = window.requestAnimationFrame(tick);
       }
@@ -1341,7 +1351,324 @@
   }
 
   /* ============================================================
-     4. Cookieless Production Pageview & App Initialization
+     4. Card State Micro-Animations (F2 Cruising Cloud + K5 3D Axial Key)
+     - Physically accurate 3D rotation around fixed horizontal X-axis
+     - IntersectionObserver culling (zero CPU work for off-screen badges)
+     - Zero backdrop-filter, unified into single 120Hz rAF loop
+     ============================================================ */
+  function createCardBadges() {
+    var els = document.querySelectorAll("[data-badge-kind]");
+    if (!els || !els.length) return null;
+
+    var items = [];
+    for (var i = 0; i < els.length; i += 1) {
+      var canvas = els[i];
+      var ctx = canvas.getContext("2d");
+      if (!ctx) continue;
+      var kind = canvas.getAttribute("data-badge-kind");
+      var workIdx = Number(canvas.getAttribute("data-badge-work"));
+      if (isNaN(workIdx)) workIdx = i;
+      var cardEl = canvas.closest ? canvas.closest("article") : null;
+      var item = {
+        canvas: canvas,
+        ctx: ctx,
+        kind: kind,
+        workIdx: workIdx,
+        phase: kind === "key" ? Math.max(0, workIdx - 1) * 0.62 : 0,
+        visible: true,
+        burst: 0,
+        burstSpin: 0
+      };
+      items.push(item);
+
+      if (cardEl) {
+        (function (entry) {
+          cardEl.addEventListener("mouseenter", function () {
+            entry.burst = 1.0;
+          }, { passive: true });
+        })(item);
+      }
+    }
+
+    if (!items.length) return null;
+
+    if (typeof window.IntersectionObserver === "function") {
+      var observer = new window.IntersectionObserver(function (entries) {
+        for (var e = 0; e < entries.length; e += 1) {
+          var target = entries[e].target;
+          for (var j = 0; j < items.length; j += 1) {
+            if (items[j].canvas === target) {
+              items[j].visible = entries[e].isIntersecting;
+              break;
+            }
+          }
+        }
+      }, { rootMargin: "80px 0px" });
+
+      for (var k = 0; k < items.length; k += 1) {
+        observer.observe(items[k].canvas);
+      }
+    }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      var rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    /* Fixed horizontal brass shaft along X-axis; blades rotate around X-axis in true 3D */
+    function draw3DWindUpKey(ctx, cx, cy, scale, angleRad, socketGlow, speedGlow) {
+      var ca = Math.cos(angleRad);
+      var sa = Math.sin(angleRad);
+      var b1y = -ca * 9.8;
+      var b2y = ca * 9.8;
+      var bH = Math.max(3.2, Math.abs(ca) * 9.4);
+      var b1w = 6.2 * (1 + 0.16 * sa);
+      var b2w = 6.2 * (1 - 0.16 * sa);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      if (socketGlow > 0.01) {
+        var sg = ctx.createRadialGradient(-16, 0, 1, -16, 0, 14.5);
+        sg.addColorStop(0, "rgba(246, 200, 118, " + (0.56 * socketGlow).toFixed(3) + ")");
+        sg.addColorStop(1, "rgba(246, 200, 118, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(-16, 0, 14.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (speedGlow > 0.05) {
+        ctx.strokeStyle = "rgba(245, 214, 152, " + (0.30 * speedGlow).toFixed(3) + ")";
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.ellipse(8.5, 0, 4.6, 17.0, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      function drawBlade(isOchre, yPos, w, h, depthSign) {
+        var shade = 0.84 + 0.18 * depthSign;
+        var g = ctx.createLinearGradient(0, yPos - h, 0, yPos + h);
+        if (isOchre) {
+          g.addColorStop(0, "rgb(" + Math.round(248 * shade) + "," + Math.round(220 * shade) + "," + Math.round(156 * shade) + ")");
+          g.addColorStop(1, "rgb(" + Math.round(192 * shade) + "," + Math.round(134 * shade) + "," + Math.round(62 * shade) + ")");
+        } else {
+          g.addColorStop(0, "rgb(" + Math.round(238 * shade) + "," + Math.round(150 * shade) + "," + Math.round(128 * shade) + ")");
+          g.addColorStop(1, "rgb(" + Math.round(176 * shade) + "," + Math.round(80 * shade) + "," + Math.round(64 * shade) + ")");
+        }
+        roundRectPath(ctx, 8.5 - w, yPos - h, w * 2, h * 2, Math.min(w, h) * 0.94);
+        ctx.fillStyle = g;
+        ctx.fill();
+
+        var spec = Math.max(0, depthSign) * 0.34;
+        if (spec > 0.02) {
+          ctx.fillStyle = "rgba(255, 250, 236, " + spec.toFixed(3) + ")";
+          roundRectPath(ctx, 8.5 - w * 0.65, yPos - h * 0.68, w * 0.45, h * 1.1, w * 0.25);
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = "rgba(56, 32, 16, 0.35)";
+        ctx.lineWidth = 0.6;
+        roundRectPath(ctx, 8.5 - w, yPos - h, w * 2, h * 2, Math.min(w, h) * 0.94);
+        ctx.stroke();
+      }
+
+      function drawFixedShaft() {
+        var stemG = ctx.createLinearGradient(0, -3.4, 0, 3.4);
+        stemG.addColorStop(0, "#f4d79d");
+        stemG.addColorStop(0.55, "#c99352");
+        stemG.addColorStop(1, "#6f4922");
+        roundRectPath(ctx, -18, -3.1, 24.5, 6.2, 2.8);
+        ctx.fillStyle = stemG;
+        ctx.fill();
+
+        var colG = ctx.createLinearGradient(0, -5.2, 0, 5.2);
+        colG.addColorStop(0, "#fae4b4");
+        colG.addColorStop(0.5, "#d39c58");
+        colG.addColorStop(1, "#6c4620");
+        roundRectPath(ctx, -1.8, -5.0, 4.2, 10.0, 1.8);
+        ctx.fillStyle = colG;
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(54, 30, 14, 0.55)";
+        ctx.fillRect(2.1, -4.4, 1.1, 8.8);
+
+        var hubG = ctx.createRadialGradient(7.6, -1.2, 0.6, 8.5, 0, 4.8);
+        hubG.addColorStop(0, "#fce8bc");
+        hubG.addColorStop(0.65, "#c58c48");
+        hubG.addColorStop(1, "#6b441e");
+        ctx.fillStyle = hubG;
+        ctx.beginPath();
+        ctx.arc(8.5, 0, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#482b14";
+        ctx.beginPath();
+        ctx.arc(8.5, 0, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (sa >= 0) {
+        drawBlade(false, b2y, b2w, bH, -sa);
+        drawFixedShaft();
+        drawBlade(true, b1y, b1w, bH, sa);
+      } else {
+        drawBlade(true, b1y, b1w, bH, sa);
+        drawFixedShaft();
+        drawBlade(false, b2y, b2w, bH, -sa);
+      }
+
+      ctx.restore();
+    }
+
+    /* F2: Tactile mini Wind-Up Cloud cruising left with 3D spinning propeller + twin aurora wisps */
+    function drawCruisingCloud(ctx, w, h, t, burst) {
+      var spd = 1 + burst * 1.45;
+      var bobY = Math.sin(t * 2.35) * 2.4;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(w * 0.44, h * 0.52 + bobY);
+      ctx.scale(1.62, 1.62);
+
+      /* Twin silky aurora-silver trailing airflow wisps to the right */
+      for (var wIdx = 0; wIdx < 2; wIdx += 1) {
+        ctx.beginPath();
+        var wy = wIdx === 0 ? -2.0 : 2.9;
+        for (var s = 0; s <= 24; s += 1) {
+          var u = s / 24;
+          var wx = 19 + u * 27;
+          var wave = Math.sin(u * 8.8 - t * 5.8 * spd + wIdx * Math.PI) * (1.35 + u * 1.5);
+          if (s === 0) ctx.moveTo(wx, wy + wave);
+          else ctx.lineTo(wx, wy + wave);
+        }
+        var wg = ctx.createLinearGradient(19, 0, 46, 0);
+        if (wIdx === 0) {
+          wg.addColorStop(0, "rgba(130, 238, 222, 0.78)");
+          wg.addColorStop(0.55, "rgba(182, 240, 236, 0.38)");
+          wg.addColorStop(1, "rgba(130, 238, 222, 0)");
+          ctx.lineWidth = 1.25;
+        } else {
+          wg.addColorStop(0, "rgba(180, 214, 246, 0.50)");
+          wg.addColorStop(1, "rgba(180, 214, 246, 0)");
+          ctx.lineWidth = 0.85;
+        }
+        ctx.strokeStyle = wg;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+
+      /* Mini 3D brass propeller spinning around horizontal X-axis */
+      draw3DWindUpKey(ctx, 13.5, 1.4, 0.44, t * 7.6 * spd, 0.16, 0.48 + burst * 0.35);
+
+      /* Subtle soft drop shadow beneath mini cloud */
+      var shG = ctx.createRadialGradient(-2, 10.5, 2, -2, 10.5, 16);
+      shG.addColorStop(0, "rgba(4, 8, 16, 0.34)");
+      shG.addColorStop(1, "rgba(4, 8, 16, 0)");
+      ctx.fillStyle = shG;
+      ctx.beginPath();
+      ctx.ellipse(-2, 10.2, 15, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      /* Tactile satin ivory mini cloud silhouette (matches hero cloud facing left) */
+      var cg = ctx.createLinearGradient(-13, -12, 6, 10);
+      cg.addColorStop(0, "#fefdf9");
+      cg.addColorStop(0.58, "#e3eaf3");
+      cg.addColorStop(1, "#8d9db4");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(-11.2, 2.4, 6.2, Math.PI * 0.5, Math.PI * 1.56);
+      ctx.arc(-2.6, -3.2, 8.7, Math.PI * 1.04, Math.PI * 1.92);
+      ctx.arc(6.6, 2.2, 6.0, Math.PI * 1.44, Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      /* Soft top moonlight rim highlight */
+      ctx.strokeStyle = "rgba(255, 254, 250, 0.42)";
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.arc(-2.6, -3.2, 8.2, Math.PI * 1.15, Math.PI * 1.78);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function stepAndDraw(elapsed, dt) {
+      var decay = dt > 0 ? Math.exp(-2.6 * dt) : 1;
+      for (var i = 0; i < items.length; i += 1) {
+        var it = items[i];
+        if (it.burst > 0.002) {
+          it.burstSpin += dt * (4.2 + it.burst * 6.5);
+          it.burst *= decay;
+        } else {
+          it.burst = 0;
+        }
+
+        if (!it.visible) continue;
+
+        if (it.kind === "fly") {
+          drawCruisingCloud(it.ctx, it.canvas.width, it.canvas.height, elapsed, it.burst);
+        } else {
+          /* K5: Restrained watchmaker half-turn every 2.4s + warm amber socket pulse */
+          var tLocal = elapsed + it.phase;
+          var cyc = (tLocal % 2.4) / 2.4;
+          var half = cyc < 0.34 ? (0.5 - 0.5 * Math.cos((cyc / 0.34) * Math.PI)) * Math.PI : Math.PI;
+          var baseTurns = Math.floor(tLocal / 2.4) * Math.PI;
+          var angle = baseTurns + half + it.burstSpin;
+          var sockGlow = cyc < 0.46 ? Math.sin((cyc / 0.46) * Math.PI) * 0.92 : 0.14;
+          sockGlow = Math.min(1.0, sockGlow + it.burst * 0.55);
+
+          it.ctx.clearRect(0, 0, it.canvas.width, it.canvas.height);
+          draw3DWindUpKey(it.ctx, it.canvas.width * 0.60, it.canvas.height * 0.50, 1.18, angle, sockGlow, it.burst * 0.45);
+        }
+      }
+    }
+
+    function pulse(workIdx) {
+      for (var i = 0; i < items.length; i += 1) {
+        if (items[i].workIdx === workIdx) {
+          items[i].burst = 1.0;
+          break;
+        }
+      }
+    }
+
+    function startFallbackLoop(prefersReduced) {
+      if (prefersReduced) {
+        stepAndDraw(0.85, 0);
+        return;
+      }
+      var t0 = performance.now();
+      var prev = t0;
+      function loop(now) {
+        if (document.visibilityState !== "hidden") {
+          var dt = Math.min(0.05, Math.max(0.001, (now - prev) * 0.001));
+          prev = now;
+          stepAndDraw((now - t0) * 0.001, dt);
+        } else {
+          prev = now;
+        }
+        window.requestAnimationFrame(loop);
+      }
+      window.requestAnimationFrame(loop);
+    }
+
+    return {
+      stepAndDraw: stepAndDraw,
+      pulse: pulse,
+      startFallbackLoop: startFallbackLoop
+    };
+  }
+
+  /* ============================================================
+     5. Cookieless Production Pageview & App Initialization
      ============================================================ */
   function trackProductionPageview() {
     var host = window.location.hostname;
@@ -1370,8 +1697,14 @@
 
   function init() {
     cacheDom();
-    var skyCtrl = initWindUpSky();
-    var prefersReduced = Boolean(skyCtrl && skyCtrl.prefersReduced);
+    var cardBadges = createCardBadges();
+    var skyCtrl = initWindUpSky(cardBadges);
+    var prefersReduced = skyCtrl
+      ? Boolean(skyCtrl.prefersReduced)
+      : Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!skyCtrl && cardBadges) {
+      cardBadges.startFallbackLoop(prefersReduced);
+    }
     commitLanguage(detectInitialLanguage(), skyCtrl);
 
     /* Smooth language switcher with ink-dissolve crossfade + ?lang= URL sync */
@@ -1432,8 +1765,9 @@
           var willOpen = !drawer.classList.contains("is-open");
           drawer.classList.toggle("is-open", willOpen);
           btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-          if (willOpen && skyCtrl && !isNaN(workIdx)) {
-            skyCtrl.pulseWork(workIdx);
+          if (willOpen && !isNaN(workIdx)) {
+            if (skyCtrl) skyCtrl.pulseWork(workIdx);
+            if (cardBadges) cardBadges.pulse(workIdx);
           }
         });
       })(drawers[d]);

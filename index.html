@@ -42,10 +42,10 @@
   >
   <meta name="twitter:image" content="https://ohwhatif.com/og-image.png?v=20261129c">
 
-  <link rel="preload" href="./styles.css?v=20261129r" as="style">
-  <link rel="preload" href="./main.js?v=20261129r" as="script">
-  <link rel="stylesheet" href="./styles.css?v=20261129r">
-  <script src="./main.js?v=20261129r" defer></script>
+  <link rel="preload" href="./styles.css?v=20261129s" as="style">
+  <link rel="preload" href="./main.js?v=20261129s" as="script">
+  <link rel="stylesheet" href="./styles.css?v=20261129s">
+  <script src="./main.js?v=20261129s" defer></script>
 </head>
 <body id="top">
   <canvas class="sky-canvas" id="sky-canvas" aria-hidden="true"></canvas>
@@ -135,34 +135,6 @@
         </div>
       </section>
 
-      <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="cw-brass" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#f2d397"/>
-            <stop offset="55%" stop-color="#c99352"/>
-            <stop offset="100%" stop-color="#7c5328"/>
-          </linearGradient>
-          <linearGradient id="cw-ochre" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#f6dda3"/>
-            <stop offset="100%" stop-color="#c48a43"/>
-          </linearGradient>
-          <linearGradient id="cw-coral" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ea9580"/>
-            <stop offset="100%" stop-color="#b55442"/>
-          </linearGradient>
-          <linearGradient id="cw-wake" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#3ad6be" stop-opacity="0.12"/>
-            <stop offset="55%" stop-color="#8deee0" stop-opacity="0.88"/>
-            <stop offset="100%" stop-color="#e8f5ff" stop-opacity="0.95"/>
-          </linearGradient>
-          <linearGradient id="cw-wake-sub" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#b6d0ee" stop-opacity="0.06"/>
-            <stop offset="65%" stop-color="#c7dcf4" stop-opacity="0.46"/>
-            <stop offset="100%" stop-color="#f0f6ff" stop-opacity="0.62"/>
-          </linearGradient>
-        </defs>
-      </svg>
-
       <section class="section reveal-3" aria-labelledby="section-live">
         <div class="section-head">
           <h2 class="section-label" id="section-live" data-i18n="liveSectionLabel">正在天上飄的作品</h2>
@@ -170,12 +142,7 @@
         </div>
 
         <article class="featured-cloud" id="work-nordic-aurora-radar" data-work-focus="0">
-          <span class="card-state-wake" aria-hidden="true">
-            <svg class="wake-svg" width="72" height="20" viewBox="0 0 72 20" fill="none">
-              <path class="wake-ribbon wake-ribbon-1" d="M2 11.5 C16 3.5 28 16.5 44 8.5 C54 3.8 62 5.8 70 8.5" stroke="url(#cw-wake)" stroke-width="1.5" stroke-linecap="round"/>
-              <path class="wake-ribbon wake-ribbon-2" d="M10 15.2 C23 9.2 35 17.5 50 12.2 C58 9.4 63 10.4 68 11.8" stroke="url(#cw-wake-sub)" stroke-width="1.05" stroke-linecap="round"/>
-            </svg>
-          </span>
+          <canvas class="card-badge-fly" data-badge-kind="fly" data-badge-work="0" width="160" height="60" aria-hidden="true"></canvas>
           <div class="featured-main">
             <div class="featured-info">
               <span class="status-row">
@@ -224,16 +191,7 @@
                   <span class="cloud-dot dot-life" aria-hidden="true"></span>
                   <span class="cloud-status cloud-status-next" data-i18n="statusNext">即將上線</span>
                 </span>
-                <span class="card-state-key" aria-hidden="true">
-                  <svg class="card-key-svg" width="20" height="20" viewBox="0 0 24 24" fill="none">
-                    <rect x="2.2" y="10.1" width="9.8" height="3.8" rx="1.6" fill="url(#cw-brass)"/>
-                    <rect x="10.4" y="8.8" width="2.4" height="6.4" rx="1" fill="url(#cw-brass)"/>
-                    <rect x="12.8" y="2.6" width="6.2" height="8.6" rx="3.1" fill="url(#cw-ochre)"/>
-                    <rect x="12.8" y="12.8" width="6.2" height="8.6" rx="3.1" fill="url(#cw-coral)"/>
-                    <circle cx="15.9" cy="12" r="2.7" fill="url(#cw-brass)"/>
-                    <circle cx="15.9" cy="12" r="1.05" fill="#4f3118"/>
-                  </svg>
-                </span>
+                <canvas class="card-badge-key" data-badge-kind="key" data-badge-work="1" width="96" height="60" aria-hidden="true"></canvas>
               </div>
               <h3 class="cloud-title" data-i18n="lifeTitle">生活成分表</h3>
               <p class="cloud-desc" data-i18n="lifeSummary">
@@ -262,16 +220,7 @@
                   <span class="cloud-dot dot-psych" aria-hidden="true"></span>
                   <span class="cloud-status cloud-status-psych" data-i18n="statusNext">即將上線</span>
                 </span>
-                <span class="card-state-key" aria-hidden="true">
-                  <svg class="card-key-svg" width="20" height="20" viewBox="0 0 24 24" fill="none">
-                    <rect x="2.2" y="10.1" width="9.8" height="3.8" rx="1.6" fill="url(#cw-brass)"/>
-                    <rect x="10.4" y="8.8" width="2.4" height="6.4" rx="1" fill="url(#cw-brass)"/>
-                    <rect x="12.8" y="2.6" width="6.2" height="8.6" rx="3.1" fill="url(#cw-ochre)"/>
-                    <rect x="12.8" y="12.8" width="6.2" height="8.6" rx="3.1" fill="url(#cw-coral)"/>
-                    <circle cx="15.9" cy="12" r="2.7" fill="url(#cw-brass)"/>
-                    <circle cx="15.9" cy="12" r="1.05" fill="#4f3118"/>
-                  </svg>
-                </span>
+                <canvas class="card-badge-key" data-badge-kind="key" data-badge-work="2" width="96" height="60" aria-hidden="true"></canvas>
               </div>
               <h3 class="cloud-title" data-i18n="psychTitle">心理與關係</h3>
               <p class="cloud-desc" data-i18n="psychSummary">
@@ -300,16 +249,7 @@
                   <span class="cloud-dot dot-music" aria-hidden="true"></span>
                   <span class="cloud-status" data-i18n="statusSoon">醞釀中</span>
                 </span>
-                <span class="card-state-key" aria-hidden="true">
-                  <svg class="card-key-svg" width="20" height="20" viewBox="0 0 24 24" fill="none">
-                    <rect x="2.2" y="10.1" width="9.8" height="3.8" rx="1.6" fill="url(#cw-brass)"/>
-                    <rect x="10.4" y="8.8" width="2.4" height="6.4" rx="1" fill="url(#cw-brass)"/>
-                    <rect x="12.8" y="2.6" width="6.2" height="8.6" rx="3.1" fill="url(#cw-ochre)"/>
-                    <rect x="12.8" y="12.8" width="6.2" height="8.6" rx="3.1" fill="url(#cw-coral)"/>
-                    <circle cx="15.9" cy="12" r="2.7" fill="url(#cw-brass)"/>
-                    <circle cx="15.9" cy="12" r="1.05" fill="#4f3118"/>
-                  </svg>
-                </span>
+                <canvas class="card-badge-key" data-badge-kind="key" data-badge-work="3" width="96" height="60" aria-hidden="true"></canvas>
               </div>
               <h3 class="cloud-title" data-i18n="musicTitle">音樂</h3>
               <p class="cloud-desc" data-i18n="musicSummary">
@@ -338,16 +278,7 @@
                   <span class="cloud-dot dot-game" aria-hidden="true"></span>
                   <span class="cloud-status" data-i18n="statusSoon">醞釀中</span>
                 </span>
-                <span class="card-state-key" aria-hidden="true">
-                  <svg class="card-key-svg" width="20" height="20" viewBox="0 0 24 24" fill="none">
-                    <rect x="2.2" y="10.1" width="9.8" height="3.8" rx="1.6" fill="url(#cw-brass)"/>
-                    <rect x="10.4" y="8.8" width="2.4" height="6.4" rx="1" fill="url(#cw-brass)"/>
-                    <rect x="12.8" y="2.6" width="6.2" height="8.6" rx="3.1" fill="url(#cw-ochre)"/>
-                    <rect x="12.8" y="12.8" width="6.2" height="8.6" rx="3.1" fill="url(#cw-coral)"/>
-                    <circle cx="15.9" cy="12" r="2.7" fill="url(#cw-brass)"/>
-                    <circle cx="15.9" cy="12" r="1.05" fill="#4f3118"/>
-                  </svg>
-                </span>
+                <canvas class="card-badge-key" data-badge-kind="key" data-badge-work="4" width="96" height="60" aria-hidden="true"></canvas>
               </div>
               <h3 class="cloud-title" data-i18n="gameTitle">小遊戲</h3>
               <p class="cloud-desc" data-i18n="gameSummary">
