@@ -11,10 +11,10 @@
   <title>OhWhatIf</title>
   <meta
     name="description"
-    content="OhWhatIf — 獨立數位創作工作室。已上線作品：Nordic Aurora Radar｜極光即時雷達；探索心理、音樂、Daily Spec｜日常成分表與小遊戲。"
+    content="OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」：已上線 Nordic Aurora Radar｜極光即時雷達，即將推出生活成分表，以及心理、音樂與小遊戲的手記與實驗。"
   >
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#08090a">
+  <meta name="theme-color" content="#0a0d14">
   <link rel="canonical" href="https://ohwhatif.com/">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 
@@ -23,273 +23,231 @@
   <meta property="og:title" content="OhWhatIf">
   <meta
     property="og:description"
-    content="Independent digital studio. Live: Nordic Aurora Radar｜極光即時雷達."
+    content="Wind it twice. Let it drift. Live: Nordic Aurora Radar｜極光即時雷達."
   >
   <meta property="og:url" content="https://ohwhatif.com/">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="OhWhatIf">
   <meta
     name="twitter:description"
-    content="Independent digital studio. Live: Nordic Aurora Radar｜極光即時雷達."
+    content="Wind it twice. Let it drift. Live: Nordic Aurora Radar｜極光即時雷達."
   >
 
   <link rel="stylesheet" href="./styles.css">
   <script src="./main.js" defer></script>
 </head>
 <body id="top">
-  <a class="skip-link" href="#main-content" data-i18n="skipLink">跳至主要內容</a>
+  <canvas class="sky-canvas" id="sky-canvas" aria-hidden="true"></canvas>
 
-  <header class="masthead">
-    <div class="frame">
-      <div class="masthead-bar">
-        <a class="brand" href="/" aria-label="OhWhatIf">
-          <img class="brand-mark" src="./favicon.svg" alt="" width="20" height="20">
-          <span>OhWhatIf</span>
-        </a>
+  <div class="page-layer">
+    <a class="skip-link" href="#main-content" data-i18n="skipLink">跳至主要內容</a>
 
-        <p class="masthead-colophon" data-i18n="mastheadColophon">01 已上線 · 04 探索中</p>
+    <header class="masthead">
+      <div class="frame">
+        <div class="masthead-bar">
+          <a class="brand" href="/" aria-label="OhWhatIf">
+            <img class="brand-mark" src="./favicon.svg" alt="" width="28" height="28">
+            <span>OhWhatIf</span>
+          </a>
 
-        <div class="lang-switch" id="lang-switch" role="group" aria-label="切換語言">
-          <button type="button" class="lang-btn" id="lang-zh" data-lang="zh-Hant" aria-pressed="true">繁中</button>
-          <span class="lang-sep" aria-hidden="true">/</span>
-          <button type="button" class="lang-btn" id="lang-en" data-lang="en" aria-pressed="false">EN</button>
+          <div class="masthead-right">
+            <div class="spectrum-dots" aria-hidden="true">
+              <span class="s-dot s-dot-aurora"></span>
+              <span class="s-dot s-dot-life"></span>
+              <span class="s-dot s-dot-psych"></span>
+              <span class="s-dot s-dot-music"></span>
+              <span class="s-dot s-dot-game"></span>
+            </div>
+
+            <div class="lang-switch" id="lang-switch" role="group" aria-label="切換語言">
+              <button type="button" class="lang-btn" id="lang-zh" data-lang="zh-Hant" aria-pressed="true">繁中</button>
+              <button type="button" class="lang-btn" id="lang-en" data-lang="en" aria-pressed="false">EN</button>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <main id="main-content" class="frame">
-    <section class="hero" aria-labelledby="studio-title">
-      <div class="hero-grid">
-        <div>
+    <main id="main-content" class="frame">
+      <section class="hero" aria-labelledby="studio-title">
+        <div class="hero-inner">
           <h1 class="hero-title" id="studio-title">OhWhatIf</h1>
-          <p class="hero-epigraph" data-i18n="heroEpigraph">
-            「如果把腦中一閃而過的好奇，做成安靜而銳利的小工具？」
+          <p class="hero-tagline" data-i18n="heroTagline">轉兩圈，放它自己飄。</p>
+          <p class="hero-story" data-i18n="heroStory">
+            這裡收集幾個生活裡冒出來的「如果⋯⋯」。不用急，幫這朵雲轉一下發條，慢慢看每個點子是怎麼長出來的。
           </p>
-        </div>
 
-        <div class="hero-aside">
-          <p class="hero-manifesto" data-i18n="heroManifesto">
-            OhWhatIf 是一間獨立數位工作室。我們在極光、心理、聲音、日常成分與小遊戲之間實驗，打造安靜、零 Cookie、打開就能呼吸的網頁工具。
-          </p>
-          <div class="hero-meta-row">
-            <span data-i18n="heroMetaLeft">OHWHATIF.COM</span>
-            <span data-i18n="heroMetaRight">INDEPENDENT STUDIO</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" aria-labelledby="section-live">
-      <div class="section-bar">
-        <h2 class="section-label" id="section-live" data-i18n="liveSectionLabel">01 / 已上線作品</h2>
-        <span class="section-index" data-i18n="liveSectionIndex">LIVE NOW</span>
-      </div>
-
-      <a class="showcase" id="work-nordic-aurora-radar" href="/nordic-aurora-radar/">
-        <div class="showcase-stage" aria-hidden="true">
-          <canvas class="aurora-canvas" id="aurora-canvas"></canvas>
-          <div class="stage-overlay">
-            <div class="stage-top">
-              <span class="stage-live">
-                <span class="live-dot"></span>
-                <span data-i18n="stageLive">LIVE TELEMETRY</span>
-              </span>
-              <span>KP 0–9</span>
-            </div>
-
-            <div class="stage-bottom">
-              <span class="stage-coords" data-i18n="stageCaption">69.65° N · 18.96° E</span>
-              <svg class="stage-scale" viewBox="0 0 96 22" width="96" height="22">
-                <line class="scale-line" x1="2" y1="16" x2="94" y2="16"/>
-                <line class="scale-line" x1="2" y1="10" x2="2" y2="16"/>
-                <line class="scale-line" x1="25" y1="12" x2="25" y2="16"/>
-                <line class="scale-line" x1="48" y1="9" x2="48" y2="16"/>
-                <line class="scale-line" x1="71" y1="12" x2="71" y2="16"/>
-                <line class="scale-line" x1="94" y1="10" x2="94" y2="16"/>
-                <line class="scale-accent" x1="48" y1="16" x2="78" y2="16"/>
+          <div class="wind-bar">
+            <button type="button" class="wind-btn" id="wind-btn">
+              <svg class="wind-key-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <rect x="3" y="10.2" width="8.5" height="3.6" rx="1.6" fill="#c7834c"/>
+                <rect x="11" y="3" width="5.5" height="8.2" rx="2.7" fill="#f0b758"/>
+                <rect x="11" y="12.8" width="5.5" height="8.2" rx="2.7" fill="#f07c64"/>
               </svg>
+              <span data-i18n="windBtn">幫雲轉一下發條</span>
+            </button>
+
+            <div class="sky-phase" aria-live="polite">
+              <span class="phase-dots" aria-hidden="true">
+                <span class="phase-dot is-active"></span>
+                <span class="phase-dot"></span>
+                <span class="phase-dot"></span>
+                <span class="phase-dot"></span>
+              </span>
+              <span id="sky-phase-label">極夜</span>
             </div>
           </div>
         </div>
+      </section>
 
-        <div class="showcase-dossier">
-          <div class="dossier-head">
-            <span class="dossier-num">01</span>
-            <span class="dossier-badge" data-i18n="dossierBadge">已上線</span>
-          </div>
-
-          <div class="dossier-body">
-            <h3 class="dossier-title">
-              <span data-i18n="auroraTitleMain">Nordic Aurora Radar</span>
-              <span class="dossier-sub" data-i18n="auroraTitleSub">極光即時雷達</span>
-            </h3>
-
-            <p class="dossier-desc" data-i18n="auroraDesc">
-              為北歐極夜打造的即時極光觀測雷達。整合太陽風速度、IMF Bz、Kp 指數與即時雲量，讓你在最合適的時刻抬頭看見極光。
-            </p>
-          </div>
-
-          <div>
-            <div class="dossier-specs">
-              <div class="spec-item">
-                <span class="spec-key" data-i18n="specKey1">DATA</span>
-                <span class="spec-val" data-i18n="specVal1">太陽風遙測</span>
-              </div>
-              <div class="spec-item">
-                <span class="spec-key" data-i18n="specKey2">SIGNAL</span>
-                <span class="spec-val" data-i18n="specVal2">Kp 即時指數</span>
-              </div>
-              <div class="spec-item">
-                <span class="spec-key" data-i18n="specKey3">REGION</span>
-                <span class="spec-val" data-i18n="specVal3">北歐極圈</span>
-              </div>
-            </div>
-
-            <div class="dossier-cta">
-              <span class="dossier-cta-label" data-i18n="auroraCta">開啟極光雷達</span>
-              <span class="dossier-cta-arrow" aria-hidden="true">/nordic-aurora-radar/ &rarr;</span>
-            </div>
-          </div>
+      <section class="section" aria-labelledby="section-live">
+        <div class="section-head">
+          <h2 class="section-label" id="section-live" data-i18n="liveSectionLabel">正在天上飄的作品</h2>
+          <span class="section-hint" data-i18n="liveSectionHint">點擊下方可收合這朵雲的起心動念</span>
         </div>
-      </a>
-    </section>
 
-    <section class="section" aria-labelledby="section-upcoming">
-      <div class="section-bar">
-        <h2 class="section-label" id="section-upcoming" data-i18n="upcomingSectionLabel">02 — 05 / 預告與探索</h2>
-        <span class="section-index" data-i18n="upcomingSectionIndex">UPCOMING</span>
-      </div>
-
-      <div class="gallery-matrix">
-        <article class="study-cell" id="preview-psychology">
-          <div class="study-head">
-            <span class="study-num">02</span>
-            <span class="study-status" data-i18n="statusUpcoming">籌備中</span>
-          </div>
-
-          <div class="study-plate" aria-hidden="true">
-            <svg class="plate-svg" viewBox="0 0 180 92" width="180" height="92">
-              <line class="plate-stroke-faint" x1="16" y1="46" x2="164" y2="46"/>
-              <circle class="plate-stroke psych-outer" cx="84" cy="46" r="32"/>
-              <circle class="plate-stroke-strong psych-inner" cx="98" cy="46" r="21"/>
-              <circle class="plate-stroke-faint" cx="106" cy="46" r="10"/>
-              <circle class="plate-accent" cx="98" cy="46" r="2.2"/>
-            </svg>
-          </div>
-
-          <div class="study-body">
-            <h3 class="study-title" data-i18n="psychTitle">心理</h3>
-            <p class="study-desc" data-i18n="psychDesc">
-              關於情緒覺察、認知慣性與自我提問的靜謐互動筆記。
-            </p>
-          </div>
-        </article>
-
-        <article class="study-cell" id="preview-music">
-          <div class="study-head">
-            <span class="study-num">03</span>
-            <span class="study-status" data-i18n="statusUpcoming">籌備中</span>
-          </div>
-
-          <div class="study-plate" aria-hidden="true">
-            <svg class="plate-svg" viewBox="0 0 180 92" width="180" height="92">
-              <line class="plate-stroke-faint" x1="16" y1="46" x2="164" y2="46"/>
-              <line class="plate-stroke" x1="34" y1="30" x2="34" y2="62"/>
-              <line class="plate-stroke" x1="56" y1="22" x2="56" y2="70"/>
-              <line class="plate-stroke" x1="78" y1="16" x2="78" y2="76"/>
-              <line class="plate-stroke" x1="100" y1="26" x2="100" y2="66"/>
-              <line class="plate-stroke" x1="122" y1="18" x2="122" y2="74"/>
-              <line class="plate-stroke" x1="144" y1="32" x2="144" y2="60"/>
-              <path class="plate-stroke-strong music-wave" d="M 18 46 Q 48 14 78 46 T 138 46 T 164 46"/>
-            </svg>
-          </div>
-
-          <div class="study-body">
-            <h3 class="study-title" data-i18n="musicTitle">音樂</h3>
-            <p class="study-desc" data-i18n="musicDesc">
-              以聽覺直覺探索和弦張力、節奏微差與環境聲景的微型實驗室。
-            </p>
-          </div>
-        </article>
-
-        <article class="study-cell" id="preview-daily-spec">
-          <div class="study-head">
-            <span class="study-num">04</span>
-            <span class="study-status" data-i18n="statusUpcoming">籌備中</span>
-          </div>
-
-          <div class="study-plate" aria-hidden="true">
-            <div class="spec-plate">
-              <div class="spec-plate-row">
-                <span class="spec-plate-k">CAF</span>
-                <span class="spec-plate-v-accent">120 mg</span>
-              </div>
-              <div class="spec-plate-row">
-                <span class="spec-plate-k">H2O</span>
-                <span class="spec-plate-v">2.0 L</span>
-              </div>
-              <div class="spec-plate-row">
-                <span class="spec-plate-k">PRO</span>
-                <span class="spec-plate-v">72 g</span>
-              </div>
+        <article class="featured-cloud" id="work-nordic-aurora-radar" data-work-focus="0">
+          <div class="featured-main">
+            <div class="featured-info">
+              <span class="status-row">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span data-i18n="liveBadge">已上線</span>
+              </span>
+              <h3 class="featured-title">Nordic Aurora Radar｜極光即時雷達</h3>
+              <p class="featured-summary" data-i18n="auroraSummary">
+                看今晚北歐有沒有極光，值不值得出門吹風。
+              </p>
             </div>
+
+            <a class="featured-cta" id="link-nordic-aurora-radar" href="/nordic-aurora-radar/">
+              <span data-i18n="auroraCta">開啟雷達</span>
+              <span class="cta-arrow" aria-hidden="true">&rarr;</span>
+            </a>
           </div>
 
-          <div class="study-body">
-            <h3 class="study-title" data-i18n="dailySpecTitle">Daily Spec｜日常成分表</h3>
-            <p class="study-desc" data-i18n="dailySpecDesc">
-              把每天入口的飲食、咖啡因與生活節律，拆解成一目了然的規格表。
+          <details class="note-drawer" open>
+            <summary class="note-summary">
+              <span class="note-chevron" aria-hidden="true">&#9656;</span>
+              <span data-i18n="notePromptLive">為什麼想做這個 What If</span>
+            </summary>
+            <p class="note-body note-body-aurora" data-i18n="auroraOrigin">
+              在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。
             </p>
-          </div>
+          </details>
         </article>
+      </section>
 
-        <article class="study-cell" id="preview-mini-games">
-          <div class="study-head">
-            <span class="study-num">05</span>
-            <span class="study-status" data-i18n="statusUpcoming">籌備中</span>
-          </div>
+      <section class="section" aria-labelledby="section-upcoming">
+        <div class="section-head">
+          <h2 class="section-label" id="section-upcoming" data-i18n="upcomingSectionLabel">還在發條裡的四個念頭</h2>
+          <span class="section-hint" data-i18n="upcomingSectionHint">點開每一張卡片，讀讀背後的起心動念</span>
+        </div>
 
-          <div class="study-plate" aria-hidden="true">
-            <svg class="plate-svg" viewBox="0 0 180 92" width="180" height="92">
-              <rect class="plate-stroke-faint" x="57" y="13" width="66" height="66"/>
-              <line class="plate-stroke-faint" x1="79" y1="13" x2="79" y2="79"/>
-              <line class="plate-stroke-faint" x1="101" y1="13" x2="101" y2="79"/>
-              <line class="plate-stroke-faint" x1="57" y1="35" x2="123" y2="35"/>
-              <line class="plate-stroke-faint" x1="57" y1="57" x2="123" y2="57"/>
-              <rect class="plate-fill-soft" x="60" y="16" width="16" height="16"/>
-              <rect class="plate-fill-soft" x="104" y="16" width="16" height="16"/>
-              <rect class="plate-fill-soft" x="82" y="60" width="16" height="16"/>
-              <rect class="plate-accent game-piece" x="60" y="38" width="16" height="16"/>
-            </svg>
-          </div>
+        <div class="cloud-grid">
+          <article class="cloud-card cloud-card-teaser" id="preview-life" data-work-focus="1">
+            <div class="cloud-card-head">
+              <div class="cloud-meta">
+                <span class="cloud-dot dot-life" aria-hidden="true"></span>
+                <span class="cloud-status cloud-status-next" data-i18n="statusNext">即將上線</span>
+              </div>
+              <h3 class="cloud-title" data-i18n="lifeTitle">生活成分表</h3>
+              <p class="cloud-desc" data-i18n="lifeSummary">
+                日常背後的小字，查給你看——把公開帳本做成 90 秒互動頁。
+              </p>
+            </div>
+            <details class="note-drawer">
+              <summary class="note-summary">
+                <span class="note-chevron" aria-hidden="true">&#9656;</span>
+                <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
+              </summary>
+              <p class="note-body note-body-life" data-i18n="lifeOrigin">
+                每天掏錢、簽約、看新聞，背後其實都有公開法規和統計帳本，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？第一批快整理好了，先留個位置。
+              </p>
+            </details>
+          </article>
 
-          <div class="study-body">
-            <h3 class="study-title" data-i18n="gamesTitle">小遊戲</h3>
-            <p class="study-desc" data-i18n="gamesDesc">
-              三分鐘就能上手、不綁架注意力的極簡解謎與空間小品。
-            </p>
-          </div>
-        </article>
+          <article class="cloud-card" id="preview-psychology" data-work-focus="2">
+            <div class="cloud-card-head">
+              <div class="cloud-meta">
+                <span class="cloud-dot dot-psych" aria-hidden="true"></span>
+                <span class="cloud-status" data-i18n="statusSoon">醞釀中</span>
+              </div>
+              <h3 class="cloud-title" data-i18n="psychTitle">心理</h3>
+              <p class="cloud-desc" data-i18n="psychSummary">
+                拆解那些「明知道，卻還是做了」的日常心理。
+              </p>
+            </div>
+            <details class="note-drawer">
+              <summary class="note-summary">
+                <span class="note-chevron" aria-hidden="true">&#9656;</span>
+                <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
+              </summary>
+              <p class="note-body note-body-psych" data-i18n="psychOrigin">
+                很多時候卡住不是因為不懂道理，而是腦袋同時開了太多視窗，連自己都講不清楚在煩什麼。如果有一個不給雞湯、也不急著教人怎麼做的頁面，單純幫你把一團念頭慢慢攤平來看呢？
+              </p>
+            </details>
+          </article>
+
+          <article class="cloud-card" id="preview-music" data-work-focus="3">
+            <div class="cloud-card-head">
+              <div class="cloud-meta">
+                <span class="cloud-dot dot-music" aria-hidden="true"></span>
+                <span class="cloud-status" data-i18n="statusSoon">醞釀中</span>
+              </div>
+              <h3 class="cloud-title" data-i18n="musicTitle">音樂</h3>
+              <p class="cloud-desc" data-i18n="musicSummary">
+                原創曲子與聲音實驗，開著網頁就能直接放。
+              </p>
+            </div>
+            <details class="note-drawer">
+              <summary class="note-summary">
+                <span class="note-chevron" aria-hidden="true">&#9656;</span>
+                <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
+              </summary>
+              <p class="note-body note-body-music" data-i18n="musicOrigin">
+                不一定要先背樂理，有時候隨手按到某兩個音碰在一起，心裡就會突然安靜下來。想把平常寫下的小旋律和聲音實驗收在這裡，當成一個開瀏覽器就能隨手試音的草稿本。
+              </p>
+            </details>
+          </article>
+
+          <article class="cloud-card" id="preview-mini-games" data-work-focus="4">
+            <div class="cloud-card-head">
+              <div class="cloud-meta">
+                <span class="cloud-dot dot-game" aria-hidden="true"></span>
+                <span class="cloud-status" data-i18n="statusSoon">醞釀中</span>
+              </div>
+              <h3 class="cloud-title" data-i18n="gameTitle">小遊戲</h3>
+              <p class="cloud-desc" data-i18n="gameSummary">
+                三分鐘就能開一局的網頁小遊戲，沒教學也能直接上手。
+              </p>
+            </div>
+            <details class="note-drawer">
+              <summary class="note-summary">
+                <span class="note-chevron" aria-hidden="true">&#9656;</span>
+                <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
+              </summary>
+              <p class="note-body note-body-game" data-i18n="gameOrigin">
+                現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。
+              </p>
+            </details>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="frame">
+        <div class="footer-bar">
+          <ul class="footer-links">
+            <li><a id="footer-email" href="mailto:hello@ohwhatif.com">hello@ohwhatif.com</a></li>
+            <li><a id="footer-github" href="https://github.com/ohwhatif" rel="noopener noreferrer">GitHub</a></li>
+            <li><a id="footer-llms" class="footer-mono" href="/llms.txt">/llms.txt</a></li>
+          </ul>
+          <p class="footer-note" data-i18n="footerNote">© 2026 OhWhatIf · 零 Cookie · 不追蹤</p>
+        </div>
       </div>
-    </section>
-  </main>
-
-  <footer class="colophon">
-    <div class="frame">
-      <div class="colophon-bar">
-        <p class="colophon-copy" data-i18n="footerCopy">© 2026 OhWhatIf</p>
-
-        <ul class="colophon-links">
-          <li><a id="footer-email" href="mailto:hello@ohwhatif.com">hello@ohwhatif.com</a></li>
-          <li><a id="footer-github" href="https://github.com/ohwhatif" rel="noopener noreferrer">GitHub</a></li>
-          <li><a id="footer-llms" class="colophon-mono" href="/llms.txt">/llms.txt</a></li>
-        </ul>
-
-        <p class="colophon-privacy" data-i18n="footerPrivacy">嚴格 CSP · NO-REFERRER · 零 COOKIE</p>
-      </div>
-    </div>
-  </footer>
+    </footer>
+  </div>
 
   <noscript>
     <img
