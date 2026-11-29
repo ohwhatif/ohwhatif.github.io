@@ -570,6 +570,10 @@ body.is-cloud-hover {
   border-color: rgba(169, 232, 134, 0.24);
 }
 
+.cloud-card-teaser-psych {
+  border-color: rgba(240, 124, 100, 0.24);
+}
+
 .cloud-card:hover {
   transform: translateY(-2px);
   border-color: var(--border-default);
@@ -578,6 +582,10 @@ body.is-cloud-hover {
 
 .cloud-card-teaser:hover {
   border-color: rgba(169, 232, 134, 0.42);
+}
+
+.cloud-card-teaser-psych:hover {
+  border-color: rgba(240, 124, 100, 0.42);
 }
 
 .cloud-card-head {
@@ -629,6 +637,10 @@ body.is-cloud-hover {
 
 .cloud-status-next {
   color: var(--c-life);
+}
+
+.cloud-status-psych {
+  color: var(--c-psych);
 }
 
 .cloud-title {
