@@ -1,21 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="cloud-pearl" x1="0.15" y1="0.05" x2="0.85" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="68%" stop-color="#dfe8f5"/>
-      <stop offset="100%" stop-color="#a8bdd9"/>
+    <linearGradient id="sky-bg" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#172235"/>
+      <stop offset="55%" stop-color="#0f1726"/>
+      <stop offset="100%" stop-color="#090d16"/>
     </linearGradient>
-    <linearGradient id="key-amber" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fde68a"/>
-      <stop offset="52%" stop-color="#f0b758"/>
-      <stop offset="100%" stop-color="#f07c64"/>
+    <linearGradient id="cloud-bisque" x1="0.18" y1="0.06" x2="0.72" y2="1">
+      <stop offset="0%" stop-color="#fbf9f4"/>
+      <stop offset="58%" stop-color="#dcdfe6"/>
+      <stop offset="100%" stop-color="#8b98ac"/>
+    </linearGradient>
+    <linearGradient id="brass-shaft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#deb478"/>
+      <stop offset="55%" stop-color="#a87342"/>
+      <stop offset="100%" stop-color="#6c4727"/>
+    </linearGradient>
+    <linearGradient id="blade-ochre" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#f0d79a"/>
+      <stop offset="100%" stop-color="#c38b43"/>
+    </linearGradient>
+    <linearGradient id="blade-coral" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#e3917d"/>
+      <stop offset="100%" stop-color="#b25543"/>
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="62" height="62" rx="15" fill="#0b0e14" stroke="rgba(235,244,255,0.18)" stroke-width="1.5"/>
-  <rect x="37" y="32.2" width="11.5" height="4.6" rx="2" fill="#c7834c"/>
-  <rect x="46.2" y="21.5" width="7.2" height="12.2" rx="3.6" fill="url(#key-amber)"/>
-  <rect x="46.2" y="35.3" width="7.2" height="12.2" rx="3.6" fill="#f07c64"/>
-  <line x1="48.6" y1="24.2" x2="48.6" y2="30.5" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.55"/>
-  <path d="M 15.5 43.5 H 37.5 A 7.2 7.2 0 0 0 38.2 29.3 A 10.6 10.6 0 0 0 18.8 25.5 A 8.8 8.8 0 0 0 15.5 43.5 Z" fill="url(#cloud-pearl)"/>
-  <ellipse cx="41.5" cy="34.5" rx="1.6" ry="3.2" fill="#3a4a63" opacity="0.58"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="url(#sky-bg)" stroke="rgba(255,252,246,0.14)" stroke-width="1.2"/>
+  <rect x="36.5" y="31.9" width="13.2" height="4.2" rx="2.1" fill="url(#brass-shaft)"/>
+  <rect x="44.2" y="30.6" width="1.9" height="6.8" rx="0.8" fill="#dfb578"/>
+  <rect x="46.2" y="19.6" width="7.4" height="12.6" rx="3.7" fill="url(#blade-ochre)"/>
+  <rect x="46.2" y="35.8" width="7.4" height="12.6" rx="3.7" fill="url(#blade-coral)"/>
+  <circle cx="49.9" cy="34" r="2.5" fill="#d8aa6e"/>
+  <circle cx="49.9" cy="34" r="0.9" fill="#52351b"/>
+  <path d="M 14.8 43.2 H 37.8 A 7.1 7.1 0 0 0 38.4 29.3 A 10.5 10.5 0 0 0 18.8 25.4 A 8.8 8.8 0 0 0 14.8 43.2 Z" fill="url(#cloud-bisque)"/>
 </svg>
