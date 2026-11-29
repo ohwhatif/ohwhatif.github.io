@@ -22,7 +22,7 @@
       notePromptLive: "為什麼想做這個 What If",
       auroraOrigin:
         "在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。",
-      upcomingSectionLabel: "還在發條裡的四個念頭",
+      upcomingSectionLabel: "正在上發條的四個點子",
       upcomingSectionHint: "點開每一張卡片，讀讀背後的起心動念",
       statusNext: "即將上線",
       statusSoon: "醞釀中",
