@@ -271,6 +271,7 @@
       "uniform float u_waveFreq;" +
       "uniform vec3 u_accent;" +
       "" +
+      "float sq(float x){ return x * x; }" +
       "float ign(vec2 xy){" +
       "  return fract(52.9829189 * fract(dot(xy, vec2(0.06711056, 0.00583715))));" +
       "}" +
@@ -313,7 +314,7 @@
       "float cirrusBand(vec2 p, float y0, float drift, float freq, float width){" +
       "  float x = p.x - drift;" +
       "  float wave = sin(x * freq) * 0.030 + sin(x * freq * 2.1 + 1.4) * 0.013;" +
-      "  float band = exp(-pow((p.y - y0 - wave) / width, 2.0));" +
+      "  float band = exp(-sq((p.y - y0 - wave) / width));" +
       "  float breakMask = 0.45 + 0.55 * sin(x * 1.45 + y0 * 9.0);" +
       "  return band * clamp(breakMask, 0.0, 1.0);" +
       "}" +
@@ -331,6 +332,7 @@
       "void main(){" +
       "  vec2 uv = gl_FragCoord.xy / u_res;" +
       "  float asp = u_res.x / max(1.0, u_res.y);" +
+      "  float px = 1.0 / max(1.0, u_res.y);" +
       "  vec2 p = vec2((uv.x - 0.5) * asp, uv.y - 0.5);" +
       "  vec2 m = vec2((u_ptr.x - 0.5) * asp, (1.0 - u_ptr.y) - 0.5);" +
       "  float alt = clamp(u_alt, 0.0, 1.0);" +
@@ -358,14 +360,14 @@
       "  vec3 col = mix(horizon, zenith, smoothstep(0.02, 0.96, uv.y));" +
       "" +
       "  /* Restrained mineral horizon warmth emerging above the cloud deck (5,200m+) */" +
-      "  float sunBand = exp(-pow((uv.y - (0.38 - alt * 0.14)) * 3.4, 2.0));" +
+      "  float sunBand = exp(-sq((uv.y - (0.38 - alt * 0.14)) * 3.4));" +
       "  float warmVis = a2 * (1.0 - a3 * 0.35);" +
       "  col += vec3(0.88, 0.64, 0.42) * sunBand * warmVis * 0.16;" +
-      "  col += vec3(0.82, 0.48, 0.42) * exp(-pow((uv.y - 0.22) * 4.2, 2.0)) * warmVis * 0.07;" +
+      "  col += vec3(0.82, 0.48, 0.42) * exp(-sq((uv.y - 0.22) * 4.2)) * warmVis * 0.07;" +
       "" +
       "  /* Quiet upper-atmosphere limb veil at stratosphere edge */" +
       "  float curtain = sin(p.x * 4.5 - u_drift * 0.45) * 0.045;" +
-      "  float upperLimb = exp(-pow((uv.y - (0.76 + curtain)) * 3.6, 2.0)) * exp(-pow((p.x - 0.08) * 0.95, 2.0));" +
+      "  float upperLimb = exp(-sq((uv.y - (0.76 + curtain)) * 3.6)) * exp(-sq((p.x - 0.08) * 0.95));" +
       "  col += mix(vec3(0.32, 0.72, 0.70), vec3(0.42, 0.58, 0.86), uv.y) * upperLimb * a3 * 0.12;" +
       "" +
       "  /* Subtle horizon refraction from hovered or opened work card */" +
@@ -444,40 +446,43 @@
       "    float y2 = yRef + cos(ph2) * rad;" +
       "    float z1 = sin(ph1);" +
       "    float z2 = sin(ph2);" +
-      "    float invW = 1.0 / (0.0046 + wxPos * 0.019);" +
-      "    float h1 = exp(-pow((cpRaw.y - y1) * invW, 2.0)) * (0.42 + 0.58 * max(-0.45, z1));" +
-      "    float h2 = exp(-pow((cpRaw.y - y2) * invW, 2.0)) * (0.42 + 0.58 * max(-0.45, z2));" +
-      "    float tube = exp(-pow((cpRaw.y - yRef) / (rad * 1.24), 2.0)) * 0.07;" +
-      "    float env = smoothstep(-0.010, 0.026, wx) * exp(-wxPos * 2.35) * smoothstep(0.022, 0.42, spd);" +
-      "    vec3 colSilver = mix(vec3(0.94, 0.92, 0.88), vec3(0.86, 0.89, 0.93), smoothstep(0.0, 0.30, wxPos));" +
-      "    vec3 colMist = vec3(0.74, 0.79, 0.85);" +
+      "    float invW = 1.0 / (0.0034 + wxPos * 0.015);" +
+      "    float h1 = exp(-sq((cpRaw.y - y1) * invW)) * (0.44 + 0.56 * max(-0.45, z1));" +
+      "    float h2 = exp(-sq((cpRaw.y - y2) * invW)) * (0.44 + 0.56 * max(-0.45, z2));" +
+      "    float tube = exp(-sq((cpRaw.y - yRef) / (rad * 1.24))) * 0.055;" +
+      "    float env = smoothstep(-0.008, 0.022, wx) * exp(-wxPos * 2.35) * smoothstep(0.022, 0.42, spd);" +
+      "    vec3 colSilver = mix(vec3(0.96, 0.94, 0.90), vec3(0.88, 0.91, 0.95), smoothstep(0.0, 0.30, wxPos));" +
+      "    vec3 colMist = vec3(0.76, 0.81, 0.87);" +
       "    vec3 colTube = vec3(0.90, 0.89, 0.86);" +
-      "    col += (colSilver * h1 * 0.40 + colMist * h2 * 0.34 + colTube * tube) * env;" +
+      "    col += (colSilver * h1 * 0.42 + colMist * h2 * 0.34 + colTube * tube) * env;" +
       "  }" +
       "" +
       "  /* Restrained swept-arc hairline right around the spinning blades at speed */" +
       "  float arcD = abs(length((cp - vec2(0.212, -0.014)) * vec2(4.2, 1.0)) - 0.070);" +
-      "  float propArc = smoothstep(0.0045, 0.0, arcD) * smoothstep(0.30, 0.90, spd) * 0.14;" +
+      "  float propArc = smoothstep(0.0040, 0.0, arcD) * smoothstep(0.30, 0.90, spd) * 0.14;" +
       "  col += vec3(0.92, 0.88, 0.80) * propArc;" +
       "" +
       "  /* Barometric Wind-Click Ripple expanding calmly from the key socket */" +
       "  if (u_pulse > 0.001 && u_pulse < 0.999) {" +
       "    float pr = length(cpRaw - vec2(0.16, -0.014));" +
       "    float targetR = 0.06 + u_pulse * 0.56;" +
-      "    float ring = exp(-pow((pr - targetR) * 32.0, 2.0));" +
-      "    float pFade = (1.0 - u_pulse) * (1.0 - u_pulse);" +
-      "    col += vec3(0.92, 0.89, 0.84) * ring * pFade * 0.22;" +
+      "    float ring = exp(-sq((pr - targetR) * 34.0));" +
+      "    float pFade = sq(1.0 - u_pulse);" +
+      "    col += vec3(0.94, 0.91, 0.86) * ring * pFade * 0.24;" +
       "  }" +
       "" +
       "  /* Subtle 22-degree Ice-Crystal Atmospheric Halo at High Altitude */" +
       "  float haloR = length(cpRaw - vec2(0.01, 0.01));" +
       "  float haloMask = smoothstep(0.50, 0.95, alt);" +
-      "  float ringInner = exp(-pow((haloR - 0.265) * 22.0, 2.0));" +
-      "  float ringOuter = exp(-pow((haloR - 0.285) * 16.0, 2.0));" +
+      "  float ringInner = exp(-sq((haloR - 0.265) * 22.0));" +
+      "  float ringOuter = exp(-sq((haloR - 0.285) * 16.0));" +
       "  col += vec3(0.95, 0.82, 0.60) * ringInner * haloMask * 0.09;" +
       "  col += vec3(0.68, 0.84, 0.94) * ringOuter * haloMask * 0.08;" +
       "" +
-      "  /* Original Amber & Coral Pill-Capsule Tail Propeller (Clockwise 3D UP/DOWN + Brass Collar) */" +
+      "  /* Filmic sky curve BEFORE Hero Cloud so the satin-ivory cloud stays luminous & crisp */" +
+      "  col = col / (1.0 + col * 0.22);" +
+      "" +
+      "  /* HD-1 Apple Tactile Satin: Original Pill-Capsule Propeller (1px Retina AA, 0-Noise) */" +
       "  float ca = cos(u_keyAngle);" +
       "  float sa = sin(u_keyAngle);" +
       "  float yMid = -0.014;" +
@@ -489,47 +494,61 @@
       "  float b2w = 0.030 * (1.0 - 0.14 * sa);" +
       "  float b1r = min(b1w, b1h) * 0.96;" +
       "  float b2r = min(b2w, b2h) * 0.96;" +
-      "  float stem = sdRBox(cp - vec2(0.158, yMid), vec2(0.052, 0.012), 0.005);" +
-      "  float collar = sdRBox(cp - vec2(0.190, yMid), vec2(0.0055, 0.0165), 0.002);" +
+      "  float stem = sdRBox(cp - vec2(0.158, yMid), vec2(0.052, 0.012), 0.0055);" +
+      "  float collar = sdRBox(cp - vec2(0.190, yMid), vec2(0.0055, 0.0172), 0.0022);" +
+      "  float collarGroove = sdRBox(cp - vec2(0.1965, yMid), vec2(0.0018, 0.0155), 0.001);" +
       "  float blade1 = sdRBox(cp - vec2(0.212, b1y), vec2(b1w, b1h), b1r);" +
       "  float blade2 = sdRBox(cp - vec2(0.212, b2y), vec2(b2w, b2h), b2r);" +
-      "  float hub = length((cp - vec2(0.212, yMid)) * vec2(1.12, 1.0)) - 0.0145;" +
-      "  float rivet = length(cp - vec2(0.212, yMid)) - 0.0052;" +
+      "  float hub = length((cp - vec2(0.212, yMid)) * vec2(1.08, 1.0)) - 0.0148;" +
+      "  float rivet = length(cp - vec2(0.212, yMid)) - 0.0054;" +
       "" +
-      "  /* Grounded soft shadow behind cloud (zero AI neon bloom) */" +
+      "  /* Grounded Apple-style elevation shadow behind cloud (zero AI neon bloom) */" +
       "  float clLocalD = cloudLocal(cpCloud);" +
       "  float clD = clLocalD * clScale;" +
-      "  float shD = cloudLocal(cpCloud - vec2(0.004, -0.014)) * clScale;" +
-      "  col *= 1.0 - 0.34 * exp(-max(0.0, shD) * 26.0);" +
+      "  float shD = cloudLocal(cpCloud - vec2(0.004, -0.016)) * clScale;" +
+      "  col *= 1.0 - 0.42 * exp(-max(0.0, shD) * 28.0);" +
       "" +
-      "  /* Depth-sorted 3D blade rendering: far blade -> turned brass shaft/collar/rivet -> near blade */" +
-      "  float aa = 0.0017;" +
-      "  vec3 stemCol = mix(vec3(0.46, 0.31, 0.18), vec3(0.84, 0.65, 0.42), smoothstep(-0.026, -0.002, cp.y));" +
-      "  vec3 collarCol = mix(vec3(0.56, 0.38, 0.22), vec3(0.90, 0.74, 0.48), smoothstep(-0.030, 0.002, cp.y));" +
-      "  float b1Brushed = smoothstep(0.006, 0.0, abs(cp.x - (0.212 - b1w * 0.24))) * smoothstep(-0.2, 0.7, sa) * 0.14;" +
-      "  float b2Brushed = smoothstep(0.006, 0.0, abs(cp.x - (0.212 - b2w * 0.24))) * smoothstep(-0.2, 0.7, -sa) * 0.14;" +
-      "  vec3 b1Col = mix(vec3(0.76, 0.54, 0.27), vec3(0.92, 0.81, 0.56), clamp(0.48 + 0.36 * sa + u_hover * 0.12, 0.0, 1.0)) * (0.86 + 0.14 * sa) + vec3(b1Brushed);" +
-      "  vec3 b2Col = mix(vec3(0.70, 0.34, 0.27), vec3(0.88, 0.54, 0.45), clamp(0.48 - 0.36 * sa + u_hover * 0.12, 0.0, 1.0)) * (0.86 - 0.14 * sa) + vec3(b2Brushed);" +
-      "  float m1 = smoothstep(aa, -aa, blade1 * clScale) * 0.97 * vis;" +
-      "  float m2 = smoothstep(aa, -aa, blade2 * clScale) * 0.96 * vis;" +
-      "  float mStem = smoothstep(aa, -aa, min(stem, hub) * clScale) * 0.95 * vis;" +
-      "  float mCollar = smoothstep(aa, -aa, collar * clScale) * vis;" +
-      "  float mRivet = smoothstep(aa, -aa, rivet * clScale) * vis;" +
+      "  /* Depth-sorted 3D blade rendering with true 1px Retina AA */" +
+      "  float aa = px * 0.95;" +
+      "  float sY = clamp((cp.y - (yMid - 0.012)) / 0.024, 0.0, 1.0);" +
+      "  vec3 stemCol = mix(vec3(0.41, 0.27, 0.15), vec3(0.89, 0.73, 0.48), smoothstep(0.08, 0.78, sY)) + vec3(0.16) * exp(-sq((sY - 0.72) * 7.5));" +
+      "  vec3 collarCol = mix(vec3(0.46, 0.30, 0.16), vec3(0.95, 0.82, 0.58), smoothstep(0.08, 0.82, sY)) + vec3(0.18) * exp(-sq((sY - 0.74) * 8.0));" +
+      "  float hubR = length(cp - vec2(0.209, yMid + 0.003)) / 0.015;" +
+      "  vec3 hubCol = mix(vec3(0.96, 0.84, 0.59), vec3(0.48, 0.31, 0.17), clamp(hubR, 0.0, 1.0));" +
+      "  float b1Rim = smoothstep(-0.0045, 0.0, blade1) * smoothstep(0.001, -0.001, blade1) * 0.24;" +
+      "  float b2Rim = smoothstep(-0.0045, 0.0, blade2) * smoothstep(0.001, -0.001, blade2) * 0.24;" +
+      "  float b1Spec = exp(-sq((cp.x - (0.212 - b1w * 0.28)) / (b1w * 0.24))) * smoothstep(-0.15, 0.65, sa) * 0.20;" +
+      "  float b2Spec = exp(-sq((cp.x - (0.212 - b2w * 0.28)) / (b2w * 0.24))) * smoothstep(-0.15, 0.65, -sa) * 0.20;" +
+      "  float b1Grad = clamp((cp.y - (b1y - b1h)) / max(0.001, b1h * 2.0), 0.0, 1.0);" +
+      "  float b2Grad = clamp((cp.y - (b2y - b1h)) / max(0.001, b1h * 2.0), 0.0, 1.0);" +
+      "  vec3 b1Col = mix(vec3(0.76, 0.54, 0.26), vec3(0.96, 0.86, 0.63), b1Grad) * (0.86 + 0.14 * sa) + vec3(b1Spec + b1Rim + u_hover * 0.06);" +
+      "  vec3 b2Col = mix(vec3(0.70, 0.33, 0.26), vec3(0.91, 0.58, 0.50), b2Grad) * (0.86 - 0.14 * sa) + vec3(b2Spec + b2Rim + u_hover * 0.06);" +
+      "  float m1 = smoothstep(aa, -aa, blade1 * clScale);" +
+      "  float m2 = smoothstep(aa, -aa, blade2 * clScale);" +
+      "  float mStem = smoothstep(aa, -aa, stem * clScale);" +
+      "  float mHub = smoothstep(aa, -aa, hub * clScale);" +
+      "  float mCollar = smoothstep(aa, -aa, collar * clScale);" +
+      "  float mGroove = smoothstep(aa, -aa, collarGroove * clScale);" +
+      "  float mRivet = smoothstep(aa, -aa, rivet * clScale);" +
       "  if (sa >= 0.0) {" +
       "    col = mix(col, b2Col, m2);" +
       "    col = mix(col, stemCol, mStem);" +
       "    col = mix(col, collarCol, mCollar);" +
-      "    col = mix(col, vec3(0.32, 0.21, 0.12), mRivet);" +
+      "    col = mix(col, vec3(0.25, 0.15, 0.08), mGroove * 0.70);" +
+      "    col = mix(col, hubCol, mHub);" +
+      "    col = mix(col, vec3(0.30, 0.19, 0.10), mRivet);" +
       "    col = mix(col, b1Col, m1);" +
       "  } else {" +
       "    col = mix(col, b1Col, m1);" +
       "    col = mix(col, stemCol, mStem);" +
       "    col = mix(col, collarCol, mCollar);" +
-      "    col = mix(col, vec3(0.32, 0.21, 0.12), mRivet);" +
+      "    col = mix(col, vec3(0.25, 0.15, 0.08), mGroove * 0.70);" +
+      "    col = mix(col, hubCol, mHub);" +
+      "    col = mix(col, vec3(0.30, 0.19, 0.10), mRivet);" +
       "    col = mix(col, b2Col, m2);" +
       "  }" +
       "" +
-      "  /* C-Infinity Smooth Gaussian Metaball 3D Cloud Shading (V4-A Matte Bisque & Mineral Slate) */" +
+      "  /* HD-1 Apple Tactile Satin Cloud (100% solid crisp core, C-Infinity metaball dome normal) */" +
       "  vec2 d1 = cpCloud - vec2(-0.084, -0.016);" +
       "  vec2 d2 = cpCloud - vec2(-0.006, 0.032);" +
       "  vec2 d3 = cpCloud - vec2(0.088, -0.014);" +
@@ -537,44 +556,38 @@
       "  float g2 = 1.08 * exp(-dot(d2, d2) / 0.0108);" +
       "  float g3 = 0.70 * exp(-dot(d3, d3) / 0.0054);" +
       "  vec2 domeGrad = -(d1 * (g1 / 0.0031) + d2 * (g2 / 0.0054) + d3 * (g3 / 0.0027));" +
-      "  float botRoll = smoothstep(-0.032, -0.074, cpCloud.y);" +
-      "  vec3 N = normalize(vec3(-domeGrad.x * 0.048, -domeGrad.y * 0.048 - botRoll * 0.45, 0.86));" +
-      "  vec3 L = normalize(vec3(-0.46, 0.72, 0.54));" +
+      "  float botRoll = smoothstep(-0.024, -0.072, cpCloud.y);" +
+      "  vec3 N = normalize(vec3(-domeGrad.x * 0.052, -domeGrad.y * 0.052 - botRoll * 0.56, 0.84));" +
+      "  vec3 L = normalize(vec3(-0.42, 0.74, 0.52));" +
       "  float diff = clamp(dot(N, L), 0.0, 1.0);" +
-      "  float fresnel = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0);" +
       "" +
-      "  vec3 shadowBase = mix(vec3(0.46, 0.51, 0.59), vec3(0.53, 0.56, 0.64), a1);" +
-      "  shadowBase = mix(shadowBase, vec3(0.56, 0.53, 0.59), warmVis * 0.36);" +
-      "  vec3 litBase = mix(vec3(0.96, 0.95, 0.93), vec3(0.98, 0.94, 0.88), warmVis * 0.55);" +
-      "  vec3 clShade = mix(shadowBase, litBase, smoothstep(0.14, 0.94, diff));" +
+      "  vec3 shadowBase = mix(vec3(0.52, 0.58, 0.68), vec3(0.58, 0.58, 0.67), warmVis * 0.35);" +
+      "  vec3 midBase = vec3(0.88, 0.90, 0.93);" +
+      "  vec3 litBase = mix(vec3(0.99, 0.985, 0.97), vec3(1.0, 0.97, 0.92), warmVis * 0.45);" +
+      "  vec3 clShade = mix(shadowBase, midBase, smoothstep(0.10, 0.56, diff));" +
+      "  clShade = mix(clShade, litBase, smoothstep(0.48, 0.92, diff));" +
       "" +
-      "  float sss = exp(-max(0.0, -clLocalD) * 24.0) * smoothstep(-0.055, 0.08, cpCloud.y - cpCloud.x * 0.30);" +
-      "  vec3 rimTint = mix(vec3(0.94, 0.96, 0.98), vec3(0.98, 0.90, 0.74), warmVis * 0.70);" +
-      "  clShade += rimTint * (sss * 0.17 + fresnel * 0.10);" +
+      "  /* Soft Apple underside AO cushion + crisp top sunlit bevel rim */" +
+      "  clShade *= 1.0 - smoothstep(-0.030, -0.072, cpCloud.y) * 0.16;" +
+      "  float topRim = smoothstep(-0.0055, 0.0, clLocalD) * smoothstep(-0.02, 0.06, cpCloud.y - cpCloud.x * 0.25);" +
+      "  clShade += vec3(0.99, 0.98, 0.95) * topRim * 0.18;" +
       "" +
-      "  /* Subtle tactile mineral grain inside the cloud finish */" +
-      "  clShade += vec3((ign(gl_FragCoord.xy * 0.85) - 0.5) * 0.026);" +
-      "" +
-      "  /* Restrained warm kinetic bounce inside socket when wound */" +
-      "  float coreDist = length((cpCloud - vec2(0.115, -0.012)) * vec2(1.0, 1.15));" +
+      "  /* Restrained warm brass bounce on right flank near shaft */" +
       "  float springPulse = 0.88 + 0.12 * sin(u_time * 2.6);" +
-      "  clShade += vec3(0.95, 0.74, 0.44) * exp(-coreDist * 10.0) * en * springPulse * 0.18;" +
+      "  clShade += vec3(0.95, 0.76, 0.46) * exp(-length(cpCloud - vec2(0.135, -0.014)) * 12.0) * (0.08 + en * springPulse * 0.14);" +
       "" +
-      "  /* Soft subtle shadow pocket where brass shaft enters right flank */" +
-      "  vec2 sockP = (cpCloud - vec2(0.146, -0.014)) / vec2(0.010, 0.022);" +
-      "  float socket = smoothstep(1.15, 0.52, length(sockP));" +
-      "  clShade = mix(clShade, vec3(0.16, 0.22, 0.32), socket * 0.30);" +
+      "  /* Ultra-subtle shadow pocket where brass shaft tucks into right flank */" +
+      "  vec2 sockP = (cpCloud - vec2(0.148, -0.014)) / vec2(0.012, 0.022);" +
+      "  clShade *= 1.0 - smoothstep(1.1, 0.35, length(sockP)) * 0.22;" +
       "" +
-      "  float clMask = smoothstep(aa * 1.65, -aa * 1.65, clD);" +
-      "  col = mix(col, clShade * (0.92 + alt * 0.05), clMask * vis);" +
+      "  col = mix(col, clShade, smoothstep(aa, -aa, clD));" +
       "" +
       "  /* Plane 4: Ultra-subtle Foreground Mist Filament streaming LEFT -> RIGHT */" +
       "  float fgWisp = cirrusBand(p - m * 0.075, 0.16 - alt * 0.06, u_drift * 1.52, 1.35, 0.042);" +
-      "  col += mix(vec3(0.78, 0.85, 0.94), vec3(0.96, 0.88, 0.76), warmVis * 0.45) * fgWisp * smoothstep(0.15, 0.85, spd) * 0.036;" +
+      "  col += mix(vec3(0.78, 0.85, 0.94), vec3(0.96, 0.88, 0.76), warmVis * 0.45) * fgWisp * smoothstep(0.15, 0.85, spd) * 0.032;" +
       "" +
-      "  /* Filmic gentle tone curve + IGN anti-banding dither */" +
-      "  col = col / (1.0 + col * 0.28);" +
-      "  col += (ign(gl_FragCoord.xy) - 0.5) / 255.0 * 2.4;" +
+      "  /* IGN anti-banding dither */" +
+      "  col += (ign(gl_FragCoord.xy) - 0.5) / 255.0 * 1.4;" +
       "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);" +
       "}";
 
@@ -695,7 +708,7 @@
     }
 
     function resize() {
-      var dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2.0);
+      var dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 2.0 : 2.5);
       var w = Math.max(1, Math.floor(window.innerWidth * dpr));
       var h = Math.max(1, Math.floor(window.innerHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
