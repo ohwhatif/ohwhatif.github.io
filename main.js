@@ -286,6 +286,9 @@
       "uniform float u_waveAmp;" +
       "uniform float u_waveFreq;" +
       "uniform vec3 u_accent;" +
+      "uniform vec2 u_cloudAnchor;" +
+      "uniform float u_cloudScale;" +
+      "uniform float u_wide;" +
       "" +
       "float sq(float x){ return x * x; }" +
       "float ign(vec2 xy){" +
@@ -426,15 +429,12 @@
       "  col += vec3(0.90, 0.93, 0.96) * moteLayer(p, u_drift, spd);" +
       "" +
       "  /* Plane 3: Hero Wind-Up Cloud (M4 Wave Soaring + V4 Elastic Breath + Original Silhouette) */" +
-      "  float xAnchor = mix(asp * 0.14, 0.34, wide) - spd * 0.038;" +
-      "  float yAnchor = mix(0.355, 0.215, wide) + u_scroll * 0.16 + alt * 0.048;" +
       "  float floatY = sin(u_time * u_waveFreq) * u_waveAmp;" +
       "  float driftX = cos(u_time * 0.26) * 0.007;" +
-      "  vec2 cc = vec2(xAnchor + driftX, yAnchor + floatY) - m * (0.024 + wide * 0.024);" +
-      "  float clScale = mix(0.50, 1.04, wide);" +
+      "  vec2 cc = u_cloudAnchor + vec2(driftX, floatY) - m * (0.014 + u_wide * 0.032);" +
+      "  float clScale = u_cloudScale;" +
       "  vec2 cpRaw = (p - cc) / clScale;" +
       "  vec2 cp = rot2(u_pitch) * cpRaw;" +
-      "  float vis = mix(0.86, 0.98, wide);" +
       "" +
       "  /* V4 Buoyant Thermal Glide elastic cloud coordinate (breathing + gentle wind shear) */" +
       "  float breath = sin(u_time * (2.3 + spd * 2.1)) * (0.012 + spd * 0.018);" +
@@ -643,7 +643,10 @@
       hover: gl.getUniformLocation(prog, "u_hover"),
       waveAmp: gl.getUniformLocation(prog, "u_waveAmp"),
       waveFreq: gl.getUniformLocation(prog, "u_waveFreq"),
-      accent: gl.getUniformLocation(prog, "u_accent")
+      accent: gl.getUniformLocation(prog, "u_accent"),
+      cloudAnchor: gl.getUniformLocation(prog, "u_cloudAnchor"),
+      cloudScale: gl.getUniformLocation(prog, "u_cloudScale"),
+      wide: gl.getUniformLocation(prog, "u_wide")
     };
 
     var WORK_ACCENTS = [
@@ -704,22 +707,67 @@
       );
     }
 
+    var stageCenterDocY = 154;
+    var stageHeightPx = 158;
+
+    function getDocOffsetTop(el) {
+      var y = 0;
+      while (el) {
+        y += el.offsetTop || 0;
+        el = el.offsetParent;
+      }
+      return y;
+    }
+
+    function measureHeroStage() {
+      var headerEl = document.querySelector(".masthead");
+      var titleEl = document.getElementById("studio-title");
+      if (!headerEl || !titleEl) return;
+      var topEdge = getDocOffsetTop(headerEl) + headerEl.offsetHeight;
+      var bottomEdge = getDocOffsetTop(titleEl);
+      var gap = bottomEdge - topEdge;
+      if (gap > 64) {
+        stageHeightPx = gap;
+        stageCenterDocY = topEdge + gap * 0.48;
+      }
+    }
+
+    function getCloudPlacement() {
+      var w = Math.max(1, window.innerWidth);
+      var h = Math.max(1, window.innerHeight);
+      var asp = w / h;
+      var sy = window.scrollY || 0;
+
+      if (w <= 860) {
+        var targetH = Math.min(Math.max(w * 0.23, 80), Math.min(104, stageHeightPx * 0.60));
+        var clScale = targetH / (0.196 * h);
+        var visualCenterViewY = stageCenterDocY - sy * 1.08;
+        var anchorViewY = visualCenterViewY + 0.020 * clScale * h;
+        var yAnchor = 0.5 - anchorViewY / h + altitude * 0.048;
+        var xAnchor = asp * 0.03 - 0.032 * clScale - airSpeed * 0.026;
+        return { x: xAnchor, y: yAnchor, scale: clScale, wide: 0.0 };
+      }
+
+      var wide = smoothstep(860, 1140, w);
+      var clScaleD = mix(0.84, 1.04, wide);
+      var xAnchorD = mix(0.28, 0.34, wide) - airSpeed * 0.038;
+      var yAnchorD = mix(0.23, 0.215, wide) + (sy / h) * 0.62 + altitude * 0.048;
+      return { x: xAnchorD, y: yAnchorD, scale: clScaleD, wide: wide };
+    }
+
     function hitTestCloud(clientX, clientY) {
       var w = Math.max(1, window.innerWidth);
       var h = Math.max(1, window.innerHeight);
       var asp = w / h;
-      var wide = smoothstep(0.62, 1.08, asp);
       var px = (clientX / w - 0.5) * asp;
       var py = 1.0 - clientY / h - 0.5;
       var mx = (ptr.x - 0.5) * asp;
       var my = 1.0 - ptr.y - 0.5;
-      var xAnchor = mix(asp * 0.14, 0.34, wide) - airSpeed * 0.038;
-      var yAnchor = mix(0.355, 0.215, wide) + scrollVal * 0.16 + altitude * 0.048 + Math.sin(elapsedNow * waveFreq) * waveAmp;
-      var ccx = xAnchor - mx * (0.024 + wide * 0.024);
-      var ccy = yAnchor - my * (0.024 + wide * 0.024);
-      var clScale = mix(0.50, 1.04, wide);
-      var lx = (px - ccx) / clScale;
-      var ly = (py - ccy) / clScale;
+      var pl = getCloudPlacement();
+      var ccx = pl.x + Math.cos(elapsedNow * 0.26) * 0.007 - mx * (0.014 + pl.wide * 0.032);
+      var ccy = pl.y + Math.sin(elapsedNow * waveFreq) * waveAmp - my * (0.014 + pl.wide * 0.032);
+      var lx = (px - ccx) / pl.scale;
+      var ly = (py - ccy) / pl.scale;
       return lx >= -0.20 && lx <= 0.28 && ly >= -0.13 && ly <= 0.18;
     }
 
@@ -731,12 +779,14 @@
         canvas.width = w;
         canvas.height = h;
         gl.viewport(0, 0, w, h);
+        measureHeroStage();
       }
     }
 
     function draw(elapsedSec) {
       elapsedNow = elapsedSec;
       resize();
+      var pl = getCloudPlacement();
       gl.uniform2f(locs.res, canvas.width, canvas.height);
       gl.uniform1f(locs.time, elapsedSec);
       gl.uniform1f(locs.drift, driftPhase);
@@ -752,6 +802,9 @@
       gl.uniform1f(locs.waveAmp, waveAmp);
       gl.uniform1f(locs.waveFreq, waveFreq);
       gl.uniform3f(locs.accent, curAcc[0], curAcc[1], curAcc[2]);
+      gl.uniform2f(locs.cloudAnchor, pl.x, pl.y);
+      gl.uniform1f(locs.cloudScale, pl.scale);
+      gl.uniform1f(locs.wide, pl.wide);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -815,12 +868,17 @@
     window.addEventListener("scroll", function () {
       var maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       targetScroll = Math.max(0, Math.min(1, window.scrollY / maxS));
+      if (prefersReduced) draw(1.2);
     }, { passive: true });
 
     window.addEventListener("resize", function () {
+      measureHeroStage();
       resize();
       if (prefersReduced) draw(1.2);
     }, { passive: true });
+
+    window.addEventListener("load", measureHeroStage, { once: true });
+    measureHeroStage();
 
     var workCards = document.querySelectorAll("[data-work-focus]");
     for (var i = 0; i < workCards.length; i += 1) {

@@ -870,6 +870,12 @@ body.is-cloud-hover {
 /* ============================================================
    Responsive Breakpoints
    ============================================================ */
+@media (max-width: 860px) {
+  .hero {
+    padding-top: clamp(148px, 21vh, 178px);
+  }
+}
+
 @media (max-width: 780px) {
   .featured-main {
     grid-template-columns: 1fr;
