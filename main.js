@@ -414,22 +414,22 @@
       "  vec2 cp = rot2(u_pitch) * cpRaw;" +
       "  float vis = mix(0.84, 0.97, wide);" +
       "" +
-      "  /* 3D Double-Helix Propeller Vortex Slipstream corkscrewing RIGHT off the butterfly blades! */" +
+      "  /* 3D Double-Helix Propeller Vortex Slipstream locked to exact Amber & Coral blade tips! */" +
       "  float wx = cp.x - 0.212;" +
-      "  if (wx > -0.015 && spd > 0.025) {" +
+      "  if (wx > -0.012 && spd > 0.025) {" +
       "    float wxPos = max(0.0, wx);" +
-      "    float rad = 0.044 * (1.0 + wxPos * 1.15);" +
-      "    float ph1 = wxPos * 23.0 + u_keyAngle;" +
+      "    float rad = 0.044 * (1.0 + wxPos * 1.12);" +
+      "    float ph1 = u_keyAngle - wxPos * 23.0;" +
       "    float ph2 = ph1 + 3.1415926;" +
-      "    float y1 = -0.013 + sin(ph1) * rad;" +
-      "    float y2 = -0.013 + sin(ph2) * rad;" +
-      "    float z1 = cos(ph1);" +
-      "    float z2 = cos(ph2);" +
-      "    float invW = 1.0 / (0.0075 + wxPos * 0.038);" +
-      "    float h1 = exp(-pow((cp.y - y1) * invW, 2.0)) * (0.48 + 0.52 * max(-0.4, z1));" +
-      "    float h2 = exp(-pow((cp.y - y2) * invW, 2.0)) * (0.48 + 0.52 * max(-0.4, z2));" +
-      "    float tube = exp(-pow((cp.y + 0.013) / (rad * 1.25), 2.0)) * 0.16;" +
-      "    float env = smoothstep(-0.012, 0.030, wx) * exp(-wxPos * 2.85) * smoothstep(0.025, 0.45, spd);" +
+      "    float y1 = -0.014 + cos(ph1) * rad;" +
+      "    float y2 = -0.014 + cos(ph2) * rad;" +
+      "    float z1 = sin(ph1);" +
+      "    float z2 = sin(ph2);" +
+      "    float invW = 1.0 / (0.0075 + wxPos * 0.036);" +
+      "    float h1 = exp(-pow((cp.y - y1) * invW, 2.0)) * (0.46 + 0.54 * max(-0.45, z1));" +
+      "    float h2 = exp(-pow((cp.y - y2) * invW, 2.0)) * (0.46 + 0.54 * max(-0.45, z2));" +
+      "    float tube = exp(-pow((cp.y + 0.014) / (rad * 1.22), 2.0)) * 0.14;" +
+      "    float env = smoothstep(-0.010, 0.028, wx) * exp(-wxPos * 2.85) * smoothstep(0.025, 0.45, spd);" +
       "    vec3 colAmber = mix(vec3(0.98, 0.80, 0.48), vec3(0.84, 0.92, 1.0), smoothstep(0.0, 0.35, wxPos));" +
       "    vec3 colCoral = mix(vec3(0.96, 0.58, 0.46), vec3(0.72, 0.88, 1.0), smoothstep(0.0, 0.35, wxPos));" +
       "    vec3 colTube = mix(vec3(0.68, 0.84, 0.98), vec3(0.98, 0.84, 0.62), warmVis * 0.55);" +
@@ -437,12 +437,12 @@
       "  }" +
       "" +
       "  /* Subtle translucent propeller-disc motion blur right behind the spinning blades */" +
-      "  float propDisc = exp(-pow((cp.x - 0.212) * 52.0, 2.0)) * exp(-pow((cp.y + 0.013) * 16.5, 2.0));" +
+      "  float propDisc = exp(-pow((cp.x - 0.212) * 52.0, 2.0)) * exp(-pow((cp.y + 0.014) * 16.5, 2.0));" +
       "  col += vec3(0.98, 0.78, 0.50) * propDisc * smoothstep(0.06, 0.75, spd) * 0.26;" +
       "" +
       "  /* Barometric Wind-Click Ripple expanding calmly from the key socket */" +
       "  if (u_pulse > 0.001 && u_pulse < 0.999) {" +
-      "    float pr = length(cpRaw - vec2(0.16, -0.012));" +
+      "    float pr = length(cpRaw - vec2(0.16, -0.014));" +
       "    float targetR = 0.06 + u_pulse * 0.56;" +
       "    float ring = exp(-pow((pr - targetR) * 24.0, 2.0));" +
       "    float pFade = (1.0 - u_pulse) * (1.0 - u_pulse);" +
@@ -457,14 +457,22 @@
       "  col += vec3(0.98, 0.80, 0.50) * ringInner * haloMask * 0.18;" +
       "  col += vec3(0.46, 0.86, 1.0) * ringOuter * haloMask * 0.17;" +
       "" +
-      "  /* Machined horizontal butterfly wind-up key = dual-function tail propeller */" +
+      "  /* True 3D Clockwise Tail Propeller Blades (orbiting UP/DOWN around horizontal shaft!) */" +
       "  float ca = cos(u_keyAngle);" +
       "  float sa = sin(u_keyAngle);" +
-      "  float kw = max(0.010, abs(ca) * 0.031);" +
-      "  float stem = sdRBox(cp - vec2(0.155, -0.014), vec2(0.048, 0.013), 0.006);" +
-      "  float wTop = sdRBox(cp - vec2(0.212, 0.032), vec2(kw, 0.042), 0.013);" +
-      "  float wBot = sdRBox(cp - vec2(0.212, -0.058), vec2(kw, 0.042), 0.013);" +
-      "  float keyD = min(stem, min(wTop, wBot)) * clScale;" +
+      "  float yMid = -0.014;" +
+      "  float b1y = yMid + ca * 0.044;" +
+      "  float b2y = yMid - ca * 0.044;" +
+      "  float b1h = max(0.015, abs(ca) * 0.041);" +
+      "  float b2h = b1h;" +
+      "  float b1w = 0.030 * (1.0 + 0.14 * sa);" +
+      "  float b2w = 0.030 * (1.0 - 0.14 * sa);" +
+      "  float b1r = min(0.013, b1h * 0.85);" +
+      "  float stem = sdRBox(cp - vec2(0.158, yMid), vec2(0.052, 0.013), 0.006);" +
+      "  float blade1 = sdRBox(cp - vec2(0.212, b1y), vec2(b1w, b1h), b1r);" +
+      "  float blade2 = sdRBox(cp - vec2(0.212, b2y), vec2(b2w, b2h), b1r);" +
+      "  float hub = length((cp - vec2(0.212, yMid)) * vec2(1.15, 1.0)) - 0.015;" +
+      "  float keyD = min(stem, min(blade1, blade2)) * clScale;" +
       "" +
       "  /* Atmospheric cloud halo & stored spring-energy key radiance */" +
       "  float clLocalD = cloudLocal(cp);" +
@@ -473,15 +481,23 @@
       "  col += clBackGlow * exp(-max(0.0, clD) * 7.0) * (0.21 + alt * 0.16 + u_hover * 0.07);" +
       "  col += vec3(0.98, 0.74, 0.38) * exp(-max(0.0, keyD) * 14.0) * (0.16 + en * 0.24 + u_hover * 0.14);" +
       "" +
-      "  /* Render machined anodized wind-up key with rotating metallic specular */" +
+      "  /* Depth-sorted 3D blade rendering: far blade -> bronze shaft/hub -> near blade */" +
       "  float aa = 0.0017;" +
-      "  float sheen = 0.5 + 0.5 * sa;" +
-      "  vec3 stemCol = mix(vec3(0.72, 0.48, 0.28), vec3(0.92, 0.68, 0.42), smoothstep(-0.025, 0.0, cp.y));" +
-      "  vec3 keyColTop = mix(vec3(0.93, 0.70, 0.34), vec3(1.0, 0.92, 0.66), clamp(smoothstep(-0.01, 0.06, cp.y) * 0.65 + sheen * 0.45 + u_hover * 0.2, 0.0, 1.0));" +
-      "  vec3 keyColBot = mix(vec3(0.86, 0.42, 0.34), vec3(0.99, 0.66, 0.48), clamp((1.0 - sheen) * 0.55 + u_hover * 0.2, 0.0, 1.0));" +
-      "  col = mix(col, stemCol, smoothstep(aa, -aa, stem * clScale) * 0.90 * vis);" +
-      "  col = mix(col, keyColTop, smoothstep(aa, -aa, wTop * clScale) * 0.96 * vis);" +
-      "  col = mix(col, keyColBot, smoothstep(aa, -aa, wBot * clScale) * 0.94 * vis);" +
+      "  vec3 stemCol = mix(vec3(0.70, 0.46, 0.27), vec3(0.94, 0.70, 0.44), smoothstep(-0.026, 0.0, cp.y));" +
+      "  vec3 b1Col = mix(vec3(0.90, 0.66, 0.30), vec3(1.0, 0.92, 0.66), clamp(0.45 + 0.38 * sa + u_hover * 0.18, 0.0, 1.0)) * (0.86 + 0.14 * sa);" +
+      "  vec3 b2Col = mix(vec3(0.84, 0.40, 0.32), vec3(0.99, 0.66, 0.48), clamp(0.45 - 0.38 * sa + u_hover * 0.18, 0.0, 1.0)) * (0.86 - 0.14 * sa);" +
+      "  float m1 = smoothstep(aa, -aa, blade1 * clScale) * 0.96 * vis;" +
+      "  float m2 = smoothstep(aa, -aa, blade2 * clScale) * 0.95 * vis;" +
+      "  float mStem = smoothstep(aa, -aa, min(stem, hub) * clScale) * 0.92 * vis;" +
+      "  if (sa >= 0.0) {" +
+      "    col = mix(col, b2Col, m2);" +
+      "    col = mix(col, stemCol, mStem);" +
+      "    col = mix(col, b1Col, m1);" +
+      "  } else {" +
+      "    col = mix(col, b1Col, m1);" +
+      "    col = mix(col, stemCol, mStem);" +
+      "    col = mix(col, b2Col, m2);" +
+      "  }" +
       "" +
       "  /* C-Infinity Smooth Gaussian Metaball 3D Studio Cloud Shading */" +
       "  vec2 d1 = cp - vec2(-0.084, -0.016);" +
@@ -682,8 +698,9 @@
       if (springEnergy < 2.92) {
         springEnergy = Math.min(3.0, springEnergy + 1.0);
       }
-      holdTimer = 0.52;
-      crankTarget += Math.PI;
+      holdTimer = 0.42;
+      /* Wind counter-clockwise against the spring, then release clockwise to propel! */
+      crankTarget -= Math.PI;
       pulseProgress = 0.002;
 
       meterLastTurnClass = (meterLastTurnClass + 1) % 4;
@@ -762,17 +779,17 @@
       ptr.x += ptr.vx * dt;
       ptr.y += ptr.vy * dt;
 
-      /* Mechanical winding crank spring (crisp clockwise torque, zero overshoot) */
+      /* Mechanical winding crank spring (zero overshoot) */
       crankVel += (16.0 * (crankTarget - crankAngle) - 9.0 * crankVel) * dt;
       crankAngle += crankVel * dt;
 
-      /* Physical escapement unwind: spins tail butterfly propeller & sheds 3D vortex wake */
+      /* Physical escapement unwind: spins blades CLOCKWISE up & down, shedding rightward vortex wake */
       if (holdTimer > 0) {
         holdTimer = Math.max(0, holdTimer - dt);
       } else if (springEnergy > 0.0005) {
         var release = Math.min(springEnergy, (0.048 + 0.024 * springEnergy) * dt);
         springEnergy -= release;
-        unwindAngle -= (1.8 + 4.8 * (springEnergy / 3.0)) * dt;
+        unwindAngle += (2.2 + 5.8 * (springEnergy / 3.0)) * dt;
       } else {
         springEnergy = 0;
       }
