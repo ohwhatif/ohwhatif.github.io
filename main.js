@@ -17,6 +17,7 @@
       liveSectionLabel: "正在天上飄的作品",
       liveSectionHint: "點擊下方可收合這朵雲的起心動念",
       liveBadge: "已上線",
+      auroraTitle: "極光即時雷達",
       auroraSummary: "看今晚北歐有沒有極光，值不值得出門吹風。",
       auroraCta: "開啟雷達",
       notePromptLive: "為什麼想做這個 What If",
@@ -46,7 +47,7 @@
         "現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。",
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 不追蹤",
       metaDescription:
-        "OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」：已上線 Nordic Aurora Radar｜極光即時雷達，即將推出生活成分表，以及心理與關係、音樂與小遊戲的手記與實驗。"
+        "OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」：已上線極光即時雷達，即將推出生活成分表，以及心理與關係、音樂與小遊戲的手記與實驗。"
     },
     en: {
       skipLink: "Skip to main content",
@@ -58,6 +59,7 @@
       liveSectionLabel: "Already in the sky",
       liveSectionHint: "Read the note behind how this started",
       liveBadge: "Live",
+      auroraTitle: "Nordic Aurora Radar",
       auroraSummary:
         "Live Nordic aurora radar—so you know if it's worth going outside tonight.",
       auroraCta: "Open Radar",
