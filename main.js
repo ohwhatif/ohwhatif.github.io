@@ -1528,74 +1528,93 @@
       ctx.restore();
     }
 
-    /* F2: Tactile mini Wind-Up Cloud cruising left with 3D spinning propeller + twin aurora wisps */
-    function drawCruisingCloud(ctx, w, h, t, burst) {
+    /* F1: Leftward-flying 3D Double-Helix Wind-Tunnel Wake (matches hero cloud M4 slipstream) */
+    function drawDoubleHelixWake(ctx, w, h, t, burst) {
       var spd = 1 + burst * 1.45;
-      var bobY = Math.sin(t * 2.35) * 2.4;
+      var len = 78;
+      var x0 = -39;
+      var steps = 44;
 
       ctx.clearRect(0, 0, w, h);
       ctx.save();
-      ctx.translate(w * 0.44, h * 0.52 + bobY);
-      ctx.scale(1.62, 1.62);
+      ctx.translate(w * 0.50, h * 0.50);
+      ctx.scale(1.66, 1.66);
 
-      /* Twin silky aurora-silver trailing airflow wisps to the right */
-      for (var wIdx = 0; wIdx < 2; wIdx += 1) {
-        ctx.beginPath();
-        var wy = wIdx === 0 ? -2.0 : 2.9;
-        for (var s = 0; s <= 24; s += 1) {
-          var u = s / 24;
-          var wx = 19 + u * 27;
-          var wave = Math.sin(u * 8.8 - t * 5.8 * spd + wIdx * Math.PI) * (1.35 + u * 1.5);
-          if (s === 0) ctx.moveTo(wx, wy + wave);
-          else ctx.lineTo(wx, wy + wave);
+      /* Subtle luminous slipstream core along the centerline (brighter on left, fading right) */
+      var coreG = ctx.createLinearGradient(x0, 0, x0 + len, 0);
+      coreG.addColorStop(0, "rgba(216, 250, 246, 0.22)");
+      coreG.addColorStop(0.28, "rgba(86, 224, 206, 0.12)");
+      coreG.addColorStop(1, "rgba(58, 214, 190, 0)");
+      ctx.strokeStyle = coreG;
+      ctx.lineWidth = 6.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (var c = 0; c <= 16; c += 1) {
+        var uc = c / 16;
+        var xc = x0 + uc * len;
+        var yc = Math.sin(uc * 3.8 - t * 2.1 * spd) * (0.9 + uc * 1.4);
+        if (c === 0) ctx.moveTo(xc, yc);
+        else ctx.lineTo(xc, yc);
+      }
+      ctx.stroke();
+
+      /* Two intertwined 3D helical strands: tight & luminous on LEFT, expanding & trailing RIGHT */
+      for (var strand = 0; strand < 2; strand += 1) {
+        var phaseOff = strand * Math.PI;
+        var prevX = 0;
+        var prevY = 0;
+
+        for (var i = 0; i <= steps; i += 1) {
+          var u = i / steps;
+          var x = x0 + u * len;
+          /* Tight cone at left origin (u=0), expanding vortex trailing right (u=1) */
+          var rad = 2.1 + u * 5.6;
+          /* Positive phase velocity du/dt > 0: wake streams LEFT -> RIGHT behind leftward flight */
+          var ph = u * 11.8 - t * 4.8 * spd + phaseOff;
+          var curveY = Math.sin(u * 3.8 - t * 2.1 * spd) * (0.9 + u * 1.4);
+          var y = curveY + Math.cos(ph) * rad * (0.28 + 0.72 * Math.sin(Math.min(1, u * 1.12) * Math.PI * 0.88));
+          var z = Math.sin(ph);
+
+          if (i > 0) {
+            var depth = 0.36 + 0.64 * Math.max(-0.35, z);
+            var env = Math.min(1, u * 7.5) * Math.pow(1 - u, 1.35);
+            var alpha = env * depth * (strand === 0 ? 0.96 : 0.68);
+            if (alpha > 0.015) {
+              ctx.beginPath();
+              ctx.moveTo(prevX, prevY);
+              ctx.lineTo(x, y);
+              if (strand === 0) {
+                var r0 = Math.round(236 - u * 140);
+                var g0 = Math.round(248 - u * 26);
+                var b0 = Math.round(252 - u * 54);
+                ctx.strokeStyle = "rgba(" + r0 + "," + g0 + "," + b0 + "," + alpha.toFixed(3) + ")";
+                ctx.lineWidth = (1.15 + depth * 0.65) * (1 - u * 0.28);
+              } else {
+                var r1 = Math.round(206 - u * 74);
+                var g1 = Math.round(228 - u * 48);
+                var b1 = Math.round(248 - u * 22);
+                ctx.strokeStyle = "rgba(" + r1 + "," + g1 + "," + b1 + "," + alpha.toFixed(3) + ")";
+                ctx.lineWidth = (0.85 + depth * 0.45) * (1 - u * 0.25);
+              }
+              ctx.lineCap = "round";
+              ctx.stroke();
+            }
+          }
+          prevX = x;
+          prevY = y;
         }
-        var wg = ctx.createLinearGradient(19, 0, 46, 0);
-        if (wIdx === 0) {
-          wg.addColorStop(0, "rgba(130, 238, 222, 0.78)");
-          wg.addColorStop(0.55, "rgba(182, 240, 236, 0.38)");
-          wg.addColorStop(1, "rgba(130, 238, 222, 0)");
-          ctx.lineWidth = 1.25;
-        } else {
-          wg.addColorStop(0, "rgba(180, 214, 246, 0.50)");
-          wg.addColorStop(1, "rgba(180, 214, 246, 0)");
-          ctx.lineWidth = 0.85;
-        }
-        ctx.strokeStyle = wg;
-        ctx.lineCap = "round";
-        ctx.stroke();
       }
 
-      /* Mini 3D brass propeller spinning around horizontal X-axis */
-      draw3DWindUpKey(ctx, 13.5, 1.4, 0.44, t * 7.6 * spd, 0.16, 0.48 + burst * 0.35);
-
-      /* Subtle soft drop shadow beneath mini cloud */
-      var shG = ctx.createRadialGradient(-2, 10.5, 2, -2, 10.5, 16);
-      shG.addColorStop(0, "rgba(4, 8, 16, 0.34)");
-      shG.addColorStop(1, "rgba(4, 8, 16, 0)");
-      ctx.fillStyle = shG;
+      /* Leading left slipstream pinpoint spark (aircraft/cloud flight nose is to the left) */
+      var noseY = Math.sin(-t * 2.1 * spd) * 0.9;
+      var leadG = ctx.createRadialGradient(x0 + 3, noseY, 0.4, x0 + 3, noseY, 7.2);
+      leadG.addColorStop(0, "rgba(232, 254, 250, " + (0.78 + burst * 0.20).toFixed(3) + ")");
+      leadG.addColorStop(0.45, "rgba(92, 228, 210, 0.30)");
+      leadG.addColorStop(1, "rgba(58, 214, 190, 0)");
+      ctx.fillStyle = leadG;
       ctx.beginPath();
-      ctx.ellipse(-2, 10.2, 15, 3.8, 0, 0, Math.PI * 2);
+      ctx.arc(x0 + 3, noseY, 7.2, 0, Math.PI * 2);
       ctx.fill();
-
-      /* Tactile satin ivory mini cloud silhouette (matches hero cloud facing left) */
-      var cg = ctx.createLinearGradient(-13, -12, 6, 10);
-      cg.addColorStop(0, "#fefdf9");
-      cg.addColorStop(0.58, "#e3eaf3");
-      cg.addColorStop(1, "#8d9db4");
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(-11.2, 2.4, 6.2, Math.PI * 0.5, Math.PI * 1.56);
-      ctx.arc(-2.6, -3.2, 8.7, Math.PI * 1.04, Math.PI * 1.92);
-      ctx.arc(6.6, 2.2, 6.0, Math.PI * 1.44, Math.PI * 0.5);
-      ctx.closePath();
-      ctx.fill();
-
-      /* Soft top moonlight rim highlight */
-      ctx.strokeStyle = "rgba(255, 254, 250, 0.42)";
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.arc(-2.6, -3.2, 8.2, Math.PI * 1.15, Math.PI * 1.78);
-      ctx.stroke();
 
       ctx.restore();
     }
@@ -1614,7 +1633,7 @@
         if (!it.visible) continue;
 
         if (it.kind === "fly") {
-          drawCruisingCloud(it.ctx, it.canvas.width, it.canvas.height, elapsed, it.burst);
+          drawDoubleHelixWake(it.ctx, it.canvas.width, it.canvas.height, elapsed, it.burst);
         } else {
           /* K5: Restrained watchmaker half-turn every 2.4s + warm amber socket pulse */
           var tLocal = elapsed + it.phase;
