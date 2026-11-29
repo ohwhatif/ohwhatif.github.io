@@ -69,11 +69,11 @@
       liveBadge: "Live",
       auroraTitle: "Nordic Aurora Radar",
       auroraSummary:
-        "Live Nordic aurora radar—so you know if it's worth going outside tonight.",
+        "Live Nordic aurora radar, so you know if it's worth heading outside tonight.",
       auroraCta: "Open Radar",
       notePromptLive: "The -10°C night behind this",
       auroraOrigin:
-        "Standing outside in -10°C Nordic wind with five weather tabs open, still guessing whether to head out. Turned out clear skies matter far more than the Kp number—so I asked what if one calm page answered the only question that counts: should I step outside tonight?",
+        "Standing outside in -10°C Nordic wind with five weather tabs open, still guessing whether to head out. Turned out clear skies matter far more than the Kp number, so I built one calm page to answer the only question that counts: should I step outside tonight?",
       upcomingSectionLabel: "Four more winding up",
       upcomingSectionHint: "Open any card to read the thought behind it",
       statusNext: "Coming Soon",
@@ -84,27 +84,27 @@
       notePromptGame: "Why games without streaks",
       lifeTitle: "Life Ingredients",
       lifeSummary:
-        "The fine print behind everyday life—interactive 90-second reads.",
+        "The fine print behind everyday life, distilled into interactive 90-second reads.",
       lifeOrigin:
-        "Every everyday bill, label, and headline has public rules and real numbers behind it—just buried in fine print nobody has time to dig through. What if someone checked the facts first and turned them into a quiet, ad-free interactive read you can finish in 90 seconds? The first batch is nearly ready.",
+        "Every everyday bill, label, and headline has public rules and real numbers behind it, just buried in fine print nobody has time to dig through. What if someone checked the facts first and turned them into a quiet, ad-free interactive read you can finish in 90 seconds? The first batch is nearly ready.",
       psychTitle: "Psychology & Relations",
       psychSummary:
-        "No quizzes or clinical labels—30 quiet seconds to make an unseen state tangible.",
+        "No quizzes or clinical labels. Just 30 quiet seconds to make an unseen state tangible.",
       psychOrigin:
-        "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite—stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
+        "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite: stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
       musicTitle: "Music",
       musicSummary:
-        "When there's no sheet music and no drummer—find a beat that fits your song.",
+        "When there's no sheet music and no drummer, find a beat that fits your song.",
       musicOrigin:
         "When you're playing and singing without sheet music, a bare metronome feels stiff, and digging through hundreds of drum presets breaks the mood. What if a browser page could listen to your tempo and groove, and quietly match a beat that plays along with you?",
       gameTitle: "Mini-Games",
       gameSummary:
         "Three-minute browser games you can figure out in ten seconds.",
       gameOrigin:
-        "Too many modern games nag with streaks and pop-ups until playing feels like a chore. What if a tiny browser game asked for nothing—no login, no ads, three minutes while coffee brews, and you close the tab feeling lighter?",
+        "Too many modern games nag with streaks and pop-ups until playing feels like a chore. What if a tiny browser game asked for nothing? No login, no ads, three minutes while coffee brews, and you close the tab feeling lighter.",
       footerNote: "© 2026 OhWhatIf · No cookies · No trackers",
       metaDescription:
-        "OhWhatIf — Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar. Coming soon: Life Ingredients, Psychology & Relations, Music, and Mini-Games."
+        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar. Coming soon: Life Ingredients, Psychology & Relations, Music, and Mini-Games."
     }
   };
 
