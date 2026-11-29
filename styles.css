@@ -536,17 +536,17 @@ body.is-cloud-hover {
     inset -22px 0 34px -22px rgba(140, 232, 218, 0.18);
 }
 
-/* Top-right F2 cruising mini Wind-Up Cloud canvas */
+/* Top-right H1 micro Wind-Up Cloud + F1 3D double-helix wake canvas */
 .card-badge-fly {
   position: absolute;
   top: 17px;
   right: clamp(18px, 3vw, 30px);
   z-index: 2;
-  width: 80px;
+  width: 108px;
   height: 30px;
   display: block;
   pointer-events: none;
-  opacity: 0.94;
+  opacity: 0.96;
   transition: opacity 300ms var(--ease-calm), transform 360ms var(--ease-calm);
 }
 
