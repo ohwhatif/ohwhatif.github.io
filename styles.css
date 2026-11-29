@@ -119,6 +119,40 @@ summary:focus-visible {
   padding: 0 var(--gutter);
 }
 
+/* Calm atmospheric entrance choreography */
+@keyframes mistReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal-1,
+.reveal-2,
+.reveal-3,
+.reveal-4 {
+  animation: mistReveal 680ms var(--ease-calm) both;
+}
+
+.reveal-1 { animation-delay: 0ms; }
+.reveal-2 { animation-delay: 80ms; }
+.reveal-3 { animation-delay: 165ms; }
+.reveal-4 { animation-delay: 245ms; }
+
+/* Language ink-dissolve crossfade */
+[data-i18n] {
+  transition: opacity 220ms var(--ease-calm), transform 220ms var(--ease-calm);
+}
+
+body.is-lang-fading [data-i18n] {
+  opacity: 0.16;
+  transform: translateY(2px);
+}
+
 /* ============================================================
    Top Masthead
    ============================================================ */
@@ -143,11 +177,15 @@ summary:focus-visible {
   font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--ink-primary);
-  transition: opacity 220ms var(--ease-calm);
+  transition: opacity 220ms var(--ease-calm), transform 260ms var(--ease-calm);
 }
 
 .brand:hover {
-  opacity: 0.84;
+  opacity: 0.88;
+}
+
+.brand:active {
+  transform: scale(0.975);
 }
 
 .brand-mark {
@@ -156,6 +194,15 @@ summary:focus-visible {
   display: block;
   flex-shrink: 0;
   border-radius: 7px;
+  transition: transform 620ms var(--ease-calm);
+}
+
+.brand:hover .brand-mark {
+  transform: translateY(-1px);
+}
+
+.brand.is-breeze .brand-mark {
+  transform: translateY(-3px) scale(1.06);
 }
 
 .masthead-right {
@@ -174,6 +221,7 @@ summary:focus-visible {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  transition: transform 320ms var(--ease-calm), opacity 320ms var(--ease-calm);
 }
 
 .s-dot-aurora { background: var(--c-aurora); }
@@ -205,11 +253,18 @@ summary:focus-visible {
   padding: 5px 11px;
   border-radius: 999px;
   cursor: pointer;
-  transition: color 200ms var(--ease-calm), background-color 200ms var(--ease-calm);
+  transition:
+    color 240ms var(--ease-calm),
+    background-color 280ms var(--ease-calm),
+    transform 180ms var(--ease-calm);
 }
 
 .lang-btn:hover {
   color: var(--ink-primary);
+}
+
+.lang-btn:active {
+  transform: scale(0.95);
 }
 
 .lang-btn[aria-pressed="true"] {
@@ -281,11 +336,15 @@ main {
   letter-spacing: 0.03em;
   cursor: pointer;
   border-radius: 6px;
-  transition: color 240ms var(--ease-calm), opacity 240ms var(--ease-calm);
+  transition: color 240ms var(--ease-calm), transform 220ms var(--ease-calm);
 }
 
 .altitude-meter:hover {
   color: var(--ink-primary);
+}
+
+.altitude-meter:active {
+  transform: scale(0.985);
 }
 
 .meter-key-icon {
@@ -317,12 +376,16 @@ main {
   height: 2px;
   border-radius: 999px;
   background: rgba(232, 240, 252, 0.16);
-  transition: background-color 360ms var(--ease-calm), box-shadow 360ms var(--ease-calm);
+  transition:
+    background-color 380ms var(--ease-calm),
+    box-shadow 380ms var(--ease-calm),
+    transform 380ms var(--ease-calm);
 }
 
 .tension-tick.is-filled {
   background: #f0b758;
   box-shadow: 0 0 8px rgba(240, 183, 88, 0.55);
+  transform: scaleY(1.25);
 }
 
 .altitude-readout {
@@ -374,9 +437,9 @@ body.is-cloud-hover {
   -webkit-backdrop-filter: blur(20px);
   overflow: hidden;
   transition:
-    border-color 300ms var(--ease-calm),
-    background-color 300ms var(--ease-calm),
-    transform 360ms var(--ease-calm);
+    border-color 320ms var(--ease-calm),
+    background-color 320ms var(--ease-calm),
+    transform 380ms var(--ease-calm);
 }
 
 .featured-cloud:hover {
@@ -408,12 +471,23 @@ body.is-cloud-hover {
   color: var(--c-aurora);
 }
 
+@keyframes calmPulse {
+  0%, 100% {
+    opacity: 0.85;
+    box-shadow: 0 0 10px rgba(58, 214, 190, 0.65);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 16px rgba(58, 214, 190, 0.92);
+  }
+}
+
 .live-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--c-aurora);
-  box-shadow: 0 0 12px rgba(58, 214, 190, 0.75);
+  animation: calmPulse 3.6s ease-in-out infinite;
 }
 
 .featured-title {
@@ -446,54 +520,71 @@ body.is-cloud-hover {
   font-weight: 500;
   white-space: nowrap;
   transition:
-    background-color 240ms var(--ease-calm),
-    border-color 240ms var(--ease-calm),
-    transform 240ms var(--ease-calm);
+    background-color 260ms var(--ease-calm),
+    border-color 260ms var(--ease-calm),
+    transform 240ms var(--ease-calm),
+    box-shadow 260ms var(--ease-calm);
 }
 
 .featured-cta:hover {
   background: rgba(58, 214, 190, 0.18);
   border-color: rgba(58, 214, 190, 0.62);
   transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(58, 214, 190, 0.16);
+}
+
+.featured-cta:active {
+  transform: translateY(0) scale(0.975);
 }
 
 .cta-arrow {
   color: var(--c-aurora);
-  transition: transform 240ms var(--ease-calm);
+  transition: transform 280ms var(--ease-calm);
 }
 
 .featured-cta:hover .cta-arrow {
-  transform: translateX(4px);
+  transform: translateX(5px);
 }
 
 /* ============================================================
-   Origin Note Drawer ("之所以做這個 What If 的脈絡")
+   Smooth Bi-Directional Origin Note Drawer
    ============================================================ */
 .note-drawer {
   border-top: 1px solid var(--border-soft);
-  padding: 14px clamp(24px, 3.6vw, 36px) 18px;
+  padding: 12px clamp(24px, 3.6vw, 36px) 16px;
   background: rgba(8, 12, 20, 0.28);
+  transition: background-color 320ms var(--ease-calm);
+}
+
+.note-drawer.is-open {
+  background: rgba(8, 12, 20, 0.36);
 }
 
 .note-summary {
-  list-style: none;
-  display: inline-flex;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  padding: 2px 0;
+  display: flex;
   align-items: center;
   gap: 8px;
+  text-align: left;
+  font-family: var(--font-sans);
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--ink-muted);
   cursor: pointer;
   user-select: none;
-  transition: color 200ms var(--ease-calm);
-}
-
-.note-summary::-webkit-details-marker {
-  display: none;
+  transition: color 220ms var(--ease-calm), transform 180ms var(--ease-calm);
 }
 
 .note-summary:hover {
   color: var(--ink-primary);
+}
+
+.note-summary:active {
+  transform: translateX(1px);
 }
 
 .note-chevron {
@@ -501,16 +592,40 @@ body.is-cloud-hover {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--ink-faint);
-  transition: transform 260ms var(--ease-calm), color 200ms var(--ease-calm);
+  transition: transform 340ms var(--ease-calm), color 240ms var(--ease-calm);
 }
 
-.note-drawer[open] .note-chevron {
+.note-drawer.is-open .note-chevron {
   transform: rotate(90deg);
   color: var(--ink-secondary);
 }
 
+.note-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 480ms var(--ease-calm);
+}
+
+.note-drawer.is-open .note-panel {
+  grid-template-rows: 1fr;
+}
+
+.note-panel-inner {
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition:
+    opacity 380ms var(--ease-calm),
+    transform 460ms var(--ease-calm);
+}
+
+.note-drawer.is-open .note-panel-inner {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .note-body {
-  margin: 12px 0 0;
+  margin: 12px 0 2px;
   padding-left: 14px;
   border-left: 2px solid rgba(232, 240, 252, 0.14);
   font-size: 0.875rem;
@@ -561,9 +676,9 @@ body.is-cloud-hover {
   -webkit-backdrop-filter: blur(16px);
   overflow: hidden;
   transition:
-    transform 320ms var(--ease-calm),
-    border-color 280ms var(--ease-calm),
-    background-color 280ms var(--ease-calm);
+    transform 360ms var(--ease-calm),
+    border-color 300ms var(--ease-calm),
+    background-color 300ms var(--ease-calm);
 }
 
 .cloud-card-teaser {
@@ -606,6 +721,11 @@ body.is-cloud-hover {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  transition: transform 320ms var(--ease-calm);
+}
+
+.cloud-card:hover .cloud-dot {
+  transform: scale(1.22);
 }
 
 .dot-life {
@@ -694,11 +814,35 @@ body.is-cloud-hover {
 }
 
 .footer-links a {
-  transition: color 200ms var(--ease-calm);
+  position: relative;
+  display: inline-block;
+  padding-bottom: 2px;
+  transition: color 220ms var(--ease-calm), transform 180ms var(--ease-calm);
+}
+
+.footer-links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: rgba(244, 247, 251, 0.42);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 320ms var(--ease-calm);
 }
 
 .footer-links a:hover {
   color: var(--ink-primary);
+}
+
+.footer-links a:hover::after {
+  transform: scaleX(1);
+}
+
+.footer-links a:active {
+  transform: translateY(1px);
 }
 
 .footer-mono {

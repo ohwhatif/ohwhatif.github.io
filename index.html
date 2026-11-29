@@ -41,8 +41,8 @@
   >
   <meta name="twitter:image" content="https://ohwhatif.com/og-image.png?v=20261129b">
 
-  <link rel="stylesheet" href="./styles.css?v=20261129b">
-  <script src="./main.js?v=20261129b" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=20261129c">
+  <script src="./main.js?v=20261129c" defer></script>
 </head>
 <body id="top">
   <canvas class="sky-canvas" id="sky-canvas" aria-hidden="true"></canvas>
@@ -50,11 +50,11 @@
   <div class="page-layer">
     <a class="skip-link" href="#main-content" data-i18n="skipLink">跳至主要內容</a>
 
-    <header class="masthead">
+    <header class="masthead reveal-1">
       <div class="frame">
         <div class="masthead-bar">
-          <a class="brand" href="/" aria-label="OhWhatIf">
-            <img class="brand-mark" src="./favicon.svg" alt="" width="28" height="28">
+          <a class="brand" id="brand-home" href="/" aria-label="OhWhatIf">
+            <img class="brand-mark" src="./favicon.svg?v=20261129b" alt="" width="28" height="28">
             <span>OhWhatIf</span>
           </a>
 
@@ -77,7 +77,7 @@
     </header>
 
     <main id="main-content" class="frame">
-      <section class="hero" aria-labelledby="studio-title">
+      <section class="hero reveal-2" aria-labelledby="studio-title">
         <div class="hero-inner">
           <h1 class="hero-title" id="studio-title">OhWhatIf</h1>
           <p class="hero-tagline" data-i18n="heroTagline">轉兩圈，放它自己飄。</p>
@@ -108,7 +108,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="section-live">
+      <section class="section reveal-3" aria-labelledby="section-live">
         <div class="section-head">
           <h2 class="section-label" id="section-live" data-i18n="liveSectionLabel">正在天上飄的作品</h2>
           <span class="section-hint" data-i18n="liveSectionHint">點擊下方可收合這朵雲的起心動念</span>
@@ -133,19 +133,23 @@
             </a>
           </div>
 
-          <details class="note-drawer" open>
-            <summary class="note-summary">
+          <div class="note-drawer is-open" data-note-drawer data-work-idx="0">
+            <button type="button" class="note-summary" aria-expanded="true" aria-controls="note-aurora">
               <span class="note-chevron" aria-hidden="true">&#9656;</span>
               <span data-i18n="notePromptLive">為什麼想做這個 What If</span>
-            </summary>
-            <p class="note-body note-body-aurora" data-i18n="auroraOrigin">
-              在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。
-            </p>
-          </details>
+            </button>
+            <div class="note-panel" id="note-aurora">
+              <div class="note-panel-inner">
+                <p class="note-body note-body-aurora" data-i18n="auroraOrigin">
+                  在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。
+                </p>
+              </div>
+            </div>
+          </div>
         </article>
       </section>
 
-      <section class="section" aria-labelledby="section-upcoming">
+      <section class="section reveal-4" aria-labelledby="section-upcoming">
         <div class="section-head">
           <h2 class="section-label" id="section-upcoming" data-i18n="upcomingSectionLabel">正在上發條的四個點子</h2>
           <span class="section-hint" data-i18n="upcomingSectionHint">點開每一張卡片，讀讀背後的起心動念</span>
@@ -160,18 +164,22 @@
               </div>
               <h3 class="cloud-title" data-i18n="lifeTitle">生活成分表</h3>
               <p class="cloud-desc" data-i18n="lifeSummary">
-                日常背後的小字，查給你看——把公開帳本做成 90 秒互動頁。
+                日常背後的小字，查給你看——90 秒就能滑完的互動小刊物。
               </p>
             </div>
-            <details class="note-drawer">
-              <summary class="note-summary">
+            <div class="note-drawer" data-note-drawer data-work-idx="1">
+              <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-life">
                 <span class="note-chevron" aria-hidden="true">&#9656;</span>
                 <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
-              </summary>
-              <p class="note-body note-body-life" data-i18n="lifeOrigin">
-                每天掏錢、簽約、看新聞，背後其實都有公開法規和統計帳本，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？第一批快整理好了，先留個位置。
-              </p>
-            </details>
+              </button>
+              <div class="note-panel" id="note-life">
+                <div class="note-panel-inner">
+                  <p class="note-body note-body-life" data-i18n="lifeOrigin">
+                    每天掏錢、簽約、看新聞，背後其實都有公開的法規和數字，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？第一批快整理好了，先留個位置。
+                  </p>
+                </div>
+              </div>
+            </div>
           </article>
 
           <article class="cloud-card cloud-card-teaser-psych" id="preview-psychology" data-work-focus="2">
@@ -185,15 +193,19 @@
                 不填量表、不貼標籤，30 秒把看不見的狀態變成畫面。
               </p>
             </div>
-            <details class="note-drawer">
-              <summary class="note-summary">
+            <div class="note-drawer" data-note-drawer data-work-idx="2">
+              <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-psych">
                 <span class="note-chevron" aria-hidden="true">&#9656;</span>
                 <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
-              </summary>
-              <p class="note-body note-body-psych" data-i18n="psychOrigin">
-                現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？
-              </p>
-            </details>
+              </button>
+              <div class="note-panel" id="note-psych">
+                <div class="note-panel-inner">
+                  <p class="note-body note-body-psych" data-i18n="psychOrigin">
+                    現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？
+                  </p>
+                </div>
+              </div>
+            </div>
           </article>
 
           <article class="cloud-card" id="preview-music" data-work-focus="3">
@@ -207,15 +219,19 @@
                 手邊沒譜也沒鼓手時，替你的彈唱找到合拍的鼓點與節奏。
               </p>
             </div>
-            <details class="note-drawer">
-              <summary class="note-summary">
+            <div class="note-drawer" data-note-drawer data-work-idx="3">
+              <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-music">
                 <span class="note-chevron" aria-hidden="true">&#9656;</span>
                 <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
-              </summary>
-              <p class="note-body note-body-music" data-i18n="musicOrigin">
-                自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。如果能直接讓網頁聽懂你的節奏與速度，幫你配出順耳的鼓點陪你唱呢？
-              </p>
-            </details>
+              </button>
+              <div class="note-panel" id="note-music">
+                <div class="note-panel-inner">
+                  <p class="note-body note-body-music" data-i18n="musicOrigin">
+                    自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。如果能直接讓網頁聽懂你的節奏與速度，幫你配出順耳的鼓點陪你唱呢？
+                  </p>
+                </div>
+              </div>
+            </div>
           </article>
 
           <article class="cloud-card" id="preview-mini-games" data-work-focus="4">
@@ -229,15 +245,19 @@
                 三分鐘就能開一局的網頁小遊戲，沒教學也能直接上手。
               </p>
             </div>
-            <details class="note-drawer">
-              <summary class="note-summary">
+            <div class="note-drawer" data-note-drawer data-work-idx="4">
+              <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-game">
                 <span class="note-chevron" aria-hidden="true">&#9656;</span>
                 <span data-i18n="notePrompt">這個 What If 怎麼來的</span>
-              </summary>
-              <p class="note-body note-body-game" data-i18n="gameOrigin">
-                現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。
-              </p>
-            </details>
+              </button>
+              <div class="note-panel" id="note-game">
+                <div class="note-panel-inner">
+                  <p class="note-body note-body-game" data-i18n="gameOrigin">
+                    現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。
+                  </p>
+                </div>
+              </div>
+            </div>
           </article>
         </div>
       </section>

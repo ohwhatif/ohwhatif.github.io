@@ -29,9 +29,9 @@
       notePrompt: "這個 What If 怎麼來的",
       lifeTitle: "生活成分表",
       lifeSummary:
-        "日常背後的小字，查給你看——把公開帳本做成 90 秒互動頁。",
+        "日常背後的小字，查給你看——90 秒就能滑完的互動小刊物。",
       lifeOrigin:
-        "每天掏錢、簽約、看新聞，背後其實都有公開法規和統計帳本，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？第一批快整理好了，先留個位置。",
+        "每天掏錢、簽約、看新聞，背後其實都有公開的法規和數字，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？第一批快整理好了，先留個位置。",
       psychTitle: "心理與關係",
       psychSummary: "不填量表、不貼標籤，30 秒把看不見的狀態變成畫面。",
       psychOrigin:
@@ -71,9 +71,9 @@
       notePrompt: "How this what if started",
       lifeTitle: "Life Ingredients",
       lifeSummary:
-        "The fine print behind everyday life—90-second interactive public ledgers.",
+        "The fine print behind everyday life—interactive 90-second reads.",
       lifeOrigin:
-        "Every everyday bill, label, and headline has public rules and real numbers behind it—just buried in fine print nobody has time to dig through. What if someone checked the public ledger first and turned it into a quiet, ad-free interactive read you can finish in 90 seconds? The first batch is nearly ready.",
+        "Every everyday bill, label, and headline has public rules and real numbers behind it—just buried in fine print nobody has time to dig through. What if someone checked the facts first and turned them into a quiet, ad-free interactive read you can finish in 90 seconds? The first batch is nearly ready.",
       psychTitle: "Psychology & Relations",
       psychSummary:
         "No quizzes or clinical labels—30 quiet seconds to make an unseen state tangible.",
@@ -99,6 +99,7 @@
   var meterLastText = "";
   var meterLastTicks = -1;
   var meterLastTurnClass = 0;
+  var langFadeTimer = 0;
 
   function detectInitialLanguage() {
     try {
@@ -119,7 +120,6 @@
       if (!code) continue;
       if (code.indexOf("zh") === 0) return "zh-Hant";
       if (code.indexOf("en") === 0) return "en";
-      /* Any other non-Chinese primary system language defaults to English */
       return "en";
     }
 
@@ -168,7 +168,7 @@
     }
   }
 
-  function applyLanguage(lang, skyCtrl) {
+  function commitLanguage(lang, skyCtrl) {
     currentLang = COPY[lang] ? lang : "zh-Hant";
     var dict = COPY[currentLang];
     document.documentElement.lang = currentLang;
@@ -210,14 +210,30 @@
     }
   }
 
+  function switchLanguageSmooth(nextLang, skyCtrl, prefersReduced) {
+    if (nextLang === currentLang) return;
+    if (prefersReduced) {
+      commitLanguage(nextLang, skyCtrl);
+      return;
+    }
+    if (langFadeTimer) window.clearTimeout(langFadeTimer);
+    document.body.classList.add("is-lang-fading");
+    langFadeTimer = window.setTimeout(function () {
+      commitLanguage(nextLang, skyCtrl);
+      window.requestAnimationFrame(function () {
+        document.body.classList.remove("is-lang-fading");
+      });
+    }, 135);
+  }
+
   /* ============================================================
-     0-Raymarch Pure-GLSL Atmospheric Optics & Clockwork Physics
+     0-Raymarch Pure-GLSL 4-Plane Atmospheric Flight & Clockwork
      - Winding stores elastic potential energy (0..3 turns)
      - Releasing unwinds the key counter-clockwise via escapement
-     - Released energy drives buoyancy lift (400m -> 8,500m) and
-       integrated upper-air jet drift (continuous velocity)
-     - Sky color follows real altitude Rayleigh + horizon optics,
-       22-deg high-altitude ice-crystal halo, & stratospheric stars
+     - Aerodynamic pitch, dual-harmonic buoyant drift, silky wake
+       streamlines, 4 parallax sky planes, & barometric click ripple
+     - Real altitude Rayleigh + horizon optics, 22-deg ice halo,
+       & stratospheric stars
      - Strict CSP: zero inline styles, zero third-party deps
      ============================================================ */
   function initWindUpSky() {
@@ -247,6 +263,9 @@
       "uniform float u_alt;" +
       "uniform float u_energy;" +
       "uniform float u_keyAngle;" +
+      "uniform float u_pitch;" +
+      "uniform float u_speed;" +
+      "uniform float u_pulse;" +
       "uniform float u_hover;" +
       "uniform vec3 u_accent;" +
       "" +
@@ -257,6 +276,10 @@
       "  p = fract(p * vec2(234.34, 435.345));" +
       "  p += dot(p, p + 34.23);" +
       "  return fract(p.x * p.y);" +
+      "}" +
+      "mat2 rot2(float a){" +
+      "  float c = cos(a), s = sin(a);" +
+      "  return mat2(c, -s, s, c);" +
       "}" +
       "float sdRBox(vec2 p, vec2 b, float r){" +
       "  vec2 d = abs(p) - b + r;" +
@@ -283,15 +306,22 @@
       "  float twinkle = 0.65 + 0.35 * sin(t * (1.4 + fract(h * 13.0) * 2.2) + h * 40.0);" +
       "  return smoothstep(0.055, 0.0, d) * twinkle * (h - 0.86) * 6.5;" +
       "}" +
-      "float moteLayer(vec2 p, float drift, float alt){" +
-      "  vec2 q = p * 8.5 + vec2(-drift * 1.9, -drift * 0.72);" +
+      "float cirrusBand(vec2 p, float y0, float drift, float freq, float width){" +
+      "  float x = p.x + drift;" +
+      "  float wave = sin(x * freq) * 0.032 + sin(x * freq * 2.1 + 1.4) * 0.014;" +
+      "  float band = exp(-pow((p.y - y0 - wave) / width, 2.0));" +
+      "  float breakMask = 0.45 + 0.55 * sin(x * 1.45 + y0 * 9.0);" +
+      "  return band * clamp(breakMask, 0.0, 1.0);" +
+      "}" +
+      "float moteLayer(vec2 p, float drift, float speed){" +
+      "  vec2 q = p * 7.8 + vec2(drift * 2.2, -drift * 0.35);" +
       "  vec2 gv = fract(q) - 0.5;" +
       "  vec2 id = floor(q);" +
       "  float h = hash21(id);" +
-      "  if (h < 0.85) return 0.0;" +
-      "  vec2 offs = vec2(fract(h * 31.1) - 0.5, fract(h * 17.7) - 0.5) * 0.62;" +
+      "  if (h < 0.84) return 0.0;" +
+      "  vec2 offs = vec2(fract(h * 31.1) - 0.5, fract(h * 17.7) - 0.5) * 0.60;" +
       "  float d = length(gv - offs);" +
-      "  return smoothstep(0.036, 0.0, d) * smoothstep(0.12, 0.60, alt) * 0.24;" +
+      "  return smoothstep(0.036, 0.0, d) * smoothstep(0.08, 0.55, speed) * 0.22;" +
       "}" +
       "" +
       "void main(){" +
@@ -301,9 +331,10 @@
       "  vec2 m = vec2((u_ptr.x - 0.5) * asp, (1.0 - u_ptr.y) - 0.5);" +
       "  float alt = clamp(u_alt, 0.0, 1.0);" +
       "  float en = clamp(u_energy, 0.0, 1.0);" +
+      "  float spd = clamp(u_speed, 0.0, 1.0);" +
       "  float wide = smoothstep(0.62, 1.08, asp);" +
       "" +
-      "  /* 1. Physically-grounded Altitude Atmospheric Gradient */" +
+      "  /* Plane 0: Physically-grounded Altitude Atmospheric Gradient */" +
       "  float a1 = smoothstep(0.0, 0.36, alt);" +
       "  float a2 = smoothstep(0.30, 0.70, alt);" +
       "  float a3 = smoothstep(0.64, 1.0, alt);" +
@@ -333,44 +364,79 @@
       "  float upperLimb = exp(-pow((uv.y - (0.76 + curtain)) * 3.6, 2.0)) * exp(-pow((p.x - 0.08) * 0.95, 2.0));" +
       "  col += mix(vec3(0.22, 0.84, 0.75), vec3(0.38, 0.62, 0.98), uv.y) * upperLimb * a3 * 0.22;" +
       "" +
-      "  /* Subtle horizon refraction from hovered work card */" +
-      "  col += u_accent * exp(-length(p - vec2(0.08, -0.44) - m * 0.06) * 1.65) * 0.15;" +
+      "  /* Subtle horizon refraction from hovered or opened work card */" +
+      "  col += u_accent * exp(-length(p - vec2(0.08, -0.44) - m * 0.06) * 1.65) * 0.16;" +
       "" +
-      "  /* 2. Stratospheric Starfield (emerges naturally as air thins above 4,200m) */" +
+      "  /* Stratospheric Starfield (emerges naturally as air thins above 4,200m) */" +
       "  float starMask = smoothstep(0.36, 0.92, alt) * smoothstep(0.24, 0.86, uv.y);" +
       "  if (starMask > 0.005) {" +
-      "    float s1 = starLayer(p + vec2(u_drift * 0.015, 0.0), 11.5, u_time);" +
-      "    float s2 = starLayer(p + vec2(u_drift * 0.008, 0.4), 19.5, u_time * 0.8);" +
+      "    float s1 = starLayer(p + vec2(u_drift * 0.025, 0.0), 11.5, u_time);" +
+      "    float s2 = starLayer(p + vec2(u_drift * 0.012, 0.4), 19.5, u_time * 0.8);" +
       "    col += vec3(0.86, 0.92, 1.0) * (s1 * 0.78 + s2 * 0.46) * starMask;" +
       "  }" +
       "" +
-      "  /* 3. Parallax Companion Cloud Decks (physically drop below you as you climb!) */" +
-      "  float wrapA = mod(u_drift * 0.24 + 1.2, 2.6) - 1.3;" +
-      "  vec2 farA = vec2(wrapA, 0.22 - alt * 0.26 + u_scroll * 0.06) - m * 0.025;" +
-      "  float dFarA = cloudLocal((p - farA) / 1.45) * 1.45;" +
-      "  vec3 deckCol = mix(vec3(0.45, 0.58, 0.76), vec3(0.92, 0.76, 0.60), warmVis * 0.62);" +
-      "  col += deckCol * exp(-max(0.0, dFarA) * 12.5) * (0.095 + a1 * 0.035);" +
+      "  /* Plane 1: Silky High-Altitude Cirrus Wind Ribbons (gliding right -> left) */" +
+      "  vec3 cirrusTint = mix(vec3(0.56, 0.72, 0.90), vec3(0.96, 0.80, 0.62), warmVis * 0.7);" +
+      "  float cir1 = cirrusBand(p - m * 0.015, 0.30 - alt * 0.10, u_drift * 0.42, 2.3, 0.055);" +
+      "  float cir2 = cirrusBand(p - m * 0.022, 0.04 - alt * 0.16, u_drift * 0.58, 1.85, 0.070);" +
+      "  col += cirrusTint * (cir1 * 0.048 + cir2 * 0.042) * (0.55 + spd * 0.75);" +
       "" +
-      "  float wrapB = mod(-u_drift * 0.16 + 0.6, 2.8) - 1.4;" +
-      "  vec2 farB = vec2(wrapB, -0.22 - alt * 0.22 + u_scroll * 0.09) - m * 0.04;" +
-      "  float dFarB = cloudLocal((p - farB) / 1.75) * 1.75;" +
-      "  col += mix(deckCol, u_accent, 0.18) * exp(-max(0.0, dFarB) * 10.5) * 0.075;" +
+      "  /* Plane 2: 3-Cloud Mid-Altitude Cloud Deck (glides left & sinks as you climb!) */" +
+      "  vec3 deckCol = mix(vec3(0.46, 0.60, 0.78), vec3(0.94, 0.78, 0.62), warmVis * 0.66);" +
+      "  float span = max(2.2, asp * 1.45 + 1.0);" +
       "" +
-      "  /* High-altitude subtle pinpoint ice/air motes */" +
-      "  col += vec3(0.88, 0.94, 1.0) * moteLayer(p, u_drift, alt);" +
+      "  float xA = span * 0.5 - mod(u_drift * 0.52 + 0.35, span);" +
+      "  vec2 farA = vec2(xA, 0.20 - alt * 0.27 + u_scroll * 0.06) - m * 0.024;" +
+      "  float dFarA = cloudLocal((p - farA) / 1.38) * 1.38;" +
+      "  col += deckCol * exp(-max(0.0, dFarA) * 11.5) * (0.11 + a1 * 0.04);" +
       "" +
-      "  /* 4. Hero Sculpted Wind-Up Cloud (position mirrors JS hit-test) */" +
-      "  float xAnchor = mix(asp * 0.16, 0.37, wide);" +
-      "  float yAnchor = mix(0.355, 0.215, wide) + u_scroll * 0.16 + alt * 0.045;" +
-      "  float floatY = sin(u_time * (0.34 + alt * 0.35)) * (0.008 + alt * 0.005);" +
-      "  float driftX = cos(u_time * 0.20) * 0.007;" +
+      "  float xB = span * 0.5 - mod(u_drift * 0.78 + 1.45, span);" +
+      "  vec2 farB = vec2(xB, -0.04 - alt * 0.24 + u_scroll * 0.08) - m * 0.036;" +
+      "  float dFarB = cloudLocal((p - farB) / 1.15) * 1.15;" +
+      "  col += mix(deckCol, vec3(0.84, 0.90, 0.98), 0.25) * exp(-max(0.0, dFarB) * 12.0) * (0.095 + spd * 0.035);" +
+      "" +
+      "  float xC = span * 0.5 - mod(u_drift * 0.96 + 2.25, span);" +
+      "  vec2 farC = vec2(xC, -0.26 - alt * 0.22 + u_scroll * 0.10) - m * 0.048;" +
+      "  float dFarC = cloudLocal((p - farC) / 1.68) * 1.68;" +
+      "  col += mix(deckCol, u_accent, 0.16) * exp(-max(0.0, dFarC) * 10.0) * 0.085;" +
+      "" +
+      "  /* High-altitude pinpoint ice/air motes gliding past */" +
+      "  col += vec3(0.88, 0.94, 1.0) * moteLayer(p, u_drift, spd);" +
+      "" +
+      "  /* Plane 3: Hero Sculpted Wind-Up Cloud (dual-harmonic buoyancy + aerodynamic pitch) */" +
+      "  float xAnchor = mix(asp * 0.16, 0.37, wide) - spd * 0.022;" +
+      "  float yAnchor = mix(0.355, 0.215, wide) + u_scroll * 0.16 + alt * 0.048;" +
+      "  float floatY = sin(u_time * 0.44) * (0.010 + alt * 0.005) + sin(u_time * 0.93 + 1.2) * (0.003 + spd * 0.002);" +
+      "  float driftX = cos(u_time * 0.26) * 0.009 + sin(u_time * 0.61) * 0.003;" +
       "  vec2 cc = vec2(xAnchor + driftX, yAnchor + floatY) - m * (0.024 + wide * 0.024);" +
       "  float clScale = mix(0.50, 1.04, wide);" +
-      "  vec2 cp = (p - cc) / clScale;" +
+      "  vec2 cpRaw = (p - cc) / clScale;" +
+      "  vec2 cp = rot2(u_pitch) * cpRaw;" +
       "  float vis = mix(0.84, 0.97, wide);" +
       "" +
+      "  /* Silky Slipstream Wake trailing softly to the left while cruising */" +
+      "  float wakeX = -cpRaw.x - 0.12;" +
+      "  if (wakeX > 0.0 && spd > 0.03) {" +
+      "    float wakeFade = exp(-wakeX * 4.2) * smoothstep(0.0, 0.09, wakeX);" +
+      "    float w1 = sin(wakeX * 14.0 - u_drift * 5.5) * 0.009;" +
+      "    float w2 = sin(wakeX * 11.0 - u_drift * 4.8 + 1.9) * 0.011;" +
+      "    float s1 = exp(-pow((cpRaw.y - (0.028 + w1)) * 46.0, 2.0));" +
+      "    float s2 = exp(-pow((cpRaw.y - (-0.044 + w2)) * 42.0, 2.0));" +
+      "    vec3 wakeCol = mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.86, 0.64), warmVis * 0.65);" +
+      "    col += wakeCol * (s1 * 0.16 + s2 * 0.13) * wakeFade * smoothstep(0.04, 0.65, spd);" +
+      "  }" +
+      "" +
+      "  /* Barometric Wind-Click Ripple expanding calmly from the key socket */" +
+      "  if (u_pulse > 0.001 && u_pulse < 0.999) {" +
+      "    float pr = length(cpRaw - vec2(0.16, -0.012));" +
+      "    float targetR = 0.06 + u_pulse * 0.56;" +
+      "    float ring = exp(-pow((pr - targetR) * 24.0, 2.0));" +
+      "    float pFade = (1.0 - u_pulse) * (1.0 - u_pulse);" +
+      "    col += mix(vec3(0.98, 0.78, 0.44), vec3(0.62, 0.86, 1.0), u_pulse) * ring * pFade * 0.34;" +
+      "  }" +
+      "" +
       "  /* 22-degree Ice-Crystal Atmospheric Corona Halo at High Altitude */" +
-      "  float haloR = length(cp - vec2(0.01, 0.01));" +
+      "  float haloR = length(cpRaw - vec2(0.01, 0.01));" +
       "  float haloMask = smoothstep(0.45, 0.95, alt);" +
       "  float ringInner = exp(-pow((haloR - 0.265) * 20.0, 2.0));" +
       "  float ringOuter = exp(-pow((haloR - 0.285) * 15.0, 2.0));" +
@@ -403,7 +469,7 @@
       "  col = mix(col, keyColTop, smoothstep(aa, -aa, wTop * clScale) * 0.96 * vis);" +
       "  col = mix(col, keyColBot, smoothstep(aa, -aa, wBot * clScale) * 0.94 * vis);" +
       "" +
-      "  /* 5. C-Infinity Smooth Gaussian Metaball 3D Studio Cloud Shading (ZERO creases!) */" +
+      "  /* C-Infinity Smooth Gaussian Metaball 3D Studio Cloud Shading */" +
       "  vec2 d1 = cp - vec2(-0.084, -0.016);" +
       "  vec2 d2 = cp - vec2(-0.006, 0.032);" +
       "  vec2 d3 = cp - vec2(0.088, -0.014);" +
@@ -411,7 +477,6 @@
       "  float g2 = 1.08 * exp(-dot(d2, d2) / 0.0108);" +
       "  float g3 = 0.70 * exp(-dot(d3, d3) / 0.0054);" +
       "  vec2 domeGrad = -(d1 * (g1 / 0.0031) + d2 * (g2 / 0.0054) + d3 * (g3 / 0.0027));" +
-      "  /* Soft plush pillow normal: gentle slope + silky rounded bottom cushion */" +
       "  float botRoll = smoothstep(-0.032, -0.074, cp.y);" +
       "  vec3 N = normalize(vec3(-domeGrad.x * 0.048, -domeGrad.y * 0.048 - botRoll * 0.45, 0.86));" +
       "  vec3 L = normalize(vec3(-0.46, 0.72, 0.54));" +
@@ -423,23 +488,24 @@
       "  vec3 litBase = mix(vec3(0.90, 0.95, 1.0), vec3(1.0, 0.94, 0.84), warmVis * 0.76);" +
       "  vec3 clShade = mix(shadowBase, litBase, smoothstep(0.14, 0.94, diff));" +
       "" +
-      "  /* Subsurface edge translucency + sunlit crest rim */" +
       "  float sss = exp(-max(0.0, -clLocalD) * 24.0) * smoothstep(-0.055, 0.08, cp.y - cp.x * 0.30);" +
       "  vec3 rimTint = mix(vec3(0.90, 0.96, 1.0), vec3(1.0, 0.87, 0.64), warmVis * 0.88);" +
       "  clShade += rimTint * (sss * 0.26 + fresnel * 0.14);" +
       "" +
-      "  /* Warm internal stored-energy radiance near the spring socket when wound */" +
       "  float coreDist = length((cp - vec2(0.115, -0.012)) * vec2(1.0, 1.15));" +
       "  float springPulse = 0.88 + 0.12 * sin(u_time * 2.6);" +
       "  clShade += vec3(0.99, 0.74, 0.38) * exp(-coreDist * 9.0) * en * springPulse * 0.36;" +
       "" +
-      "  /* Recessed machined key socket shadow */" +
       "  vec2 sockP = (cp - vec2(0.146, -0.014)) / vec2(0.010, 0.022);" +
       "  float socket = smoothstep(1.15, 0.52, length(sockP));" +
       "  clShade = mix(clShade, vec3(0.16, 0.22, 0.32), socket * 0.56);" +
       "" +
       "  float clMask = smoothstep(aa * 1.15, -aa * 1.15, clD);" +
       "  col = mix(col, clShade * (0.91 + alt * 0.06), clMask * vis);" +
+      "" +
+      "  /* Plane 4: Ultra-subtle Foreground Mist Filament sweeping past while gliding */" +
+      "  float fgWisp = cirrusBand(p - m * 0.075, 0.16 - alt * 0.06, u_drift * 1.52, 1.35, 0.042);" +
+      "  col += mix(vec3(0.75, 0.86, 0.98), vec3(1.0, 0.88, 0.72), warmVis * 0.5) * fgWisp * smoothstep(0.15, 0.85, spd) * 0.042;" +
       "" +
       "  /* Filmic gentle tone curve + IGN anti-banding dither */" +
       "  col = col / (1.0 + col * 0.28);" +
@@ -477,6 +543,9 @@
       alt: gl.getUniformLocation(prog, "u_alt"),
       energy: gl.getUniformLocation(prog, "u_energy"),
       keyAngle: gl.getUniformLocation(prog, "u_keyAngle"),
+      pitch: gl.getUniformLocation(prog, "u_pitch"),
+      speed: gl.getUniformLocation(prog, "u_speed"),
+      pulse: gl.getUniformLocation(prog, "u_pulse"),
       hover: gl.getUniformLocation(prog, "u_hover"),
       accent: gl.getUniformLocation(prog, "u_accent")
     };
@@ -484,7 +553,7 @@
     var WORK_ACCENTS = [
       [0.23, 0.84, 0.75], /* Aurora (#3ad6be) */
       [0.66, 0.91, 0.53], /* 生活成分表 (#a9e886) */
-      [0.94, 0.49, 0.39], /* Psychology (#f07c64) */
+      [0.94, 0.49, 0.39], /* Psychology & Relations (#f07c64) */
       [0.33, 0.56, 0.96], /* Music (#5590f5) */
       [0.94, 0.72, 0.35]  /* Mini-Games (#f0b758) */
     ];
@@ -499,9 +568,11 @@
     var targetScroll = 0;
     var scrollVal = 0;
     var focusWork = -1;
+    var stickyWork = -1;
+    var stickyTimer = 0;
     var curAcc = BASE_HORIZON_TINT.slice();
 
-    /* Physical clockwork mainspring & buoyancy state */
+    /* Physical clockwork mainspring, buoyancy, pitch & ripple state */
     var springEnergy = 0.0; /* 0..3 turns */
     var holdTimer = 0.0;
     var altitude = 0.0;     /* 0..1 normalized (400m..8,500m) */
@@ -511,6 +582,9 @@
     var crankVel = 0.0;
     var unwindAngle = 0.0;
     var driftPhase = 0.0;
+    var airSpeed = 0.0;     /* 0..1 smooth gliding speed */
+    var pitchVal = 0.0;
+    var pulseProgress = 1.0; /* 0..1 expanding barometric ripple */
     var hoverTarget = 0.0;
     var hoverVal = 0.0;
     var isHoveringCloud = false;
@@ -540,8 +614,8 @@
       var py = 1.0 - clientY / h - 0.5;
       var mx = (ptr.x - 0.5) * asp;
       var my = 1.0 - ptr.y - 0.5;
-      var xAnchor = mix(asp * 0.16, 0.37, wide);
-      var yAnchor = mix(0.355, 0.215, wide) + scrollVal * 0.16 + altitude * 0.045;
+      var xAnchor = mix(asp * 0.16, 0.37, wide) - airSpeed * 0.022;
+      var yAnchor = mix(0.355, 0.215, wide) + scrollVal * 0.16 + altitude * 0.048;
       var ccx = xAnchor - mx * (0.024 + wide * 0.024);
       var ccy = yAnchor - my * (0.024 + wide * 0.024);
       var clScale = mix(0.50, 1.04, wide);
@@ -571,9 +645,23 @@
       gl.uniform1f(locs.alt, altitude);
       gl.uniform1f(locs.energy, Math.min(1.0, springEnergy / 3.0));
       gl.uniform1f(locs.keyAngle, crankAngle + unwindAngle);
+      gl.uniform1f(locs.pitch, pitchVal);
+      gl.uniform1f(locs.speed, airSpeed);
+      gl.uniform1f(locs.pulse, pulseProgress);
       gl.uniform1f(locs.hover, hoverVal);
       gl.uniform3f(locs.accent, curAcc[0], curAcc[1], curAcc[2]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    function triggerBreeze() {
+      pulseProgress = 0.002;
+    }
+
+    function pulseWork(idx) {
+      if (idx >= 0 && idx < WORK_ACCENTS.length) {
+        stickyWork = idx;
+        stickyTimer = 2.6;
+      }
     }
 
     function windOnce() {
@@ -582,6 +670,7 @@
       }
       holdTimer = 0.65;
       crankTarget += Math.PI;
+      pulseProgress = 0.002;
 
       meterLastTurnClass = (meterLastTurnClass + 1) % 4;
       var trigger = document.getElementById("wind-trigger");
@@ -594,7 +683,9 @@
 
       if (prefersReduced) {
         altitude = Math.pow(springEnergy / 3.0, 0.86);
+        airSpeed = altitude * 0.8;
         crankAngle = crankTarget;
+        pulseProgress = 1.0;
         updateAltitudeUI(altitude, springEnergy, false);
         draw(1.2);
       }
@@ -672,19 +763,39 @@
         springEnergy = 0;
       }
 
-      /* Decisive yet calm buoyancy & vertical lift spring (overdamped, ~1.2s climb) */
+      /* Buoyancy & vertical lift spring */
       var targetAlt = Math.pow(springEnergy / 3.0, 0.86);
       altVel += (6.2 * (targetAlt - altitude) - 5.4 * altVel) * dt;
       altitude = Math.max(0, Math.min(1, altitude + altVel * dt));
 
-      /* Continuous wind-speed integration (no phase jumps when velocity shifts) */
-      var windSpeed = 0.036 + 0.34 * altitude + 0.05 * Math.min(1.0, Math.abs(crankVel));
+      /* Smooth gliding airspeed & aerodynamic pitch (recoil on crank, nose-into-breeze on climb) */
+      var targetSpeed = Math.min(1.0, altitude * 0.92 + Math.min(0.25, Math.abs(crankVel) * 0.08));
+      airSpeed += (targetSpeed - airSpeed) * Math.min(1, dt * 2.6);
+
+      var crankRecoil = -Math.min(0.052, Math.max(0, crankVel) * 0.014);
+      var climbTilt = Math.max(-0.028, Math.min(0.045, altVel * 0.085)) + airSpeed * 0.024;
+      var targetPitch = crankRecoil + climbTilt;
+      pitchVal += (targetPitch - pitchVal) * Math.min(1, dt * 5.2);
+
+      /* Continuous wind-speed integration across all 4 depth planes (zero phase jumps!) */
+      var windSpeed = 0.065 + 0.68 * airSpeed + 0.06 * Math.min(1.0, Math.abs(crankVel));
       driftPhase += windSpeed * dt;
+
+      /* Expanding barometric click ripple */
+      if (pulseProgress < 1.0) {
+        pulseProgress = Math.min(1.0, pulseProgress + dt * 0.72);
+      }
 
       scrollVal += (targetScroll - scrollVal) * Math.min(1, dt * 4.0);
       hoverVal += (hoverTarget - hoverVal) * Math.min(1, dt * 7.5);
 
-      var accTarget = focusWork >= 0 ? WORK_ACCENTS[focusWork] : BASE_HORIZON_TINT;
+      if (stickyTimer > 0) {
+        stickyTimer = Math.max(0, stickyTimer - dt);
+        if (stickyTimer === 0) stickyWork = -1;
+      }
+
+      var activeWork = focusWork >= 0 ? focusWork : stickyWork;
+      var accTarget = activeWork >= 0 ? WORK_ACCENTS[activeWork] : BASE_HORIZON_TINT;
       var lerpRate = Math.min(1, dt * 2.2);
       for (var c = 0; c < 3; c += 1) {
         curAcc[c] += (accTarget[c] - curAcc[c]) * lerpRate;
@@ -722,6 +833,9 @@
 
     return {
       windOnce: windOnce,
+      triggerBreeze: triggerBreeze,
+      pulseWork: pulseWork,
+      prefersReduced: prefersReduced,
       getState: function () {
         return { altitude: altitude, energy: springEnergy };
       }
@@ -748,23 +862,60 @@
 
   function init() {
     var skyCtrl = initWindUpSky();
-    applyLanguage(detectInitialLanguage(), skyCtrl);
+    var prefersReduced = Boolean(skyCtrl && skyCtrl.prefersReduced);
+    commitLanguage(detectInitialLanguage(), skyCtrl);
 
+    /* Smooth language switcher with ink-dissolve crossfade */
     var langBtns = document.querySelectorAll("[data-lang]");
     for (var i = 0; i < langBtns.length; i += 1) {
       langBtns[i].addEventListener("click", function (event) {
         var nextLang = event.currentTarget.getAttribute("data-lang");
         if (nextLang && Object.prototype.hasOwnProperty.call(COPY, nextLang)) {
-          applyLanguage(nextLang, skyCtrl);
+          switchLanguageSmooth(nextLang, skyCtrl, prefersReduced);
         }
       });
     }
 
+    /* Borderless altitude-meter wind trigger */
     var windTrigger = document.getElementById("wind-trigger");
     if (windTrigger) {
       windTrigger.addEventListener("click", function () {
         if (skyCtrl) skyCtrl.windOnce();
       });
+    }
+
+    /* Brand mark gentle breeze + smooth scroll to top (no abrupt reload) */
+    var brandHome = document.getElementById("brand-home");
+    if (brandHome) {
+      brandHome.addEventListener("click", function (event) {
+        if (window.location.pathname === "/" || window.location.pathname === "/index.html") {
+          event.preventDefault();
+          window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
+          brandHome.classList.add("is-breeze");
+          window.setTimeout(function () {
+            brandHome.classList.remove("is-breeze");
+          }, 560);
+          if (skyCtrl) skyCtrl.triggerBreeze();
+        }
+      });
+    }
+
+    /* Smooth bi-directional What-If origin note drawers + horizon color breath */
+    var drawers = document.querySelectorAll("[data-note-drawer]");
+    for (var d = 0; d < drawers.length; d += 1) {
+      (function (drawer) {
+        var btn = drawer.querySelector(".note-summary");
+        var workIdx = Number(drawer.getAttribute("data-work-idx"));
+        if (!btn) return;
+        btn.addEventListener("click", function () {
+          var willOpen = !drawer.classList.contains("is-open");
+          drawer.classList.toggle("is-open", willOpen);
+          btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+          if (willOpen && skyCtrl && !isNaN(workIdx)) {
+            skyCtrl.pulseWork(workIdx);
+          }
+        });
+      })(drawers[d]);
     }
 
     trackProductionPageview();

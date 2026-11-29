@@ -8,7 +8,7 @@
 
 ## Upcoming Works & Origin Notes
 
-- **生活成分表 / Life Ingredients** *(Coming Soon)*: Interactive 90-second public-ledger reads looking up the fine print behind everyday life—ad-free and login-free.
+- **生活成分表 / Life Ingredients** *(Coming Soon)*: Interactive 90-second reads looking up the fine print behind everyday life—ad-free and login-free.
 - **心理與關係 / Psychology & Relations** *(Coming Soon)*: Non-medical, zero-log 30-second interactive tools for turning an unseen inner or shared state into something tangible—then sending you back to real life.
 - **音樂 / Music**: Browser-native rhythm and drum-beat matching for playing and singing without sheet music—listen via microphone and find a groove that fits.
 - **小遊戲 / Mini-Games**: Three-minute browser games with no logins, no streaks, and no ads.
