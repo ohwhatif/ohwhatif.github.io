@@ -42,9 +42,9 @@
   >
   <meta name="twitter:image" content="https://ohwhatif.com/og-image.png?v=20261129c">
 
-  <link rel="preload" href="./styles.css?v=20261129u" as="style">
+  <link rel="preload" href="./styles.css?v=20261129v" as="style">
   <link rel="preload" href="./main.js?v=20261129u" as="script">
-  <link rel="stylesheet" href="./styles.css?v=20261129u">
+  <link rel="stylesheet" href="./styles.css?v=20261129v">
   <script src="./main.js?v=20261129u" defer></script>
 </head>
 <body id="top">
@@ -93,45 +93,6 @@
           <p class="hero-story" data-i18n="heroStory">
             把生活裡冒出來的「如果⋯⋯」，做成不用登入的小工具。點一下天上那朵雲，幫它上兩圈發條。
           </p>
-
-          <div class="sky-instrument">
-            <button
-              type="button"
-              class="altitude-meter"
-              id="wind-trigger"
-              aria-label="幫天空裡的發條雲上發條"
-            >
-              <svg class="meter-key-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                <defs>
-                  <linearGradient id="mk-brass" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#f2d699"/>
-                    <stop offset="52%" stop-color="#c99352"/>
-                    <stop offset="100%" stop-color="#6f4826"/>
-                  </linearGradient>
-                  <linearGradient id="mk-ochre" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#f6dda3"/>
-                    <stop offset="100%" stop-color="#c48a43"/>
-                  </linearGradient>
-                  <linearGradient id="mk-coral" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#ea9580"/>
-                    <stop offset="100%" stop-color="#b55442"/>
-                  </linearGradient>
-                </defs>
-                <rect x="2.2" y="10.1" width="9.8" height="3.8" rx="1.6" fill="url(#mk-brass)"/>
-                <rect x="10.4" y="8.8" width="2.4" height="6.4" rx="1" fill="url(#mk-brass)"/>
-                <rect x="12.8" y="2.6" width="6.2" height="8.6" rx="3.1" fill="url(#mk-ochre)"/>
-                <rect x="12.8" y="12.8" width="6.2" height="8.6" rx="3.1" fill="url(#mk-coral)"/>
-                <circle cx="15.9" cy="12" r="2.7" fill="url(#mk-brass)"/>
-                <circle cx="15.9" cy="12" r="1.05" fill="#4f3118"/>
-              </svg>
-              <span class="tension-ticks" aria-hidden="true">
-                <span class="tension-tick"></span>
-                <span class="tension-tick"></span>
-                <span class="tension-tick"></span>
-              </span>
-              <span class="altitude-readout" id="altitude-readout" aria-live="polite">400 m · 低空靜止</span>
-            </button>
-          </div>
         </div>
       </section>
 
