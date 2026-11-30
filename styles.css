@@ -847,15 +847,15 @@ body.is-cloud-hover {
   gap: 8px;
 }
 
-/* Top-right K5 true 3D X-axis brass wind-up key canvas */
+/* Top-right W1 winding micro cloud embryo + K5 monochrome 3D brass key canvas */
 .card-badge-key {
   display: block;
-  width: 48px;
+  width: 58px;
   height: 30px;
   margin: -6px -4px -6px 0;
   flex-shrink: 0;
   pointer-events: none;
-  opacity: 0.88;
+  opacity: 0.90;
   transition: opacity 260ms var(--ease-calm);
 }
 

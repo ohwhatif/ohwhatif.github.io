@@ -1421,115 +1421,21 @@
       ctx.closePath();
     }
 
-    /* Fixed horizontal brass shaft along X-axis; blades rotate around X-axis in true 3D */
-    function draw3DWindUpKey(ctx, cx, cy, scale, angleRad, socketGlow, speedGlow) {
-      var ca = Math.cos(angleRad);
-      var sa = Math.sin(angleRad);
-      var b1y = -ca * 9.8;
-      var b2y = ca * 9.8;
-      var bH = Math.max(3.2, Math.abs(ca) * 9.4);
-      var b1w = 6.2 * (1 + 0.16 * sa);
-      var b2w = 6.2 * (1 - 0.16 * sa);
-
+    /* Shared minimalist 3-lobe micro cloud silhouette (used by both live H1 and upcoming W1) */
+    function traceMicroCloudPath(ctx, sx, sy) {
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
-
-      if (socketGlow > 0.01) {
-        var sg = ctx.createRadialGradient(-16, 0, 1, -16, 0, 14.5);
-        sg.addColorStop(0, "rgba(246, 200, 118, " + (0.56 * socketGlow).toFixed(3) + ")");
-        sg.addColorStop(1, "rgba(246, 200, 118, 0)");
-        ctx.fillStyle = sg;
-        ctx.beginPath();
-        ctx.arc(-16, 0, 14.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (speedGlow > 0.05) {
-        ctx.strokeStyle = "rgba(245, 214, 152, " + (0.30 * speedGlow).toFixed(3) + ")";
-        ctx.lineWidth = 1.15;
-        ctx.beginPath();
-        ctx.ellipse(8.5, 0, 4.6, 17.0, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      function drawBlade(isOchre, yPos, w, h, depthSign) {
-        var shade = 0.84 + 0.18 * depthSign;
-        var g = ctx.createLinearGradient(0, yPos - h, 0, yPos + h);
-        if (isOchre) {
-          g.addColorStop(0, "rgb(" + Math.round(248 * shade) + "," + Math.round(220 * shade) + "," + Math.round(156 * shade) + ")");
-          g.addColorStop(1, "rgb(" + Math.round(192 * shade) + "," + Math.round(134 * shade) + "," + Math.round(62 * shade) + ")");
-        } else {
-          g.addColorStop(0, "rgb(" + Math.round(238 * shade) + "," + Math.round(150 * shade) + "," + Math.round(128 * shade) + ")");
-          g.addColorStop(1, "rgb(" + Math.round(176 * shade) + "," + Math.round(80 * shade) + "," + Math.round(64 * shade) + ")");
-        }
-        roundRectPath(ctx, 8.5 - w, yPos - h, w * 2, h * 2, Math.min(w, h) * 0.94);
-        ctx.fillStyle = g;
-        ctx.fill();
-
-        var spec = Math.max(0, depthSign) * 0.34;
-        if (spec > 0.02) {
-          ctx.fillStyle = "rgba(255, 250, 236, " + spec.toFixed(3) + ")";
-          roundRectPath(ctx, 8.5 - w * 0.65, yPos - h * 0.68, w * 0.45, h * 1.1, w * 0.25);
-          ctx.fill();
-        }
-
-        ctx.strokeStyle = "rgba(56, 32, 16, 0.35)";
-        ctx.lineWidth = 0.6;
-        roundRectPath(ctx, 8.5 - w, yPos - h, w * 2, h * 2, Math.min(w, h) * 0.94);
-        ctx.stroke();
-      }
-
-      function drawFixedShaft() {
-        var stemG = ctx.createLinearGradient(0, -3.4, 0, 3.4);
-        stemG.addColorStop(0, "#f4d79d");
-        stemG.addColorStop(0.55, "#c99352");
-        stemG.addColorStop(1, "#6f4922");
-        roundRectPath(ctx, -18, -3.1, 24.5, 6.2, 2.8);
-        ctx.fillStyle = stemG;
-        ctx.fill();
-
-        var colG = ctx.createLinearGradient(0, -5.2, 0, 5.2);
-        colG.addColorStop(0, "#fae4b4");
-        colG.addColorStop(0.5, "#d39c58");
-        colG.addColorStop(1, "#6c4620");
-        roundRectPath(ctx, -1.8, -5.0, 4.2, 10.0, 1.8);
-        ctx.fillStyle = colG;
-        ctx.fill();
-
-        ctx.fillStyle = "rgba(54, 30, 14, 0.55)";
-        ctx.fillRect(2.1, -4.4, 1.1, 8.8);
-
-        var hubG = ctx.createRadialGradient(7.6, -1.2, 0.6, 8.5, 0, 4.8);
-        hubG.addColorStop(0, "#fce8bc");
-        hubG.addColorStop(0.65, "#c58c48");
-        hubG.addColorStop(1, "#6b441e");
-        ctx.fillStyle = hubG;
-        ctx.beginPath();
-        ctx.arc(8.5, 0, 4.4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#482b14";
-        ctx.beginPath();
-        ctx.arc(8.5, 0, 1.7, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (sa >= 0) {
-        drawBlade(false, b2y, b2w, bH, -sa);
-        drawFixedShaft();
-        drawBlade(true, b1y, b1w, bH, sa);
-      } else {
-        drawBlade(true, b1y, b1w, bH, sa);
-        drawFixedShaft();
-        drawBlade(false, b2y, b2w, bH, -sa);
-      }
-
+      ctx.scale(sx, sy);
+      ctx.beginPath();
+      ctx.moveTo(-7.2, 4.2);
+      ctx.bezierCurveTo(-11.4, 4.2, -12.0, -1.6, -7.4, -2.1);
+      ctx.bezierCurveTo(-6.2, -7.8, 2.2, -8.2, 3.6, -2.2);
+      ctx.bezierCurveTo(8.6, -2.0, 8.8, 4.2, 4.2, 4.2);
+      ctx.closePath();
       ctx.restore();
     }
 
-    /* H1: Minimalist micro Wind-Up Cloud + monochrome 3D brass prop + leftward F1 double-helix wake */
-    function drawMiniBrassProp(ctx, px, py, scale, angleRad) {
+    /* Monochrome machined brass propeller with fixed horizontal X-axis shaft & true 3D blade rotation */
+    function drawMiniBrassProp(ctx, px, py, scale, angleRad, socketGlow) {
       var ca = Math.cos(angleRad);
       var sa = Math.sin(angleRad);
       var b1y = -ca * 7.2;
@@ -1542,6 +1448,16 @@
       ctx.translate(px, py);
       ctx.scale(scale, scale);
 
+      if (socketGlow > 0.01) {
+        var sg = ctx.createRadialGradient(-4.5, 0, 0.8, -4.5, 0, 10.5);
+        sg.addColorStop(0, "rgba(246, 200, 118, " + (0.62 * socketGlow).toFixed(3) + ")");
+        sg.addColorStop(1, "rgba(246, 200, 118, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(-4.5, 0, 10.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       function blade(yPos, bw, bh, depth) {
         var sh = 0.84 + 0.18 * depth;
         var g = ctx.createLinearGradient(0, yPos - bh, 0, yPos + bh);
@@ -1553,11 +1469,11 @@
       }
 
       function stem() {
-        var sg = ctx.createLinearGradient(0, -2.2, 0, 2.2);
-        sg.addColorStop(0, "#f4d79d");
-        sg.addColorStop(1, "#7c5328");
+        var sg2 = ctx.createLinearGradient(0, -2.2, 0, 2.2);
+        sg2.addColorStop(0, "#f4d79d");
+        sg2.addColorStop(1, "#7c5328");
         roundRectPath(ctx, -6, -2.0, 12.2, 4.0, 1.8);
-        ctx.fillStyle = sg;
+        ctx.fillStyle = sg2;
         ctx.fill();
 
         ctx.fillStyle = "#e8c47c";
@@ -1583,6 +1499,7 @@
       ctx.restore();
     }
 
+    /* H1: Minimalist satin micro cloud + monochrome 3D brass prop + leftward F1 double-helix wake */
     function drawMicroCloudHelixWake(ctx, w, h, t, burst) {
       var spd = 1 + burst * 1.45;
       var bobY = Math.sin(t * 2.2) * 1.3;
@@ -1661,24 +1578,65 @@
       }
 
       /* Monochrome machined brass 3D X-axis propeller attached behind micro cloud */
-      drawMiniBrassProp(ctx, cloudX + 9.2, cloudY + 1.1, 0.50, t * 7.8 * spd);
+      drawMiniBrassProp(ctx, cloudX + 9.2, cloudY + 1.1, 0.50, t * 7.8 * spd, 0);
 
       /* Ultra-clean minimalist satin micro cloud flying leftward */
       ctx.save();
       ctx.translate(cloudX, cloudY);
-      ctx.scale(0.82, 0.80);
-      ctx.beginPath();
-      ctx.moveTo(-7.2, 4.2);
-      ctx.bezierCurveTo(-11.4, 4.2, -12.0, -1.6, -7.4, -2.1);
-      ctx.bezierCurveTo(-6.2, -7.8, 2.2, -8.2, 3.6, -2.2);
-      ctx.bezierCurveTo(8.6, -2.0, 8.8, 4.2, 4.2, 4.2);
-      ctx.closePath();
+      traceMicroCloudPath(ctx, 0.82, 0.80);
       var cg = ctx.createLinearGradient(-8, -7, 4, 5);
       cg.addColorStop(0, "#fdfcf9");
       cg.addColorStop(0.65, "#dce4ef");
       cg.addColorStop(1, "#9aa9be");
       ctx.fillStyle = cg;
       ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    /* W1: Semi-translucent mist cloud embryo + monochrome K5 3D brass wind-up key */
+    function drawWindingCloudEmbryo(ctx, w, h, tLocal, burst, burstSpin) {
+      var cyc = (tLocal % 2.4) / 2.4;
+      var turnPulse = cyc < 0.34 ? Math.sin((cyc / 0.34) * Math.PI) : 0;
+      var half = cyc < 0.34 ? (0.5 - 0.5 * Math.cos((cyc / 0.34) * Math.PI)) * Math.PI : Math.PI;
+      var baseTurns = Math.floor(tLocal / 2.4) * Math.PI;
+      var angle = baseTurns + half + burstSpin;
+      var sockGlow = cyc < 0.46 ? Math.sin((cyc / 0.46) * Math.PI) * 0.92 : 0.16;
+      sockGlow = Math.min(1.0, sockGlow + burst * 0.55);
+      var puff = 1 + turnPulse * 0.035 + burst * 0.04;
+      var cloudX = -3.8;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(w * 0.50, h * 0.52);
+      ctx.scale(2.05, 2.05);
+
+      drawMiniBrassProp(ctx, cloudX + 9.3, 1.1, 0.56, angle, sockGlow);
+
+      ctx.save();
+      ctx.translate(cloudX, 0);
+      ctx.scale(puff, puff);
+
+      var halo = ctx.createRadialGradient(-1, 0, 2, -1, 0, 12.5);
+      halo.addColorStop(0, "rgba(220, 238, 255, " + (0.16 + sockGlow * 0.10).toFixed(3) + ")");
+      halo.addColorStop(1, "rgba(220, 238, 255, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(-1, 0, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      traceMicroCloudPath(ctx, 0.84, 0.82);
+      var mg = ctx.createLinearGradient(0, -7, 0, 5);
+      mg.addColorStop(0, "rgba(244, 249, 255, 0.64)");
+      mg.addColorStop(0.62, "rgba(196, 218, 244, 0.30)");
+      mg.addColorStop(1, "rgba(148, 178, 218, 0.13)");
+      ctx.fillStyle = mg;
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(244, 250, 255, 0.44)";
+      ctx.lineWidth = 0.72;
+      ctx.stroke();
       ctx.restore();
 
       ctx.restore();
@@ -1700,17 +1658,7 @@
         if (it.kind === "fly") {
           drawMicroCloudHelixWake(it.ctx, it.canvas.width, it.canvas.height, elapsed, it.burst);
         } else {
-          /* K5: Restrained watchmaker half-turn every 2.4s + warm amber socket pulse */
-          var tLocal = elapsed + it.phase;
-          var cyc = (tLocal % 2.4) / 2.4;
-          var half = cyc < 0.34 ? (0.5 - 0.5 * Math.cos((cyc / 0.34) * Math.PI)) * Math.PI : Math.PI;
-          var baseTurns = Math.floor(tLocal / 2.4) * Math.PI;
-          var angle = baseTurns + half + it.burstSpin;
-          var sockGlow = cyc < 0.46 ? Math.sin((cyc / 0.46) * Math.PI) * 0.92 : 0.14;
-          sockGlow = Math.min(1.0, sockGlow + it.burst * 0.55);
-
-          it.ctx.clearRect(0, 0, it.canvas.width, it.canvas.height);
-          draw3DWindUpKey(it.ctx, it.canvas.width * 0.60, it.canvas.height * 0.50, 1.18, angle, sockGlow, it.burst * 0.45);
+          drawWindingCloudEmbryo(it.ctx, it.canvas.width, it.canvas.height, elapsed + it.phase, it.burst, it.burstSpin);
         }
       }
     }
