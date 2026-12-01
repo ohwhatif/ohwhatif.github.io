@@ -972,13 +972,17 @@
 
     var meteorProgress = 1.0;
     var meteorEarned = false;
+    var hasUserWound = false;
+    var autoTeaseDone = false;
+    var inviteTwitchAngle = 0;
+    var inviteGlow = 0;
 
     function draw(elapsedSec) {
       if (contextLost || !pipe) return;
       elapsedNow = elapsedSec;
       var locs = pipe.locs;
       var pl = computeCloudPlacement(placement);
-      var keyAngle = crankAngle + unwindAngle + pl.depth * 1.45;
+      var keyAngle = crankAngle + unwindAngle + inviteTwitchAngle + pl.depth * 1.45;
       var totalPitch = pitchVal - pl.depth * 0.085;
       var cloudX = pl.x + Math.cos(elapsedSec * 0.26) * 0.007;
       var cloudY = pl.y + Math.sin(elapsedSec * waveFreq) * waveAmp;
@@ -989,13 +993,13 @@
       gl.uniform2f(locs.ptr, ptr.x, ptr.y);
       gl.uniform1f(locs.scroll, scrollVal);
       gl.uniform1f(locs.alt, altitude);
-      gl.uniform1f(locs.energy, Math.min(1.0, springEnergy / 3.0));
+      gl.uniform1f(locs.energy, Math.min(1.0, Math.max(springEnergy / 3.0, inviteGlow * 0.85)));
       gl.uniform1f(locs.keyAngle, keyAngle);
       gl.uniform2f(locs.keyCS, Math.cos(keyAngle), Math.sin(keyAngle));
       gl.uniform2f(locs.pitchCS, Math.cos(totalPitch), Math.sin(totalPitch));
       gl.uniform1f(locs.speed, airSpeed);
       gl.uniform1f(locs.pulse, pulseProgress);
-      gl.uniform1f(locs.hover, hoverVal);
+      gl.uniform1f(locs.hover, Math.min(1.0, hoverVal + inviteGlow * 0.55));
       gl.uniform1f(locs.waveAmp, waveAmp);
       gl.uniform1f(locs.waveFreq, waveFreq);
       gl.uniform3f(locs.accent, curAcc[0], curAcc[1], curAcc[2]);
@@ -1008,6 +1012,34 @@
     }
 
     function stepPhysics(dt, elapsed) {
+      /* A1 silent physical affordance: 0.8s welcome half-turn demo + subtle periodic ratchet twitch until user taps */
+      var plNow = computeCloudPlacement(placement);
+      if (!hasUserWound && !prefersReduced && plNow.depth < 0.25) {
+        if (!autoTeaseDone && elapsed >= 0.80) {
+          autoTeaseDone = true;
+          springEnergy = Math.max(springEnergy, 0.72);
+          holdTimer = 0.20;
+          crankTarget -= Math.PI * 0.82;
+          pulseProgress = 0.002;
+        } else if (autoTeaseDone && springEnergy <= 0.002 && elapsed > 4.2) {
+          var twitchCycle = (elapsed - 4.2) % 4.0;
+          if (twitchCycle < 0.48) {
+            var tu = twitchCycle / 0.48;
+            inviteTwitchAngle = -Math.sin(tu * Math.PI) * 0.54;
+            inviteGlow = Math.sin(tu * Math.PI) * 0.82;
+          } else {
+            inviteTwitchAngle = 0;
+            inviteGlow = 0;
+          }
+        } else {
+          inviteTwitchAngle = damp(inviteTwitchAngle, 0, 10, dt);
+          inviteGlow = damp(inviteGlow, 0, 8, dt);
+        }
+      } else {
+        inviteTwitchAngle = damp(inviteTwitchAngle, 0, 10, dt);
+        inviteGlow = damp(inviteGlow, 0, 8, dt);
+      }
+
       /* Sub-step 2nd-order springs to <= 1/120s so 60Hz & 120Hz trajectories match identically */
       var subSteps = dt > 0.009 ? Math.min(6, Math.ceil(dt * 120)) : 1;
       var h = dt / subSteps;
@@ -1033,7 +1065,10 @@
       if (holdTimer > 0) {
         holdTimer = Math.max(0, holdTimer - dt);
       } else if (springEnergy > 0.0005) {
-        var release = Math.min(springEnergy, (0.048 + 0.024 * springEnergy) * dt);
+        var drainRate = hasUserWound
+          ? (0.048 + 0.024 * springEnergy)
+          : (0.22 + 0.16 * springEnergy);
+        var release = Math.min(springEnergy, drainRate * dt);
         springEnergy -= release;
         unwindAngle += (2.2 + 5.8 * (springEnergy / 3.0)) * dt;
       } else {
@@ -1101,6 +1136,8 @@
     }
 
     function windOnce() {
+      hasUserWound = true;
+      autoTeaseDone = true;
       markActive();
       var turnBefore = Math.floor(springEnergy);
       if (springEnergy < 2.92) {
