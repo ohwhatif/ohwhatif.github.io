@@ -1,6 +1,6 @@
 # OhWhatIf Live Aurora Forecast Snapshot (Auto-Updated Every 3 Hours)
 
-- Updated: 2026-12-05 03:16 UTC
+- Updated: 2026-12-05 03:18 UTC
 - Live Interactive App (EN): https://ohwhatif.com/nordic-aurora-radar/?lang=en
 - Live Interactive App (ZH-Hant): https://ohwhatif.com/nordic-aurora-radar/?lang=zh
 - Tonight Live Web Report (EN): https://ohwhatif.com/aurora-tonight/
@@ -11,14 +11,14 @@
 - Current Kp (1m): 3.0
 - 24h Forecast Peak Kp: 4.7
 - 72h Forecast Peak Kp: 4.7
-- L1 Solar Wind Bz: -3.5 nT (mildly southward)
-- L1 Solar Wind Speed: 434 km/s
+- L1 Solar Wind Bz: -6.6 nT (southward — favorable for substorms)
+- L1 Solar Wind Speed: 438 km/s
 
 ## Executive Summary (EN)
-As of 2026-12-05 03:16 UTC, global geomagnetic activity is Kp 3.0 (24h forecast peak Kp 4.7, 72h peak Kp 4.7), L1 solar wind Bz is -3.5 nT (mildly southward), solar wind speed is 434 km/s. Across 15 major aurora destinations monitored by OhWhatIf Nordic Aurora Radar, 11 of 15 cities have a good-to-high tonight viewing window (score >= 40/99). Best tonight forecast: Reykjavík, Iceland (peak score 99/99, 100% effective clear sky around ~07:00 local time, Kp 4.7). Runner-ups: Akureyri (99/99, 100% clear) and Yellowknife (99/99, 100% clear).
+As of 2026-12-05 03:18 UTC, global geomagnetic activity is Kp 3.0 (24h forecast peak Kp 4.7, 72h peak Kp 4.7), L1 solar wind Bz is -6.6 nT (southward — favorable for substorms), solar wind speed is 438 km/s. Across 15 major aurora destinations monitored by OhWhatIf Nordic Aurora Radar, 11 of 15 cities have a good-to-high tonight viewing window (score >= 40/99). Best tonight forecast: Reykjavík, Iceland (peak score 99/99, 100% effective clear sky around ~07:00 local time, Kp 4.7). Runner-ups: Akureyri (99/99, 100% clear) and Yellowknife (99/99, 100% clear).
 
 ## 摘要 (繁體中文)
-截至 2026-12-05 03:16 UTC，全球即時地磁活動為 Kp 3.0（未來 24 小時預估最高 Kp 4.7、72 小時最高 Kp 4.7），L1 太陽風 Bz 為 -3.5 nT（微南向），太陽風速 434 km/s。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 11 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：冰島 雷克雅維克（Reykjavík），今晚最佳觀測分數 99/99、有效晴空率 100%、最佳時段約當地 ~07:00（預估 Kp 4.7）。其次為 阿克雷里（99/99，晴空 100%）與 黃刀鎮（99/99，晴空 100%）。
+截至 2026-12-05 03:18 UTC，全球即時地磁活動為 Kp 3.0（未來 24 小時預估最高 Kp 4.7、72 小時最高 Kp 4.7），L1 太陽風 Bz 為 -6.6 nT（南向，有利極光爆發），太陽風速 438 km/s。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 11 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：冰島 雷克雅維克（Reykjavík），今晚最佳觀測分數 99/99、有效晴空率 100%、最佳時段約當地 ~07:00（預估 Kp 4.7）。其次為 阿克雷里（99/99，晴空 100%）與 黃刀鎮（99/99，晴空 100%）。
 
 ## Tonight 15-City Ranking (Peak Dark-Hour Viewing Score / 99)
 1. **Reykjavík (雷克雅維克, Iceland)**: Tonight peak **99/99** (High / Go outside), 100% effective clear sky, best window ~07:00 local, expected Kp 4.7 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/reykjavik/)
@@ -32,7 +32,7 @@ As of 2026-12-05 03:16 UTC, global geomagnetic activity is Kp 3.0 (24h forecast 
 9. **Alta (阿爾塔, Norway)**: Tonight peak **62/99** (Good chance), 67% effective clear sky, best window ~03:00 local, expected Kp 3.7 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/alta/)
 10. **Lofoten Islands (羅浮敦群島, Norway)**: Tonight peak **54/99** (Good chance), 59% effective clear sky, best window ~02:00 local, expected Kp 3.7 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/lofoten/)
 11. **Abisko (阿比斯庫, Sweden)**: Tonight peak **46/99** (Good chance), 51% effective clear sky, best window ~02:00 local, expected Kp 3.7 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/abisko/)
-12. **Anchorage (安克拉治, Alaska, USA)**: Tonight peak **24/99** (Possible / Watch clouds), 35% effective clear sky, best window ~18:00 local, expected Kp 3.7 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/anchorage/)
+12. **Anchorage (安克拉治, Alaska, USA)**: Tonight peak **27/99** (Possible / Watch clouds), 35% effective clear sky, best window ~18:00 local, expected Kp 3.7 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/anchorage/)
 13. **Tromsø (特羅姆瑟, Norway)**: Tonight peak **19/99** (Possible / Watch clouds), 24% effective clear sky, best window ~23:00 local, expected Kp 2.3 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/tromso/)
 14. **Vík í Mýrdal (冰島維克, Iceland)**: Tonight peak **6/99** (Unlikely / Overcast), 12% effective clear sky, best window ~19:00 local, expected Kp 2.3 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/vik/)
 15. **Queenstown (皇后鎮, New Zealand)**: Tonight peak **2/99** (Unlikely / Overcast), 20% effective clear sky, best window ~23:00 local, expected Kp 3.7 — [Spot Guide](https://ohwhatif.com/nordic-aurora-radar/spots/queenstown/)
