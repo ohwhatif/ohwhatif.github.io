@@ -24,6 +24,8 @@
       auroraTitle: "極光即時雷達",
       auroraSummary: "看今晚北歐有沒有極光，值不值得出門吹風。",
       auroraCta: "開啟雷達",
+      spotTonight: "今晚 15 城排行",
+      spotGuide: "預報攻略與 App 評比",
       spotTromso: "特羅姆瑟 Tromsø",
       spotLofoten: "羅浮敦 Lofoten",
       spotAbisko: "阿比斯庫 Abisko",
@@ -80,6 +82,8 @@
       auroraSummary:
         "Live Nordic aurora radar, so you know if it's worth heading outside tonight.",
       auroraCta: "Open Radar",
+      spotTonight: "Tonight 15-City Ranking",
+      spotGuide: "2026 Guide & App Comparison",
       spotTromso: "Tromsø",
       spotLofoten: "Lofoten",
       spotAbisko: "Abisko",
@@ -320,6 +324,14 @@
     }
     if (dict.pageTitle) {
       document.title = dict.pageTitle;
+    }
+    var tonightLink = document.getElementById("link-aurora-tonight");
+    if (tonightLink) {
+      tonightLink.setAttribute("href", currentLang === "en" ? "/aurora-tonight/" : "/zh/aurora-tonight/");
+    }
+    var guideLink = document.getElementById("link-aurora-guide");
+    if (guideLink) {
+      guideLink.setAttribute("href", currentLang === "en" ? "/aurora-guide/" : "/zh/aurora-guide/");
     }
     if (dom.metaDesc && dict.metaDescription) {
       dom.metaDesc.setAttribute("content", dict.metaDescription);

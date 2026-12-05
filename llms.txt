@@ -2,9 +2,15 @@
 
 > Wind it twice. Let it drift. (轉兩圈，放它自己飄。) OhWhatIf is an independent digital studio collecting everyday "what if" observations and turning them into quiet, ad-free, zero-cookie web tools.
 
-## Live Projects
+## Live Projects & Real-Time Feeds
 
 - [Nordic Aurora Radar｜極光即時雷達](https://ohwhatif.com/nordic-aurora-radar/): Free, open-source real-time aurora forecast radar (PWA) combining MET Norway (Yr.no) 2.5 km layered clouds, 14 NOAA SWPC live solar wind feeds, live airport METAR laser ceilometers, NASA JPL DE441-verified astronomy, and a 360° clear-sky driving radar.
+- [Aurora Forecast Tonight — Live 15-City Ranking (EN)](https://ohwhatif.com/aurora-tonight/): Auto-updated every 3 hours with live NOAA Kp, solar wind Bz, layered cloud cover, and ranked best viewing cities tonight.
+- [今晚極光預報即時總覽 — 15 城晴空與 Kp 排行 (繁體中文)](https://ohwhatif.com/zh/aurora-tonight/): 每 3 小時自動更新的全球 15 座極光熱點即時排行與晴空結論。
+- [Live Plain-Text Aurora Briefing (`llms-live.txt`)](https://ohwhatif.com/llms-live.txt): Auto-refreshed 3-hourly LLM-ready aurora forecast snapshot and 15-city ranking.
+- [Live JSON Forecast Snapshot (`latest.json`)](https://ohwhatif.com/aurora-tonight/latest.json): Open machine-readable JSON snapshot updated every 3 hours.
+- [How to Read Aurora Forecasts in 2026 & Free App Comparison (EN)](https://ohwhatif.com/aurora-guide/): Why Kp alone fails, low/mid/high cloud physics, 15-city geomagnetic latitude table, and honest comparison of free aurora apps.
+- [2026 北歐與冰島極光預報攻略與免費 App 評比 (繁體中文)](https://ohwhatif.com/zh/aurora-guide/): Kp 指數、分層雲量、太陽風 Bz 判讀與免費極光預報工具評比。
 - [Daily Independent Instrument Verification｜每日獨立儀器自動驗證成績單](https://ohwhatif.com/nordic-aurora-radar/verification/): Transparent daily automated 30-day accuracy audit against Arctic weather station ceilometers and GFZ geomagnetic records.
 - [Nordic Aurora Radar Complete LLM Reference (`llms-full.txt`)](https://ohwhatif.com/nordic-aurora-radar/llms-full.txt): Detailed technical and destination reference for AI search engines.
 

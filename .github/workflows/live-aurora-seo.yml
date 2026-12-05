@@ -1,0 +1,53 @@
+name: Live Aurora Tonight SEO & GEO Publisher
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-aurora-seo
+  cancel-in-progress: false
+
+on:
+  schedule:
+    - cron: '10 */3 * * *'
+  workflow_dispatch:
+
+jobs:
+  update-live-aurora-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch live NOAA SWPC & Open-Meteo data and pre-render static EN + ZH-Hant pages
+        run: node scripts/update-aurora-tonight.mjs
+      - name: Validate generated JSON & HTML integrity
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const j = JSON.parse(fs.readFileSync('aurora-tonight/latest.json', 'utf8'));
+            if (!j.generatedAt || !Array.isArray(j.cities) || j.cities.length !== 15) {
+              throw new Error('Invalid latest.json');
+            }
+            console.log('Validated live aurora snapshot:', j.generatedAt, 'best:', j.bestTonight.cityEn, j.bestTonight.score);
+          "
+      - name: Commit & push refreshed live forecast pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add aurora-tonight/index.html aurora-tonight/latest.json zh/aurora-tonight/index.html llms-live.txt sitemap-home.xml sitemap.xml
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore(seo): refresh 3-hourly live aurora tonight EN/ZH pages & llms-live.txt"
+            git push origin HEAD:main
+          fi
+      - name: Notify IndexNow (Bing / ChatGPT Search / Yandex)
+        if: success()
+        run: |
+          sleep 35
+          curl -fsS -X POST "https://api.indexnow.org/indexnow" \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d '{"host":"ohwhatif.com","key":"4f9b2c8e1a6d4370b5c9e2f8a1d3076e","keyLocation":"https://ohwhatif.com/4f9b2c8e1a6d4370b5c9e2f8a1d3076e.txt","urlList":["https://ohwhatif.com/aurora-tonight/","https://ohwhatif.com/zh/aurora-tonight/","https://ohwhatif.com/llms-live.txt"]}' || true

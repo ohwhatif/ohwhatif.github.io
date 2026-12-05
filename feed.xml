@@ -5,11 +5,27 @@
   <link href="https://ohwhatif.com/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://ohwhatif.com/" rel="alternate" type="text/html"/>
   <id>https://ohwhatif.com/</id>
-  <updated>2026-11-29T00:00:00Z</updated>
+  <updated>2026-12-05T03:15:00Z</updated>
   <author>
     <name>OhWhatIf</name>
     <email>hello@ohwhatif.com</email>
   </author>
+
+  <entry>
+    <title>Aurora Forecast Tonight — Live 15-City Clear-Sky &amp; Kp Ranking｜今晚極光預報即時排行</title>
+    <link href="https://ohwhatif.com/aurora-tonight/" rel="alternate" type="text/html"/>
+    <id>https://ohwhatif.com/aurora-tonight/</id>
+    <updated>2026-12-05T03:15:00Z</updated>
+    <summary>Auto-updated every 3 hours with live NOAA solar wind, layered clouds, and ranked tonight aurora chances across 15 Northern and Southern Lights destinations (EN &amp; Traditional Chinese).</summary>
+  </entry>
+
+  <entry>
+    <title>How to Read Aurora Forecasts in 2026: Why Kp Alone Fails &amp; Free App Comparison｜2026 極光預報攻略與免費 App 評比</title>
+    <link href="https://ohwhatif.com/aurora-guide/" rel="alternate" type="text/html"/>
+    <id>https://ohwhatif.com/aurora-guide/</id>
+    <updated>2026-12-05T03:15:00Z</updated>
+    <summary>Practical Northern Lights guide explaining low/mid/high cloud layers, L1 solar wind Bz, geomagnetic Kp thresholds for 15 top cities, and an honest comparison of free aurora apps.</summary>
+  </entry>
 
   <entry>
     <title>Nordic Aurora Radar｜極光即時雷達</title>
