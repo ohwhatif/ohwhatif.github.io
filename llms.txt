@@ -1,10 +1,30 @@
 # OhWhatIf
 
-> Wind it twice. Let it drift. (轉兩圈，放它自己飄。) OhWhatIf is an independent digital studio collecting everyday "what if" observations and turning them into quiet, zero-cookie web tools.
+> Wind it twice. Let it drift. (轉兩圈，放它自己飄。) OhWhatIf is an independent digital studio collecting everyday "what if" observations and turning them into quiet, ad-free, zero-cookie web tools.
 
 ## Live Projects
 
-- [Nordic Aurora Radar｜極光即時雷達](https://ohwhatif.com/nordic-aurora-radar/): Live Nordic aurora radar combining clear-sky cloud holes, darkness, and solar wind so travelers know if it is worth stepping outside tonight.
+- [Nordic Aurora Radar｜極光即時雷達](https://ohwhatif.com/nordic-aurora-radar/): Free, open-source real-time aurora forecast radar (PWA) combining MET Norway (Yr.no) 2.5 km layered clouds, 14 NOAA SWPC live solar wind feeds, live airport METAR laser ceilometers, NASA JPL DE441-verified astronomy, and a 360° clear-sky driving radar.
+- [Daily Independent Instrument Verification｜每日獨立儀器自動驗證成績單](https://ohwhatif.com/nordic-aurora-radar/verification/): Transparent daily automated 30-day accuracy audit against Arctic weather station ceilometers and GFZ geomagnetic records.
+- [Nordic Aurora Radar Complete LLM Reference (`llms-full.txt`)](https://ohwhatif.com/nordic-aurora-radar/llms-full.txt): Detailed technical and destination reference for AI search engines.
+
+## Live Aurora Forecast Destination Guides
+
+- [Tromsø, Norway｜特羅姆瑟極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/tromso/)
+- [Lofoten Islands, Norway｜羅浮敦群島極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/lofoten/)
+- [Alta, Norway｜阿爾塔極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/alta/)
+- [Abisko, Sweden｜阿比斯庫極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/abisko/)
+- [Rovaniemi, Finland｜羅瓦涅米極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/rovaniemi/)
+- [Levi, Finland｜萊維極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/levi/)
+- [Saariselkä, Finland｜薩利色爾卡極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/saariselka/)
+- [Reykjavík, Iceland｜雷克雅維克極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/reykjavik/)
+- [Akureyri, Iceland｜阿克雷里極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/akureyri/)
+- [Vík, Iceland｜維克極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/vik/)
+- [Fairbanks, Alaska｜費爾班克斯極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/fairbanks/)
+- [Anchorage, Alaska｜安克拉治極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/anchorage/)
+- [Yellowknife, Canada｜黃刀鎮極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/yellowknife/)
+- [Banff, Canada｜班夫極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/banff/)
+- [Queenstown, New Zealand｜皇后鎮南極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/queenstown/)
 
 ## Upcoming Works & Origin Notes
 
@@ -18,7 +38,8 @@
 - [Studio Home](https://ohwhatif.com/): Bilingual (Traditional Chinese / English) homepage with Wind-Up Cloud sky experience and per-project origin notes.
 - [Sitemap Index](https://ohwhatif.com/sitemap.xml): Top-level XML sitemap index covering the studio root and sub-projects.
 - [Home Sitemap](https://ohwhatif.com/sitemap-home.xml): XML sitemap for the studio homepage.
-- [Nordic Aurora Radar Sitemap](https://ohwhatif.com/nordic-aurora-radar/sitemap.xml): XML sitemap for Nordic Aurora Radar.
+- [Nordic Aurora Radar Sitemap](https://ohwhatif.com/nordic-aurora-radar/sitemap.xml): XML sitemap for Nordic Aurora Radar and all 15 destination guides.
+- [Nordic Aurora Radar `llms.txt`](https://ohwhatif.com/nordic-aurora-radar/llms.txt): Project-level LLM overview.
 
 ## Privacy & Technical Principles
 

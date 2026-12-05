@@ -8,10 +8,12 @@
     content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://ohwhatif.goatcounter.com; font-src 'self'; connect-src 'none'; base-uri 'self'; form-action 'none'; object-src 'none'; manifest-src 'none'; worker-src 'none';"
   >
   <meta name="referrer" content="no-referrer">
-  <title>OhWhatIf</title>
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="google-site-verification" content="9uDTXgYt6cLyIyEW8tmFensPSWjd_Yc3Xj_U_BoEsS0">
+  <title>OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具</title>
   <meta
     name="description"
-    content="OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」：已上線極光即時雷達，即將推出生活成分表，以及心理與關係、音樂與小遊戲的手記與實驗。"
+    content="OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」做成不用登入、零 Cookie 的免費網頁工具：已上線北歐與全球極光即時雷達（結合 Yr.no 分層雲量、NOAA 太陽風與 360° 晴空雷達），即將推出生活成分表、心理與關係、音樂與小遊戲。"
   >
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0d14">
@@ -24,10 +26,10 @@
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="OhWhatIf">
-  <meta property="og:title" content="OhWhatIf">
+  <meta property="og:title" content="OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具">
   <meta
     property="og:description"
-    content="轉兩圈，放它自己飄。Wind it twice. Let it drift."
+    content="轉兩圈，放它自己飄。Wind it twice. Let it drift. 免費、免登入、零 Cookie 的網頁小工具：極光即時雷達與更多實驗作品。"
   >
   <meta property="og:url" content="https://ohwhatif.com/">
   <meta property="og:image" content="https://ohwhatif.com/og-image.png?v=20261129c">
@@ -35,17 +37,72 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="OhWhatIf Wind-Up Cloud studio preview">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="OhWhatIf">
+  <meta name="twitter:title" content="OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具">
   <meta
     name="twitter:description"
     content="轉兩圈，放它自己飄。Wind it twice. Let it drift."
   >
   <meta name="twitter:image" content="https://ohwhatif.com/og-image.png?v=20261129c">
 
-  <link rel="preload" href="./styles.css?v=20261129w" as="style">
-  <link rel="preload" href="./main.js?v=20261129x" as="script">
-  <link rel="stylesheet" href="./styles.css?v=20261129w">
-  <script src="./main.js?v=20261129x" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://ohwhatif.com/#organization",
+        "name": "OhWhatIf",
+        "url": "https://ohwhatif.com/",
+        "logo": "https://ohwhatif.com/icon-192.png",
+        "email": "hello@ohwhatif.com",
+        "sameAs": [
+          "https://github.com/ohwhatif"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://ohwhatif.com/#website",
+        "name": "OhWhatIf",
+        "url": "https://ohwhatif.com/",
+        "inLanguage": ["zh-Hant", "en"],
+        "publisher": { "@id": "https://ohwhatif.com/#organization" },
+        "description": "Independent studio building quiet, ad-free, zero-cookie web tools including Nordic Aurora Radar."
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://ohwhatif.com/nordic-aurora-radar/#app",
+        "name": "Nordic Aurora Radar (極光即時雷達)",
+        "alternateName": ["極光即時雷達", "Nordic Aurora Forecast"],
+        "url": "https://ohwhatif.com/nordic-aurora-radar/",
+        "applicationCategory": "WeatherApplication",
+        "operatingSystem": "Web, iOS, Android (PWA)",
+        "isAccessibleForFree": true,
+        "inLanguage": ["zh-Hant", "en"],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "creator": { "@id": "https://ohwhatif.com/#organization" }
+      },
+      {
+        "@type": "ItemList",
+        "name": "Live Aurora Forecast Guides",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Tromsø Aurora Forecast｜特羅姆瑟極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/tromso/" },
+          { "@type": "ListItem", "position": 2, "name": "Lofoten Aurora Forecast｜羅浮敦極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/lofoten/" },
+          { "@type": "ListItem", "position": 3, "name": "Abisko Aurora Forecast｜阿比斯庫極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/abisko/" },
+          { "@type": "ListItem", "position": 4, "name": "Rovaniemi Aurora Forecast｜羅瓦涅米極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/rovaniemi/" },
+          { "@type": "ListItem", "position": 5, "name": "Reykjavik Aurora Forecast｜雷克雅維克極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/reykjavik/" },
+          { "@type": "ListItem", "position": 6, "name": "Fairbanks Aurora Forecast｜費爾班克斯極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/fairbanks/" },
+          { "@type": "ListItem", "position": 7, "name": "Yellowknife Aurora Forecast｜黃刀鎮極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/yellowknife/" },
+          { "@type": "ListItem", "position": 8, "name": "Daily Independent Instrument Verification｜每日儀器自動驗證", "url": "https://ohwhatif.com/nordic-aurora-radar/verification/" }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <link rel="preload" href="./styles.css?v=20261204a" as="style">
+  <link rel="preload" href="./main.js?v=20261204a" as="script">
+  <link rel="stylesheet" href="./styles.css?v=20261204a">
+  <script src="./main.js?v=20261204a" defer></script>
 </head>
 <body id="top">
   <canvas class="sky-canvas" id="sky-canvas" aria-hidden="true"></canvas>
@@ -121,6 +178,17 @@
               <span class="cta-arrow" aria-hidden="true">&rarr;</span>
             </a>
           </div>
+
+          <nav class="featured-spots" aria-label="熱門極光觀測城市">
+            <a class="spot-pill" href="/nordic-aurora-radar/spots/tromso/" data-i18n="spotTromso">特羅姆瑟 Tromsø</a>
+            <a class="spot-pill" href="/nordic-aurora-radar/spots/lofoten/" data-i18n="spotLofoten">羅浮敦 Lofoten</a>
+            <a class="spot-pill" href="/nordic-aurora-radar/spots/abisko/" data-i18n="spotAbisko">阿比斯庫 Abisko</a>
+            <a class="spot-pill" href="/nordic-aurora-radar/spots/rovaniemi/" data-i18n="spotRovaniemi">羅瓦涅米 Rovaniemi</a>
+            <a class="spot-pill" href="/nordic-aurora-radar/spots/reykjavik/" data-i18n="spotReykjavik">雷克雅維克 Reykjavík</a>
+            <a class="spot-pill" href="/nordic-aurora-radar/spots/fairbanks/" data-i18n="spotFairbanks">費爾班克斯 Fairbanks</a>
+            <a class="spot-pill" href="/nordic-aurora-radar/spots/yellowknife/" data-i18n="spotYellowknife">黃刀鎮 Yellowknife</a>
+            <a class="spot-pill spot-pill-verify" href="/nordic-aurora-radar/verification/" data-i18n="spotVerify">每日儀器驗證</a>
+          </nav>
 
           <div class="note-drawer is-open" data-note-drawer data-work-idx="0">
             <button type="button" class="note-summary" aria-expanded="true" aria-controls="note-aurora">

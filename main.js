@@ -24,6 +24,14 @@
       auroraTitle: "極光即時雷達",
       auroraSummary: "看今晚北歐有沒有極光，值不值得出門吹風。",
       auroraCta: "開啟雷達",
+      spotTromso: "特羅姆瑟 Tromsø",
+      spotLofoten: "羅浮敦 Lofoten",
+      spotAbisko: "阿比斯庫 Abisko",
+      spotRovaniemi: "羅瓦涅米 Rovaniemi",
+      spotReykjavik: "雷克雅維克 Reykjavík",
+      spotFairbanks: "費爾班克斯 Fairbanks",
+      spotYellowknife: "黃刀鎮 Yellowknife",
+      spotVerify: "每日儀器驗證",
       notePromptLive: "零下十度那一晚發生了什麼",
       auroraOrigin:
         "在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。",
@@ -53,6 +61,7 @@
       gameOrigin:
         "現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。",
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 不追蹤",
+      pageTitle: "OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具",
       metaDescription:
         "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達，即將推出生活成分表，以及心理與關係、音樂與小遊戲。"
     },
@@ -71,6 +80,14 @@
       auroraSummary:
         "Live Nordic aurora radar, so you know if it's worth heading outside tonight.",
       auroraCta: "Open Radar",
+      spotTromso: "Tromsø",
+      spotLofoten: "Lofoten",
+      spotAbisko: "Abisko",
+      spotRovaniemi: "Rovaniemi",
+      spotReykjavik: "Reykjavík",
+      spotFairbanks: "Fairbanks",
+      spotYellowknife: "Yellowknife",
+      spotVerify: "Daily Verification",
       notePromptLive: "The -10°C night behind this",
       auroraOrigin:
         "Standing outside in -10°C Nordic wind with five weather tabs open, still guessing whether to head out. Turned out clear skies matter far more than the Kp number, so I built one calm page to answer the only question that counts: should I step outside tonight?",
@@ -103,6 +120,7 @@
       gameOrigin:
         "Too many modern games nag with streaks and pop-ups until playing feels like a chore. What if a tiny browser game asked for nothing? No login, no ads, three minutes while coffee brews, and you close the tab feeling lighter.",
       footerNote: "© 2026 OhWhatIf · No cookies · No trackers",
+      pageTitle: "OhWhatIf — Nordic Aurora Radar & Quiet Zero-Cookie Web Tools",
       metaDescription:
         "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar. Coming soon: Life Ingredients, Psychology & Relations, Music, and Mini-Games."
     }
@@ -299,6 +317,9 @@
     }
     if (dom.cloudStageBtn && dict.windTriggerLabel) {
       dom.cloudStageBtn.setAttribute("aria-label", dict.windTriggerLabel);
+    }
+    if (dict.pageTitle) {
+      document.title = dict.pageTitle;
     }
     if (dom.metaDesc && dict.metaDescription) {
       dom.metaDesc.setAttribute("content", dict.metaDescription);
