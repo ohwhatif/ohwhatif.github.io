@@ -1,15 +1,17 @@
 /**
  * Automated Live Aurora Forecast Static Pre-Renderer for OhWhatIf (SEO & AI Search / GEO)
  *
- * Fetches real-time NOAA SWPC space weather (1m Kp, L1 solar wind Bz/speed/density, 3-day Kp forecast)
- * and Open-Meteo layered clouds (low/mid/high/total) for 15 major aurora destinations in a single batch call.
+ * Fetches real-time NOAA SWPC space weather (3h & 1m Kp, L1 solar wind Bz/speed/density, 72h Kp forecast)
+ * and Open-Meteo layered clouds (low/mid/high/total) for 15 major aurora destinations with retry resilience.
  *
  * Generates statically pre-rendered pure-language HTML pages with zero JS loading placeholders:
- *   - /aurora-tonight/index.html        (English, <html lang="en">)
- *   - /zh/aurora-tonight/index.html     (Traditional Chinese, <html lang="zh-Hant">)
- *   - /aurora-tonight/latest.json       (Machine-readable live JSON snapshot)
- *   - /llms-live.txt                    (Plain-text live briefing for AI search crawlers)
- *   - Updates sitemap-home.xml & sitemap.xml lastmod dates
+ *   - /aurora-tonight/index.html              (EN 15-city leaderboard)
+ *   - /zh/aurora-tonight/index.html           (ZH-Hant 15-city leaderboard)
+ *   - /aurora-tonight/<slug>/index.html       (15 pure-EN 24-hour live city forecast pages)
+ *   - /zh/aurora-tonight/<slug>/index.html    (15 pure-ZH-Hant 24-hour live city forecast pages)
+ *   - /aurora-tonight/latest.json             (Machine-readable live JSON snapshot)
+ *   - /llms-live.txt                          (Plain-text live briefing for AI search crawlers)
+ *   - Updates sitemap-home.xml (35 URLs with hreflang) & sitemap.xml
  *
  * Zero external npm dependencies (Node 22 native fetch).
  */
@@ -24,21 +26,21 @@ const RADAR_BASE = `${SITE}/nordic-aurora-radar`;
 const INDEXNOW_KEY = '4f9b2c8e1a6d4370b5c9e2f8a1d3076e';
 
 const CITIES = [
-  { slug: 'tromso', en: 'Tromsø', zh: '特羅姆瑟', countryEn: 'Norway', countryZh: '挪威', lat: 69.6492, lon: 18.9553, magLat: 67.0, neededKp: 0.5, tzOffset: 1, backupEn: 'Skibotn (SE, 118 km rain shadow)', backupZh: '往東南 Skibotn（118 km 雨影區）' },
-  { slug: 'lofoten', en: 'Lofoten Islands', zh: '羅浮敦群島', countryEn: 'Norway', countryZh: '挪威', lat: 68.2342, lon: 14.5683, magLat: 65.8, neededKp: 1.0, tzOffset: 1, backupEn: 'Gimsøy / Svolvær along E10', backupZh: '沿 E10 往 Gimsøy 或 Svolvær' },
-  { slug: 'alta', en: 'Alta', zh: '阿爾塔', countryEn: 'Norway', countryZh: '挪威', lat: 69.9689, lon: 23.2716, magLat: 67.3, neededKp: 0.5, tzOffset: 1, backupEn: 'Inland Kautokeino / Finnmark plateau', backupZh: '往南 Kautokeino 乾燥高原' },
-  { slug: 'abisko', en: 'Abisko', zh: '阿比斯庫', countryEn: 'Sweden', countryZh: '瑞典', lat: 68.3495, lon: 18.8312, magLat: 65.7, neededKp: 1.0, tzOffset: 1, backupEn: 'Lake Torneträsk Blue Hole', backupZh: '托納湖畔「藍洞」晴空微氣候' },
-  { slug: 'rovaniemi', en: 'Rovaniemi', zh: '羅瓦涅米', countryEn: 'Finland', countryZh: '芬蘭', lat: 66.5039, lon: 25.7294, magLat: 63.7, neededKp: 1.8, tzOffset: 2, backupEn: 'Olkkajärvi / Ranua (15–30 min N)', backupZh: '往北 Olkkajärvi 或 Ranua 暗空湖畔' },
-  { slug: 'levi', en: 'Levi', zh: '萊維', countryEn: 'Finland', countryZh: '芬蘭', lat: 67.8040, lon: 24.8080, magLat: 65.0, neededKp: 1.3, tzOffset: 2, backupEn: 'Lake Immeljärvi / Muonio', backupZh: 'Immeljärvi 湖或往西 Muonio' },
-  { slug: 'saariselka', en: 'Saariselkä', zh: '薩利色爾卡', countryEn: 'Finland', countryZh: '芬蘭', lat: 68.4197, lon: 27.4106, magLat: 65.6, neededKp: 1.0, tzOffset: 2, backupEn: 'Kaunispää summit / Inari (E75 N)', backupZh: 'Kaunispää 山頂或往北 Inari' },
-  { slug: 'reykjavik', en: 'Reykjavík', zh: '雷克雅維克', countryEn: 'Iceland', countryZh: '冰島', lat: 64.1466, lon: -21.9426, magLat: 64.5, neededKp: 1.5, tzOffset: 0, backupEn: 'Þingvellir / Borgarnes / Reykjanes', backupZh: '辛格韋德利、Borgarnes 或雷克雅內斯半島' },
-  { slug: 'akureyri', en: 'Akureyri', zh: '阿克雷里', countryEn: 'Iceland', countryZh: '冰島', lat: 65.6885, lon: -18.1262, magLat: 65.6, neededKp: 1.0, tzOffset: 0, backupEn: 'Goðafoss / Lake Mývatn (East)', backupZh: '往東眾神瀑布或米湖暗空走廊' },
-  { slug: 'vik', en: 'Vík í Mýrdal', zh: '冰島維克', countryEn: 'Iceland', countryZh: '冰島', lat: 63.4186, lon: -19.0060, magLat: 63.6, neededKp: 1.8, tzOffset: 0, backupEn: 'Kirkjubæjarklaustur (E) / Skógar (W)', backupZh: '沿一號公路往東 Kirkjubæjarklaustur 或往西 Skógar' },
-  { slug: 'fairbanks', en: 'Fairbanks', zh: '費爾班克斯', countryEn: 'Alaska, USA', countryZh: '美國阿拉斯加', lat: 64.8378, lon: -147.7164, magLat: 65.4, neededKp: 1.2, tzOffset: -9, backupEn: 'Cleary Summit / Murphy Dome', backupZh: 'Cleary Summit 或 Murphy Dome 高地' },
-  { slug: 'anchorage', en: 'Anchorage', zh: '安克拉治', countryEn: 'Alaska, USA', countryZh: '美國阿拉斯加', lat: 61.2181, lon: -149.9003, magLat: 61.5, neededKp: 2.8, tzOffset: -9, backupEn: 'Eklutna / Palmer (Glenn Hwy N)', backupZh: '沿 Glenn Hwy 往北 Eklutna 或 Palmer' },
-  { slug: 'yellowknife', en: 'Yellowknife', zh: '黃刀鎮', countryEn: 'Canada', countryZh: '加拿大', lat: 62.4540, lon: -114.3718, magLat: 68.5, neededKp: 0.5, tzOffset: -7, backupEn: 'Ingraham Trail (E) / Hwy 3 (W)', backupZh: 'Ingraham Trail 湖畔或 3 號公路' },
-  { slug: 'banff', en: 'Banff', zh: '班夫', countryEn: 'Canada', countryZh: '加拿大', lat: 51.1784, lon: -115.5708, magLat: 57.5, neededKp: 4.2, tzOffset: -7, backupEn: 'Lake Minnewanka / Canmore (E)', backupZh: 'Minnewanka 湖或往東 Canmore 山麓' },
-  { slug: 'queenstown', en: 'Queenstown', zh: '皇后鎮', countryEn: 'New Zealand', countryZh: '紐西蘭', lat: -45.0312, lon: 168.6626, magLat: 52.0, neededKp: 5.5, tzOffset: 13, backupEn: 'South-facing Lake Wakatipu / Tekapo', backupZh: '面南湖岸或 Lake Tekapo 暗空區' }
+  { slug: 'tromso', en: 'Tromsø', zh: '特羅姆瑟', countryEn: 'Norway', countryZh: '挪威', lat: 69.6492, lon: 18.9553, magLat: 67.0, neededKp: 0.5, tzOffset: 1, backupEn: 'Skibotn (SE, 118 km rain shadow)', backupZh: '往東南 Skibotn（118 km 雨影區）', tipEn: 'Coastal marine clouds often blanket Tromsø island while inland Lyngen Alps rain-shadow valleys (Skibotn) clear out completely.', tipZh: '特羅姆瑟靠海常受海洋低雲籠罩，但往東南內陸的 Skibotn（林根阿爾卑斯山雨影區）經常晴朗。' },
+  { slug: 'lofoten', en: 'Lofoten Islands', zh: '羅浮敦群島', countryEn: 'Norway', countryZh: '挪威', lat: 68.2342, lon: 14.5683, magLat: 65.8, neededKp: 1.0, tzOffset: 1, backupEn: 'Gimsøy / Svolvær along E10', backupZh: '沿 E10 往 Gimsøy 或 Svolvær', tipEn: 'Fast-moving North Atlantic cloud fronts cross Lofoten; driving 30–60 minutes along E10 between Svolvær, Gimsøy, and Leknes often finds clear breaks.', tipZh: '羅浮敦位於大西洋鋒面帶，雲層移動快；沿 E10 公路在 Svolvær、Gimsøy 與 Leknes 間機動移動常能找到晴空。' },
+  { slug: 'alta', en: 'Alta', zh: '阿爾塔', countryEn: 'Norway', countryZh: '挪威', lat: 69.9689, lon: 23.2716, magLat: 67.3, neededKp: 0.5, tzOffset: 1, backupEn: 'Inland Kautokeino / Finnmark plateau', backupZh: '往南 Kautokeino 乾燥高原', tipEn: 'Alta sits in a dry fjord microclimate protected by Finnmark plateau mountains, giving higher clear-sky odds than coastal Norway.', tipZh: '阿爾塔因峽灣與高原阻擋海雲，晴空率高於多數北挪威沿岸城市；往南 Kautokeino 內陸更乾冷。' },
+  { slug: 'abisko', en: 'Abisko', zh: '阿比斯庫', countryEn: 'Sweden', countryZh: '瑞典', lat: 68.3495, lon: 18.8312, magLat: 65.7, neededKp: 1.0, tzOffset: 1, backupEn: 'Lake Torneträsk Blue Hole', backupZh: '托納湖畔「藍洞」晴空微氣候', tipEn: 'Abisko sits inside Europe’s famous mountain rain shadow (“Blue Hole of Abisko”) along Lake Torneträsk.', tipZh: '阿比斯庫位於山脈背風側，擁有全歐著名的「藍洞（Blue Hole）」晴空微氣候。' },
+  { slug: 'rovaniemi', en: 'Rovaniemi', zh: '羅瓦涅米', countryEn: 'Finland', countryZh: '芬蘭', lat: 66.5039, lon: 25.7294, magLat: 63.7, neededKp: 1.8, tzOffset: 2, backupEn: 'Olkkajärvi / Ranua (15–30 min N)', backupZh: '往北 Olkkajärvi 或 Ranua 暗空湖畔', tipEn: 'Drive 15–30 minutes north or northwest from Rovaniemi to escape town glow and scan the northern horizon on quiet Kp 2 nights.', tipZh: '羅瓦涅米市區有光害，建議往北或西北開 15–30 分鐘至湖畔暗空處，平靜夜優先留意北方低空。' },
+  { slug: 'levi', en: 'Levi', zh: '萊維', countryEn: 'Finland', countryZh: '芬蘭', lat: 67.8040, lon: 24.8080, magLat: 65.0, neededKp: 1.3, tzOffset: 2, backupEn: 'Lake Immeljärvi / Muonio', backupZh: 'Immeljärvi 湖或往西 Muonio', tipEn: 'Escape ski-slope floodlights by heading 15–30 minutes toward Lake Immeljärvi, Kittilä, or Muonio.', tipZh: '避開滑雪場夜間燈光往北或西開 15–30 分鐘至湖畔或 Muonio 方向視野極佳。' },
+  { slug: 'saariselka', en: 'Saariselkä', zh: '薩利色爾卡', countryEn: 'Finland', countryZh: '芬蘭', lat: 68.4197, lon: 27.4106, magLat: 65.6, neededKp: 1.0, tzOffset: 2, backupEn: 'Kaunispää summit / Inari (E75 N)', backupZh: 'Kaunispää 山頂或往北 Inari', tipEn: 'Deep under the auroral oval with very low light pollution; climb Kaunispää fell or head north along E75 if valley mist forms.', tipZh: '芬蘭玻璃屋經典地帶，光害極低；若谷地起霧可上 Kaunispää 山頂或沿 E75 往北 Inari 找晴空。' },
+  { slug: 'reykjavik', en: 'Reykjavík', zh: '雷克雅維克', countryEn: 'Iceland', countryZh: '冰島', lat: 64.1466, lon: -21.9426, magLat: 64.5, neededKp: 1.5, tzOffset: 0, backupEn: 'Þingvellir / Borgarnes / Reykjanes', backupZh: '辛格韋德利、Borgarnes 或雷克雅內斯半島', tipEn: 'Cloud cover shifts fast between Reykjanes, Þingvellir, and Borgarnes — always verify Iceland wind and ice alerts before driving out.', tipZh: '冰島西南部的雷克雅內斯半島、辛格韋德利與 Borgarnes 雲量落差極大，出發前務必留意強風與結冰路況。' },
+  { slug: 'akureyri', en: 'Akureyri', zh: '阿克雷里', countryEn: 'Iceland', countryZh: '冰島', lat: 65.6885, lon: -18.1262, magLat: 65.6, neededKp: 1.0, tzOffset: 0, backupEn: 'Goðafoss / Lake Mývatn (East)', backupZh: '往東眾神瀑布或米湖暗空走廊', tipEn: 'Northern Iceland fjords are often drier than Reykjavík; Goðafoss and Lake Mývatn to the east are classic dark-sky corridors.', tipZh: '冰島北部峽灣較西南部乾爽，往東眾神瀑布與米湖是經典暗空觀測路線。' },
+  { slug: 'vik', en: 'Vík í Mýrdal', zh: '冰島維克', countryEn: 'Iceland', countryZh: '冰島', lat: 63.4186, lon: -19.0060, magLat: 63.6, neededKp: 1.8, tzOffset: 0, backupEn: 'Kirkjubæjarklaustur (E) / Skógar (W)', backupZh: '沿一號公路往東 Kirkjubæjarklaustur 或往西 Skógar', tipEn: 'Oceanic clouds roll quickly across Reynisfjara and Vík; driving 35–70 km east or west on Ring Road 1 frequently finds clear skies.', tipZh: '冰島南岸黑沙灘雲層變化極快，沿一號公路往東或往西開 35–70 公里常能找到晴空破口。' },
+  { slug: 'fairbanks', en: 'Fairbanks', zh: '費爾班克斯', countryEn: 'Alaska, USA', countryZh: '美國阿拉斯加', lat: 64.8378, lon: -147.7164, magLat: 65.4, neededKp: 1.2, tzOffset: -9, backupEn: 'Cleary Summit / Murphy Dome', backupZh: 'Cleary Summit 或 Murphy Dome 高地', tipEn: 'Fairbanks enjoys dry interior continental skies directly under the auroral oval; Cleary Summit and Murphy Dome offer unobstructed horizons.', tipZh: '費爾班克斯屬大陸性乾冷氣候且位於極光帶下，晴夜比例高，Cleary Summit 與 Murphy Dome 視野開闊。' },
+  { slug: 'anchorage', en: 'Anchorage', zh: '安克拉治', countryEn: 'Alaska, USA', countryZh: '美國阿拉斯加', lat: 61.2181, lon: -149.9003, magLat: 61.5, neededKp: 2.8, tzOffset: -9, backupEn: 'Eklutna / Palmer (Glenn Hwy N)', backupZh: '沿 Glenn Hwy 往北 Eklutna 或 Palmer', tipEn: 'Moderate geomagnetic activity (Kp 3–4+) brings bright northern arcs; drive 35–60 min north along Glenn Hwy to leave city glow.', tipZh: '安克拉治需中等地磁活動（Kp 3–4+）北向低空才明顯，建議沿 Glenn Hwy 往北避開市區光害。' },
+  { slug: 'yellowknife', en: 'Yellowknife', zh: '黃刀鎮', countryEn: 'Canada', countryZh: '加拿大', lat: 62.4540, lon: -114.3718, magLat: 68.5, neededKp: 0.5, tzOffset: -7, backupEn: 'Ingraham Trail (E) / Hwy 3 (W)', backupZh: 'Ingraham Trail 湖畔或 3 號公路', tipEn: 'At 68.5°N geomagnetic latitude with flat terrain and dry continental air, Yellowknife sees overhead aurora even on quiet Kp 1–2 nights.', tipZh: '黃刀鎮地磁緯度高達 68.5° 且地形開闊乾冷，即使平靜的 Kp 1–2 夜也常有頭頂極光。' },
+  { slug: 'banff', en: 'Banff', zh: '班夫', countryEn: 'Canada', countryZh: '加拿大', lat: 51.1784, lon: -115.5708, magLat: 57.5, neededKp: 4.2, tzOffset: -7, backupEn: 'Lake Minnewanka / Canmore (E)', backupZh: 'Minnewanka 湖或往東 Canmore 山麓', tipEn: 'Banff is a Rocky Mountain storm-aurora destination (Kp 4–5+); Lake Minnewanka and Vermilion Lakes give iconic north-facing reflections.', tipZh: '班夫屬於風暴極光帶（建議 Kp 4–5+），於 Lake Minnewanka 或 Vermilion Lakes 可拍出北向倒影。' },
+  { slug: 'queenstown', en: 'Queenstown', zh: '皇后鎮', countryEn: 'New Zealand', countryZh: '紐西蘭', lat: -45.0312, lon: 168.6626, magLat: 52.0, neededKp: 5.5, tzOffset: 13, backupEn: 'South-facing Lake Wakatipu / Tekapo', backupZh: '面南湖岸或 Lake Tekapo 暗空區', tipEn: 'Queenstown views the Southern Lights (Aurora Australis) toward the southern horizon during strong G1–G2+ storms (Kp ≥ 5–6).', tipZh: '皇后鎮觀測南極光須面朝南方開闊湖面，一般需 G1–G2 以上地磁暴（Kp ≥ 5–6）才易清晰可見。' }
 ];
 
 const esc = (s) => String(s ?? '')
@@ -47,26 +49,30 @@ const esc = (s) => String(s ?? '')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
-async function fetchJson(url, timeoutMs = 12000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      headers: { 'User-Agent': 'OhWhatIf-Aurora-SEO-Bot/1.0 (https://ohwhatif.com)' }
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function fetchJson(url, timeoutMs = 15000, retries = 3) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'OhWhatIf-Aurora-SEO-Bot/1.1 (https://ohwhatif.com)' }
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+      if (attempt < retries) await sleep(1500 * attempt);
+    } catch {
+      if (attempt < retries) await sleep(1500 * attempt);
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return null;
 }
 
-/**
- * Astronomical solar elevation in degrees (low-error NOAA approximation, <= 0.05 deg).
- */
 function solarElevationDeg(date, latDeg, lonDeg) {
   const rad = Math.PI / 180;
   const start = Date.UTC(date.getUTCFullYear(), 0, 0);
@@ -95,10 +101,6 @@ function solarElevationDeg(date, latDeg, lonDeg) {
   return Math.asin(Math.max(-1, Math.min(1, sinAlt))) / rad;
 }
 
-/**
- * Effective cloud attenuation matching layered aurora physics:
- * low clouds block strongly, mid clouds partially, thin high cirrus allows bright arcs through.
- */
 function effectiveCloudPct(low, mid, high, total) {
   const l = Number.isFinite(low) ? low : null;
   const m = Number.isFinite(mid) ? mid : null;
@@ -110,9 +112,6 @@ function effectiveCloudPct(low, mid, high, total) {
   return t !== null ? Math.min(Math.round(t), eff) : eff;
 }
 
-/**
- * Transparent 0-99 aurora viewing score combining clear sky, geomagnetic activity, Bz, and solar darkness.
- */
 function scoreHour({ magLat, neededKp, effCloud, sunAlt, kp, bz }) {
   if (sunAlt > -6) return { score: 0, darkFactor: 0, isDaylight: true };
   const darkFactor = sunAlt <= -12 ? 1.0 : Math.max(0.15, (-sunAlt - 6) / 6);
@@ -138,56 +137,56 @@ function scoreHour({ magLat, neededKp, effCloud, sunAlt, kp, bz }) {
 
 function tierInfo(score, isDaylight) {
   if (isDaylight) {
-    return {
-      cls: 'badge-low',
-      en: 'Daylight now',
-      zh: '目前白天',
-      actionEn: 'Wait for dark hours.',
-      actionZh: '目前為白天，請看今晚暗空時段。'
-    };
+    return { cls: 'badge-low', en: 'Daylight', zh: '白天', actionEn: 'Wait for dark hours.', actionZh: '目前為白天，請看今晚暗空時段。' };
   }
   if (score >= 65) {
-    return {
-      cls: 'badge-high',
-      en: 'High / Go outside',
-      zh: '極佳・值得出門',
-      actionEn: 'Strong clear-sky viewing window — step outside or head to a dark horizon.',
-      actionZh: '晴空與地磁條件俱佳，建議直接到暗空處觀測。'
-    };
+    return { cls: 'badge-high', en: 'High / Go outside', zh: '極佳・值得出門', actionEn: 'Strong clear-sky viewing window — head to a dark horizon.', actionZh: '晴空與地磁條件俱佳，建議直接到暗空處觀測。' };
   }
   if (score >= 40) {
-    return {
-      cls: 'badge-high',
-      en: 'Good chance',
-      zh: '適合觀測',
-      actionEn: 'Good chance of visible aurora, especially away from city lights.',
-      actionZh: '有機會看到極光，建議避開市區光害。'
-    };
+    return { cls: 'badge-high', en: 'Good chance', zh: '適合觀測', actionEn: 'Good chance of visible aurora away from city glow.', actionZh: '有機會看到極光，建議避開市區光害。' };
   }
   if (score >= 18) {
-    return {
-      cls: 'badge-mid',
-      en: 'Possible / Watch clouds',
-      zh: '普通・看雲洞',
-      actionEn: 'Partial clouds or modest activity — check the 360° clear-sky radar for inland gaps.',
-      actionZh: '雲量偏多或活動平靜，建議開 360° 雷達找內陸晴空破口。'
-    };
+    return { cls: 'badge-mid', en: 'Possible / Watch clouds', zh: '普通・看雲洞', actionEn: 'Partial clouds or modest activity — check the 360° radar for inland clear gaps.', actionZh: '雲量偏多或活動平靜，建議開 360° 雷達找內陸晴空破口。' };
   }
-  return {
-    cls: 'badge-low',
-    en: 'Unlikely / Overcast',
-    zh: '偏低・多雲或平靜',
-    actionEn: 'Heavy cloud cover or low geomagnetic reach — check nearby rain-shadow backup routes.',
-    actionZh: '雲層較厚或地磁活動不足，建議看周邊背風晴空備案。'
-  };
+  return { cls: 'badge-low', en: 'Unlikely / Overcast', zh: '偏低・多雲或平靜', actionEn: 'Heavy clouds or weak geomagnetic reach — check rain-shadow backup corridors.', actionZh: '雲層較厚或地磁不足，建議檢查周邊背風晴空備案。' };
 }
 
-function formatLocalHour(utcIso, tzOffset) {
+function formatLocalHour(utcIso, tzOffset, withPrefix = true) {
   const d = new Date(utcIso.endsWith('Z') ? utcIso : `${utcIso}Z`);
-  const localMs = d.getTime() + tzOffset * 3600 * 1000;
-  const ld = new Date(localMs);
+  const ld = new Date(d.getTime() + tzOffset * 3600 * 1000);
   const hh = String(ld.getUTCHours()).padStart(2, '0');
-  return `~${hh}:00`;
+  return withPrefix ? `~${hh}:00` : `${hh}:00`;
+}
+
+function formatLocalDayHour(utcIso, tzOffset) {
+  const d = new Date(utcIso.endsWith('Z') ? utcIso : `${utcIso}Z`);
+  const ld = new Date(d.getTime() + tzOffset * 3600 * 1000);
+  const mm = String(ld.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(ld.getUTCDate()).padStart(2, '0');
+  const hh = String(ld.getUTCHours()).padStart(2, '0');
+  return `${mm}/${dd} ${hh}:00`;
+}
+
+async function fetchOpenMeteoAllCities() {
+  const lats = CITIES.map(c => c.lat.toFixed(4)).join(',');
+  const lons = CITIES.map(c => c.lon.toFixed(4)).join(',');
+  const omUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m&forecast_days=2&timezone=UTC`;
+  const batch = await fetchJson(omUrl, 18000, 3);
+  if (Array.isArray(batch) && batch.length === CITIES.length) return batch;
+
+  // Fallback: chunk into smaller batches of 5 cities if the full 15-city batch hiccups
+  const results = [];
+  for (let i = 0; i < CITIES.length; i += 5) {
+    const slice = CITIES.slice(i, i + 5);
+    const subUrl = `https://api.open-meteo.com/v1/forecast?latitude=${slice.map(c => c.lat.toFixed(4)).join(',')}&longitude=${slice.map(c => c.lon.toFixed(4)).join(',')}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m&forecast_days=2&timezone=UTC`;
+    const sub = await fetchJson(subUrl, 15000, 3);
+    if (!Array.isArray(sub) || sub.length !== slice.length) {
+      throw new Error(`Open-Meteo fallback chunk ${i} failed`);
+    }
+    results.push(...sub);
+    await sleep(400);
+  }
+  return results;
 }
 
 async function run() {
@@ -195,24 +194,15 @@ async function run() {
   const isoDate = now.toISOString().slice(0, 10);
   const utcStamp = now.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-  const lats = CITIES.map(c => c.lat.toFixed(4)).join(',');
-  const lons = CITIES.map(c => c.lon.toFixed(4)).join(',');
-  const omUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m&forecast_days=2&timezone=UTC`;
-
   const [kp3h, kp1m, mag1m, wind1m, kpForecastRaw, omBatch] = await Promise.all([
     fetchJson('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json'),
     fetchJson('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json'),
     fetchJson('https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json'),
     fetchJson('https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json'),
     fetchJson('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json'),
-    fetchJson(omUrl, 15000)
+    fetchOpenMeteoAllCities()
   ]);
 
-  if (!Array.isArray(omBatch) || omBatch.length !== CITIES.length) {
-    throw new Error(`Open-Meteo batch response invalid (got ${Array.isArray(omBatch) ? omBatch.length : typeof omBatch})`);
-  }
-
-  // Latest official 3h Kp (primary) + 1m Kp cross-check
   let kpNow = 2.0;
   let kpTime = utcStamp;
   if (Array.isArray(kp3h) && kp3h.length) {
@@ -237,7 +227,6 @@ async function run() {
     }
   }
 
-  // Latest L1 Solar Wind Bz & Bt
   let bzNow = null;
   let btNow = null;
   if (Array.isArray(mag1m) && mag1m.length) {
@@ -252,7 +241,6 @@ async function run() {
     }
   }
 
-  // Latest L1 Solar Wind Speed & Density
   let speedNow = null;
   let densityNow = null;
   if (Array.isArray(wind1m) && wind1m.length) {
@@ -267,7 +255,6 @@ async function run() {
     }
   }
 
-  // 24h & 72h Forecast Max Kp from NOAA (supports both object & legacy array rows)
   let kpPeak24h = kpNow;
   let kpPeak72h = kpNow;
   const kpByHour = new Map();
@@ -300,7 +287,6 @@ async function run() {
     return kpNow;
   }
 
-  // Score all 15 cities
   const nowMs = now.getTime();
   const cityResults = CITIES.map((city, idx) => {
     const h = omBatch[idx].hourly;
@@ -330,7 +316,7 @@ async function run() {
       bz: bzNow
     });
 
-    // Next 24h peak dark viewing hour
+    const hourly24 = [];
     let peak = {
       score: -1,
       effCloud: curEffCloud,
@@ -340,17 +326,16 @@ async function run() {
       localWindow: formatLocalHour(times[currentIdx], city.tzOffset),
       hasDarkHour: false
     };
+
     for (let i = currentIdx; i < Math.min(times.length, currentIdx + 24); i++) {
       const dt = new Date(`${times[i]}Z`);
       const sunAlt = solarElevationDeg(dt, city.lat, city.lon);
-      if (sunAlt > -6) continue;
-      peak.hasDarkHour = true;
-      const effC = effectiveCloudPct(
-        h.cloud_cover_low?.[i],
-        h.cloud_cover_mid?.[i],
-        h.cloud_cover_high?.[i],
-        h.cloud_cover?.[i]
-      );
+      const lowC = Math.round(h.cloud_cover_low?.[i] ?? 0);
+      const midC = Math.round(h.cloud_cover_mid?.[i] ?? 0);
+      const highC = Math.round(h.cloud_cover_high?.[i] ?? 0);
+      const totC = Math.round(h.cloud_cover?.[i] ?? 0);
+      const effC = effectiveCloudPct(lowC, midC, highC, totC);
+      const tempC = Number.isFinite(h.temperature_2m?.[i]) ? Math.round(h.temperature_2m[i]) : null;
       const hrKp = lookupForecastKp(times[i]);
       const sc = scoreHour({
         magLat: city.magLat,
@@ -360,22 +345,40 @@ async function run() {
         kp: hrKp,
         bz: i === currentIdx ? bzNow : null
       });
-      if (sc.score > peak.score) {
-        peak = {
-          score: sc.score,
-          effCloud: effC,
-          totalCloud: Math.round(h.cloud_cover?.[i] ?? effC),
-          kp: hrKp,
-          timeUtc: times[i],
-          localWindow: formatLocalHour(times[i], city.tzOffset),
-          hasDarkHour: true
-        };
+
+      hourly24.push({
+        timeUtc: times[i],
+        localLabel: formatLocalDayHour(times[i], city.tzOffset),
+        score: sc.score,
+        isDaylight: sc.isDaylight,
+        clearPct: Math.max(0, 100 - effC),
+        totalCloud: totC,
+        lowC, midC, highC,
+        tempC,
+        kp: hrKp,
+        tier: tierInfo(sc.score, sc.isDaylight)
+      });
+
+      if (!sc.isDaylight) {
+        peak.hasDarkHour = true;
+        if (sc.score > peak.score) {
+          peak = {
+            score: sc.score,
+            effCloud: effC,
+            totalCloud: totC,
+            kp: hrKp,
+            timeUtc: times[i],
+            localWindow: formatLocalHour(times[i], city.tzOffset),
+            hasDarkHour: true
+          };
+        }
       }
     }
     if (peak.score < 0) peak.score = 0;
 
     return {
       ...city,
+      hourly24,
       now: {
         score: curScored.score,
         isDaylight: curScored.isDaylight,
@@ -393,7 +396,6 @@ async function run() {
     };
   });
 
-  // Sort copy for leaderboard
   const rankedTonight = [...cityResults].sort((a, b) => b.tonightPeak.score - a.tonightPeak.score || a.tonightPeak.effCloud - b.tonightPeak.effCloud);
   const top3 = rankedTonight.slice(0, 3);
   const best = rankedTonight[0];
@@ -406,15 +408,15 @@ async function run() {
 
   const llmSummaryZh = `截至 ${utcStamp}，全球即時地磁活動為 Kp ${kpNow.toFixed(1)}（未來 24 小時預估最高 Kp ${kpPeak24h.toFixed(1)}、72 小時最高 Kp ${kpPeak72h.toFixed(1)}），L1 太陽風 Bz 為 ${bzStatusZh}${speedNow ? `，太陽風速 ${speedNow} km/s` : ''}。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 ${promisingCount} 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：${best.countryZh} ${best.zh}（${best.en}），今晚最佳觀測分數 ${best.tonightPeak.score}/99、有效晴空率 ${best.tonightPeak.clearPct}%、最佳時段約當地 ${best.tonightPeak.localWindow}（預估 Kp ${best.tonightPeak.kp.toFixed(1)}）。其次為 ${top3[1].zh}（${top3[1].tonightPeak.score}/99，晴空 ${top3[1].tonightPeak.clearPct}%）與 ${top3[2].zh}（${top3[2].tonightPeak.score}/99，晴空 ${top3[2].tonightPeak.clearPct}%）。`;
 
-  // 1. Write English page: /aurora-tonight/index.html
+  // 1. Hub EN (/aurora-tonight/)
   const enRows = rankedTonight.map(c => `
             <tr id="${c.slug}">
-              <td><strong><a href="${RADAR_BASE}/spots/${c.slug}/">${esc(c.en)}</a></strong><br/><span style="color:var(--ink-muted);font-size:0.78rem;">${esc(c.countryEn)} · ${c.magLat}° mag</span></td>
+              <td><strong><a href="/aurora-tonight/${c.slug}/">${esc(c.en)}</a></strong><br/><span style="color:var(--ink-muted);font-size:0.78rem;">${esc(c.countryEn)} · ${c.magLat}° mag</span></td>
               <td><strong>${c.tonightPeak.score}/99</strong><br/><span class="badge ${c.tonightPeak.tier.cls}">${esc(c.tonightPeak.tier.en)}</span></td>
               <td>${c.tonightPeak.clearPct}% clear<br/><span style="color:var(--ink-muted);font-size:0.78rem;">${c.tonightPeak.totalCloud}% total cloud</span></td>
               <td>${esc(c.tonightPeak.localWindow)}<br/><span style="color:var(--ink-muted);font-size:0.78rem;">Kp ${c.tonightPeak.kp.toFixed(1)} (need ${c.neededKp <= 0.5 ? '0–1' : c.neededKp.toFixed(1)})</span></td>
               <td>${c.now.isDaylight ? 'Daylight' : `${c.now.score}/99`} · ${c.now.clearPct}% clear${c.now.tempC !== null ? ` · ${c.now.tempC}°C` : ''}<br/><span style="color:var(--ink-muted);font-size:0.78rem;">Backup: ${esc(c.backupEn)}</span></td>
-              <td><a href="${RADAR_BASE}/?lat=${c.lat}&amp;lon=${c.lon}&amp;name=${encodeURIComponent(`${c.countryEn} · ${c.en}`)}&amp;lang=en">Live Radar →</a></td>
+              <td><a href="/aurora-tonight/${c.slug}/">24h Table</a> · <a href="${RADAR_BASE}/?lat=${c.lat}&amp;lon=${c.lon}&amp;name=${encodeURIComponent(`${c.countryEn} · ${c.en}`)}&amp;lang=en">Radar →</a></td>
             </tr>`).join('');
 
   const enJsonLd = {
@@ -432,11 +434,7 @@ async function run() {
       {
         '@type': 'FAQPage',
         mainEntity: [
-          {
-            '@type': 'Question',
-            name: 'Where is the best chance to see the Northern Lights tonight?',
-            acceptedAnswer: { '@type': 'Answer', text: llmSummaryEn }
-          },
+          { '@type': 'Question', name: 'Where is the best chance to see the Northern Lights tonight?', acceptedAnswer: { '@type': 'Answer', text: llmSummaryEn } },
           {
             '@type': 'Question',
             name: 'Can I see the aurora in Tromsø tonight?',
@@ -446,14 +444,6 @@ async function run() {
                 const t = cityResults.find(c => c.slug === 'tromso');
                 return `As of ${utcStamp}, Tromsø has a tonight peak aurora score of ${t.tonightPeak.score}/99 (${t.tonightPeak.tier.en}) with ${t.tonightPeak.clearPct}% effective clear sky around ${t.tonightPeak.localWindow} local time and expected Kp ${t.tonightPeak.kp.toFixed(1)}. If coastal clouds block Tromsø island, check the 360° clear-sky radar toward ${t.backupEn}.`;
               })()
-            }
-          },
-          {
-            '@type': 'Question',
-            name: 'How often is this live aurora forecast updated?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'This static report refreshes automatically every 3 hours from NOAA SWPC and Open-Meteo layered cloud models. For minute-by-minute MET Norway 2.5 km clouds, 14 NOAA SWPC feeds, and live airport METAR laser ceilometers, open the interactive Nordic Aurora Radar.'
             }
           }
         ]
@@ -488,104 +478,49 @@ async function run() {
 <body>
   <div class="wrap">
     <header class="topbar">
-      <a class="brand" href="/">
-        <img src="/favicon.svg" alt="" width="24" height="24">
-        <span>OhWhatIf</span>
-      </a>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="24" height="24"><span>OhWhatIf</span></a>
       <nav class="top-nav" aria-label="Primary navigation">
-        <a href="/nordic-aurora-radar/">Live Radar App</a>
+        <a href="/nordic-aurora-radar/?lang=en">Live Radar App</a>
         <a href="/aurora-tonight/" class="is-active">Tonight Live</a>
-        <a href="/aurora-guide/">Forecast Guide &amp; App Comparison</a>
+        <a href="/aurora-guide/">Forecast Guide</a>
         <a href="/nordic-aurora-radar/verification/">30-Day Audit</a>
         <a class="lang-pill" href="/zh/aurora-tonight/">繁體中文</a>
       </nav>
     </header>
-
     <main>
       <section class="hero">
         <div class="kicker"><span class="dot" aria-hidden="true"></span>Updated ${esc(utcStamp)} · Auto-refreshed every 3 hours</div>
         <h1>Aurora Forecast Tonight: Live Clear Skies &amp; 15-City Ranking</h1>
-        <p class="lead">
-          Real-time Northern &amp; Southern Lights outlook fusing NOAA SWPC L1 solar wind, layered low/mid/high cloud transmission, and solar darkness — ranked by where you can actually see aurora tonight.
-        </p>
-
+        <p class="lead">Real-time Northern &amp; Southern Lights outlook fusing NOAA SWPC L1 solar wind, layered low/mid/high cloud transmission, and solar darkness — ranked by where you can actually see aurora tonight.</p>
         <div class="summary-box" aria-label="Live aurora summary">
           <div class="summary-label">Live Tonight Verdict (Human &amp; AI-Readable Summary)</div>
           <p style="margin:0;color:var(--ink);">${esc(llmSummaryEn)}</p>
         </div>
-
         <div class="kpi-grid">
-          <div class="kpi">
-            <span>Best Chance Tonight</span>
-            <strong>${esc(best.en)} (${best.tonightPeak.score}/99)</strong>
-            <small>${best.tonightPeak.clearPct}% clear · ${esc(best.tonightPeak.localWindow)} local</small>
-          </div>
-          <div class="kpi">
-            <span>Live Geomagnetic Kp</span>
-            <strong>Kp ${kpNow.toFixed(1)}</strong>
-            <small>24h peak Kp ${kpPeak24h.toFixed(1)} · 72h peak Kp ${kpPeak72h.toFixed(1)}</small>
-          </div>
-          <div class="kpi">
-            <span>L1 Solar Wind Bz / Speed</span>
-            <strong>${bzNow !== null ? `${bzNow > 0 ? '+' : ''}${bzNow} nT` : '--'}</strong>
-            <small>${speedNow ? `${speedNow} km/s` : 'NOAA RTSW'}${densityNow !== null ? ` · ${densityNow} p/cm³` : ''}</small>
-          </div>
-          <div class="kpi">
-            <span>Promising Cities Tonight</span>
-            <strong>${promisingCount} / ${CITIES.length}</strong>
-            <small>Score ≥ 40/99 (clear sky + dark + Kp)</small>
-          </div>
+          <div class="kpi"><span>Best Chance Tonight</span><strong>${esc(best.en)} (${best.tonightPeak.score}/99)</strong><small>${best.tonightPeak.clearPct}% clear · ${esc(best.tonightPeak.localWindow)} local</small></div>
+          <div class="kpi"><span>Live Geomagnetic Kp</span><strong>Kp ${kpNow.toFixed(1)}</strong><small>24h peak Kp ${kpPeak24h.toFixed(1)} · 72h peak Kp ${kpPeak72h.toFixed(1)}</small></div>
+          <div class="kpi"><span>L1 Solar Wind Bz / Speed</span><strong>${bzNow !== null ? `${bzNow > 0 ? '+' : ''}${bzNow} nT` : '--'}</strong><small>${speedNow ? `${speedNow} km/s` : 'NOAA RTSW'}${densityNow !== null ? ` · ${densityNow} p/cm³` : ''}</small></div>
+          <div class="kpi"><span>Promising Cities Tonight</span><strong>${promisingCount} / ${CITIES.length}</strong><small>Score ≥ 40/99 (clear sky + dark + Kp)</small></div>
         </div>
-
         <div class="cta-row">
           <a class="btn btn-primary" href="${RADAR_BASE}/?lang=en">Open Interactive 360° Clear-Sky Radar →</a>
           <a class="btn" href="/aurora-guide/">Read: Why Kp Alone Fails (2026 Guide)</a>
           <a class="btn" href="/aurora-tonight/latest.json">JSON Feed</a>
         </div>
       </section>
-
       <section class="card">
         <h2>Tonight’s 15-City Aurora &amp; Cloud Leaderboard</h2>
-        <p>Sorted by tonight’s peak viewing score (next 24 hours of astronomical/nautical darkness). Click any city for local rain-shadow driving corridors, airport METAR ceilometers, and live observatory cameras.</p>
+        <p>Click any city for a full 24-hour hour-by-hour cloud &amp; score table, or open the interactive 360° clear-sky radar.</p>
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr>
-                <th>Destination</th>
-                <th>Tonight Peak</th>
-                <th>Clear Sky</th>
-                <th>Best Local Window</th>
-                <th>Live Now &amp; Clear-Sky Backup</th>
-                <th>Radar</th>
-              </tr>
-            </thead>
-            <tbody>${enRows}
-            </tbody>
+            <thead><tr><th>Destination</th><th>Tonight Peak</th><th>Clear Sky</th><th>Best Local Hour</th><th>Live Now &amp; Backup</th><th>Live Views</th></tr></thead>
+            <tbody>${enRows}</tbody>
           </table>
         </div>
       </section>
-
-      <section class="card">
-        <h2>Frequently Asked Questions</h2>
-        <div class="faq-item">
-          <h3>Why does a city with low Kp sometimes rank higher than a storm-zone city?</h3>
-          <p>Inside the auroral oval (Tromsø, Alta, Abisko, Yellowknife, Fairbanks), aurora occurs almost every clear night even at Kp 0–2. Local low-level marine cloud cover is the #1 reason travelers miss the Northern Lights — which is why we weight layered cloud cover alongside geomagnetic reach.</p>
-        </div>
-        <div class="faq-item">
-          <h3>Where does this live data come from?</h3>
-          <p>Geomagnetic Kp, L1 solar wind (Bz, speed, density), and 3-day forecasts come directly from NOAA SWPC. Layered cloud forecasts (low, mid, high) come from Open-Meteo here and official MET Norway (Yr.no) 2.5 km MEPS + 61 live airport METAR laser ceilometers inside the interactive <a href="${RADAR_BASE}/?lang=en">Nordic Aurora Radar</a>.</p>
-        </div>
-      </section>
     </main>
-
     <footer class="site-foot">
-      <div class="foot-links">
-        <a href="/">OhWhatIf Studio</a>
-        <a href="${RADAR_BASE}/?lang=en">Nordic Aurora Radar</a>
-        <a href="/aurora-guide/">Aurora Forecast Guide</a>
-        <a href="/llms-live.txt">/llms-live.txt</a>
-        <a href="/llms.txt">/llms.txt</a>
-      </div>
+      <div class="foot-links"><a href="/">OhWhatIf Studio</a><a href="${RADAR_BASE}/?lang=en">Nordic Aurora Radar</a><a href="/aurora-guide/">Aurora Forecast Guide</a><a href="/llms-live.txt">/llms-live.txt</a><a href="/llms.txt">/llms.txt</a></div>
       <span>© 2026 OhWhatIf · Zero Cookies · Free &amp; Open Source</span>
     </footer>
   </div>
@@ -594,15 +529,15 @@ async function run() {
 </html>
 `;
 
-  // 2. Write Traditional Chinese page: /zh/aurora-tonight/index.html
+  // 2. Hub ZH-Hant (/zh/aurora-tonight/)
   const zhRows = rankedTonight.map(c => `
             <tr id="${c.slug}">
-              <td><strong><a href="${RADAR_BASE}/spots/${c.slug}/">${esc(c.zh)}</a></strong><br/><span style="color:var(--ink-muted);font-size:0.78rem;">${esc(c.countryZh)} · ${esc(c.en)}</span></td>
+              <td><strong><a href="/zh/aurora-tonight/${c.slug}/">${esc(c.zh)}</a></strong><br/><span style="color:var(--ink-muted);font-size:0.78rem;">${esc(c.countryZh)} · ${esc(c.en)}</span></td>
               <td><strong>${c.tonightPeak.score}/99</strong><br/><span class="badge ${c.tonightPeak.tier.cls}">${esc(c.tonightPeak.tier.zh)}</span></td>
               <td>晴空 ${c.tonightPeak.clearPct}%<br/><span style="color:var(--ink-muted);font-size:0.78rem;">總雲量 ${c.tonightPeak.totalCloud}%</span></td>
               <td>當地 ${esc(c.tonightPeak.localWindow)}<br/><span style="color:var(--ink-muted);font-size:0.78rem;">預估 Kp ${c.tonightPeak.kp.toFixed(1)}（需 ${c.neededKp <= 0.5 ? '0–1' : c.neededKp.toFixed(1)}）</span></td>
               <td>${c.now.isDaylight ? '目前白天' : `${c.now.score}/99`} · 晴空 ${c.now.clearPct}%${c.now.tempC !== null ? ` · ${c.now.tempC}°C` : ''}<br/><span style="color:var(--ink-muted);font-size:0.78rem;">晴空備案：${esc(c.backupZh)}</span></td>
-              <td><a href="${RADAR_BASE}/?lat=${c.lat}&amp;lon=${c.lon}&amp;name=${encodeURIComponent(`${c.countryZh} · ${c.en}`)}&amp;lang=zh">開啟雷達 →</a></td>
+              <td><a href="/zh/aurora-tonight/${c.slug}/">逐時表</a> · <a href="${RADAR_BASE}/?lat=${c.lat}&amp;lon=${c.lon}&amp;name=${encodeURIComponent(`${c.countryZh} · ${c.en}`)}&amp;lang=zh">雷達 →</a></td>
             </tr>`).join('');
 
   const zhJsonLd = {
@@ -620,11 +555,7 @@ async function run() {
       {
         '@type': 'FAQPage',
         mainEntity: [
-          {
-            '@type': 'Question',
-            name: '今晚北歐與冰島哪裡最有機會看到極光？',
-            acceptedAnswer: { '@type': 'Answer', text: llmSummaryZh }
-          },
+          { '@type': 'Question', name: '今晚北歐與冰島哪裡最有機會看到極光？', acceptedAnswer: { '@type': 'Answer', text: llmSummaryZh } },
           {
             '@type': 'Question',
             name: '今晚挪威特羅姆瑟（Tromsø）看得到極光嗎？',
@@ -668,104 +599,49 @@ async function run() {
 <body>
   <div class="wrap">
     <header class="topbar">
-      <a class="brand" href="/">
-        <img src="/favicon.svg" alt="" width="24" height="24">
-        <span>OhWhatIf</span>
-      </a>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="24" height="24"><span>OhWhatIf</span></a>
       <nav class="top-nav" aria-label="主導覽">
-        <a href="/nordic-aurora-radar/">即時雷達 App</a>
+        <a href="/nordic-aurora-radar/?lang=zh">即時雷達 App</a>
         <a href="/zh/aurora-tonight/" class="is-active">今晚極光排行</a>
-        <a href="/zh/aurora-guide/">極光預報攻略與 App 評比</a>
+        <a href="/zh/aurora-guide/">極光預報攻略</a>
         <a href="/nordic-aurora-radar/verification/">30 天儀器驗證</a>
         <a class="lang-pill" href="/aurora-tonight/">English</a>
       </nav>
     </header>
-
     <main>
       <section class="hero">
         <div class="kicker"><span class="dot" aria-hidden="true"></span>更新於 ${esc(utcStamp)} · 每 3 小時自動同步</div>
         <h1>今晚極光預報即時總覽：北歐、冰島、北美 15 城晴空與 Kp 排行</h1>
-        <p class="lead">
-          整合美國 NOAA 太空天氣太陽風（Kp / Bz / 風速）、低中高分層雲量與夜空暗度，幫你 3 秒看出今晚哪座極光城市頭頂有晴空、值不值得出門追光。
-        </p>
-
+        <p class="lead">整合美國 NOAA 太空天氣太陽風（Kp / Bz / 風速）、低中高分層雲量與夜空暗度，幫你 3 秒看出今晚哪座極光城市頭頂有晴空、值不值得出門追光。</p>
         <div class="summary-box" aria-label="今晚極光重點結論">
           <div class="summary-label">今晚即時結論摘要</div>
           <p style="margin:0;color:var(--ink);">${esc(llmSummaryZh)}</p>
         </div>
-
         <div class="kpi-grid">
-          <div class="kpi">
-            <span>今晚最佳觀測城市</span>
-            <strong>${esc(best.zh)}（${best.tonightPeak.score}/99）</strong>
-            <small>有效晴空 ${best.tonightPeak.clearPct}% · 當地 ${esc(best.tonightPeak.localWindow)}</small>
-          </div>
-          <div class="kpi">
-            <span>即時全球地磁 Kp</span>
-            <strong>Kp ${kpNow.toFixed(1)}</strong>
-            <small>24h 預估最高 ${kpPeak24h.toFixed(1)} · 72h 最高 ${kpPeak72h.toFixed(1)}</small>
-          </div>
-          <div class="kpi">
-            <span>L1 太陽風 Bz / 風速</span>
-            <strong>${bzNow !== null ? `${bzNow > 0 ? '+' : ''}${bzNow} nT` : '--'}</strong>
-            <small>${speedNow ? `${speedNow} km/s` : 'NOAA 即時數據'}${densityNow !== null ? ` · 密度 ${densityNow}` : ''}</small>
-          </div>
-          <div class="kpi">
-            <span>今晚適合觀測城市</span>
-            <strong>${promisingCount} / ${CITIES.length} 座</strong>
-            <small>綜合觀測分數 ≥ 40/99</small>
-          </div>
+          <div class="kpi"><span>今晚最佳觀測城市</span><strong>${esc(best.zh)}（${best.tonightPeak.score}/99）</strong><small>有效晴空 ${best.tonightPeak.clearPct}% · 當地 ${esc(best.tonightPeak.localWindow)}</small></div>
+          <div class="kpi"><span>即時全球地磁 Kp</span><strong>Kp ${kpNow.toFixed(1)}</strong><small>24h 預估最高 ${kpPeak24h.toFixed(1)} · 72h 最高 ${kpPeak72h.toFixed(1)}</small></div>
+          <div class="kpi"><span>L1 太陽風 Bz / 風速</span><strong>${bzNow !== null ? `${bzNow > 0 ? '+' : ''}${bzNow} nT` : '--'}</strong><small>${speedNow ? `${speedNow} km/s` : 'NOAA 即時數據'}${densityNow !== null ? ` · 密度 ${densityNow}` : ''}</small></div>
+          <div class="kpi"><span>今晚適合觀測城市</span><strong>${promisingCount} / ${CITIES.length} 座</strong><small>綜合觀測分數 ≥ 40/99</small></div>
         </div>
-
         <div class="cta-row">
           <a class="btn btn-primary" href="${RADAR_BASE}/?lang=zh">開啟 360° 周邊晴空即時雷達 →</a>
           <a class="btn" href="/zh/aurora-guide/">看攻略：為什麼只看 Kp 會撲空？</a>
           <a class="btn" href="/aurora-tonight/latest.json">即時 JSON 資料</a>
         </div>
       </section>
-
       <section class="card">
         <h2>全球 15 座極光熱點今晚排行（依今晚最高觀測分數排序）</h2>
-        <p>點擊任一城市可看詳細地磁緯度、雨影區晴空備案路線與即時路況；點擊右側「開啟雷達」可直接定位並啟動 360° 周邊晴空掃描與當地機場雷射測雲儀校正。</p>
+        <p>點擊任一城市可看未來 24 小時逐時分數與低中高分層雲量表，或直接開啟 360° 晴空雷達找周邊雲洞。</p>
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr>
-                <th>極光觀測城市</th>
-                <th>今晚最佳分數</th>
-                <th>晴空率 / 雲量</th>
-                <th>最佳時段與 Kp</th>
-                <th>目前現況與晴空備案</th>
-                <th>即時工具</th>
-              </tr>
-            </thead>
-            <tbody>${zhRows}
-            </tbody>
+            <thead><tr><th>極光觀測城市</th><th>今晚最佳分數</th><th>晴空率 / 雲量</th><th>最佳時段與 Kp</th><th>目前現況與晴空備案</th><th>即時頁面</th></tr></thead>
+            <tbody>${zhRows}</tbody>
           </table>
         </div>
       </section>
-
-      <section class="card">
-        <h2>常見問題</h2>
-        <div class="faq-item">
-          <h3>為什麼有時候 Kp 很低，特羅姆瑟或阿比斯庫還是看得到極光？</h3>
-          <p>挪威特羅姆瑟、阿爾塔、瑞典阿比斯庫與加拿大黃刀鎮都在極光橢圓帶正下方，地磁緯度高達 65°–68°，只要天空夠暗且沒有低層厚雲，即使 Kp 1–2 也常常出現肉眼可見極光。真正決定今晚會不會撲空的，通常是頭頂的低雲層。</p>
-        </div>
-        <div class="faq-item">
-          <h3>這個今晚排行和互動版極光即時雷達有什麼差別？</h3>
-          <p>本頁每 3 小時自動預渲染全球 15 城總覽，方便快速比較各城市今晚機會；點擊進入 <a href="${RADAR_BASE}/?lang=zh">極光即時雷達</a> 後，會即時載入挪威官方 Yr.no 2.5 km 分層雲量、14 條 NOAA 太陽風數據源、61 座機場 METAR 實測校正與 360° 晴空方向雷達。</p>
-        </div>
-      </section>
     </main>
-
     <footer class="site-foot">
-      <div class="foot-links">
-        <a href="/">OhWhatIf 首頁</a>
-        <a href="${RADAR_BASE}/?lang=zh">極光即時雷達</a>
-        <a href="/zh/aurora-guide/">極光預報攻略</a>
-        <a href="/llms-live.txt">/llms-live.txt</a>
-        <a href="/llms.txt">/llms.txt</a>
-      </div>
+      <div class="foot-links"><a href="/">OhWhatIf 首頁</a><a href="${RADAR_BASE}/?lang=zh">極光即時雷達</a><a href="/zh/aurora-guide/">極光預報攻略</a><a href="/llms-live.txt">/llms-live.txt</a><a href="/llms.txt">/llms.txt</a></div>
       <span>© 2026 OhWhatIf · 零 Cookie · 免登入免費開源</span>
     </footer>
   </div>
@@ -774,48 +650,277 @@ async function run() {
 </html>
 `;
 
-  // 3. Write machine-readable JSON & llms-live.txt
+  fs.mkdirSync(path.join(ROOT, 'aurora-tonight'), { recursive: true });
+  fs.mkdirSync(path.join(ROOT, 'zh', 'aurora-tonight'), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, 'aurora-tonight', 'index.html'), enHtml, 'utf8');
+  fs.writeFileSync(path.join(ROOT, 'zh', 'aurora-tonight', 'index.html'), zhHtml, 'utf8');
+
+  // 3. Generate 15 pure-EN + 15 pure-ZH-Hant 24-hour live city pages
+  for (const c of cityResults) {
+    const enUrl = `${SITE}/aurora-tonight/${c.slug}/`;
+    const zhUrl = `${SITE}/zh/aurora-tonight/${c.slug}/`;
+    const radarEn = `${RADAR_BASE}/?lat=${c.lat}&lon=${c.lon}&name=${encodeURIComponent(`${c.countryEn} · ${c.en}`)}&lang=en`;
+    const radarZh = `${RADAR_BASE}/?lat=${c.lat}&lon=${c.lon}&name=${encodeURIComponent(`${c.countryZh} · ${c.en}`)}&lang=zh`;
+    const auroraNameEn = c.lat >= 0 ? 'Northern Lights (Aurora Borealis)' : 'Southern Lights (Aurora Australis)';
+    const auroraNameZh = c.lat >= 0 ? '北極光' : '南極光';
+
+    const verdictEn = `As of ${utcStamp}, ${c.en}, ${c.countryEn} has a tonight peak aurora viewing score of ${c.tonightPeak.score}/99 (${c.tonightPeak.tier.en}). Best dark viewing hour is around ${c.tonightPeak.localWindow} local time with ${c.tonightPeak.clearPct}% effective clear sky (${c.tonightPeak.totalCloud}% total cloud) and expected Kp ${c.tonightPeak.kp.toFixed(1)} (geomagnetic threshold for ${c.en} is ${c.neededKp <= 0.5 ? 'Kp 0–1' : `Kp ${c.neededKp.toFixed(1)}`}). Live L1 solar wind Bz is ${bzStatusEn}. ${c.tonightPeak.tier.actionEn}`;
+    const verdictZh = `截至 ${utcStamp}，${c.countryZh}${c.zh}（${c.en}）今晚最佳${auroraNameZh}觀測分數為 ${c.tonightPeak.score}/99（${c.tonightPeak.tier.zh}）。最佳暗空觀測時段約當地 ${c.tonightPeak.localWindow}，有效晴空率 ${c.tonightPeak.clearPct}%（總雲量 ${c.tonightPeak.totalCloud}%），預估地磁 Kp ${c.tonightPeak.kp.toFixed(1)}（${c.zh}地磁緯度 ${c.magLat}°，一般需 ${c.neededKp <= 0.5 ? 'Kp 0–1' : `Kp ${c.neededKp.toFixed(1)}`}）。目前 L1 太陽風 Bz 為 ${bzStatusZh}。${c.tonightPeak.tier.actionZh}`;
+
+    const siblingEn = rankedTonight.filter(o => o.slug !== c.slug).slice(0, 8)
+      .map(o => `<a class="btn" href="/aurora-tonight/${o.slug}/">${esc(o.en)} (${o.tonightPeak.score}/99)</a>`).join('\n          ');
+    const siblingZh = rankedTonight.filter(o => o.slug !== c.slug).slice(0, 8)
+      .map(o => `<a class="btn" href="/zh/aurora-tonight/${o.slug}/">${esc(o.zh)}（${o.tonightPeak.score}/99）</a>`).join('\n          ');
+
+    const hourlyRowsEn = c.hourly24.map(hr => `
+            <tr>
+              <td><strong>${esc(hr.localLabel)}</strong></td>
+              <td>${hr.isDaylight ? '<span class="badge badge-low">Daylight</span>' : `<strong>${hr.score}/99</strong> <span class="badge ${hr.tier.cls}">${esc(hr.tier.en)}</span>`}</td>
+              <td>${hr.clearPct}% clear</td>
+              <td>L ${hr.lowC}% · M ${hr.midC}% · H ${hr.highC}%</td>
+              <td>Kp ${hr.kp.toFixed(1)}</td>
+              <td>${hr.tempC !== null ? `${hr.tempC}°C` : '--'}</td>
+            </tr>`).join('');
+
+    const hourlyRowsZh = c.hourly24.map(hr => `
+            <tr>
+              <td><strong>${esc(hr.localLabel)}</strong></td>
+              <td>${hr.isDaylight ? '<span class="badge badge-low">白天</span>' : `<strong>${hr.score}/99</strong> <span class="badge ${hr.tier.cls}">${esc(hr.tier.zh)}</span>`}</td>
+              <td>晴空 ${hr.clearPct}%</td>
+              <td>低 ${hr.lowC}% · 中 ${hr.midC}% · 高 ${hr.highC}%</td>
+              <td>Kp ${hr.kp.toFixed(1)}</td>
+              <td>${hr.tempC !== null ? `${hr.tempC}°C` : '--'}</td>
+            </tr>`).join('');
+
+    const cityEnLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebPage',
+          name: `${c.en} Aurora Forecast Tonight (${isoDate}) — Live Hourly Clouds & Kp`,
+          url: enUrl,
+          inLanguage: 'en',
+          dateModified: now.toISOString(),
+          description: verdictEn,
+          about: { '@type': 'Place', name: `${c.en}, ${c.countryEn}`, geo: { '@type': 'GeoCoordinates', latitude: c.lat, longitude: c.lon } }
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            { '@type': 'Question', name: `Can I see the aurora in ${c.en} tonight?`, acceptedAnswer: { '@type': 'Answer', text: verdictEn } },
+            { '@type': 'Question', name: `Where should I drive if ${c.en} is cloudy tonight?`, acceptedAnswer: { '@type': 'Answer', text: `${c.tipEn} Recommended clear-sky backup corridor: ${c.backupEn}.` } }
+          ]
+        }
+      ]
+    };
+
+    const cityZhLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebPage',
+          name: `${c.zh}（${c.en}）今晚${auroraNameZh}預報（${isoDate}）｜24 小時分層雲量與 Kp`,
+          url: zhUrl,
+          inLanguage: 'zh-Hant',
+          dateModified: now.toISOString(),
+          description: verdictZh,
+          about: { '@type': 'Place', name: `${c.countryZh} ${c.zh}`, geo: { '@type': 'GeoCoordinates', latitude: c.lat, longitude: c.lon } }
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            { '@type': 'Question', name: `今晚在${c.zh}（${c.en}）看得到${auroraNameZh}嗎？`, acceptedAnswer: { '@type': 'Answer', text: verdictZh } },
+            { '@type': 'Question', name: `${c.zh}雲很厚的話要往哪裡找晴空？`, acceptedAnswer: { '@type': 'Answer', text: `${c.tipZh} 建議晴空備案方向：${c.backupZh}。` } }
+          ]
+        }
+      ]
+    };
+
+    const cityEnHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ohwhatif.goatcounter.com; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none';">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <title>${esc(c.en)} Aurora Forecast Tonight (${isoDate}) — Live Hourly Cloud Cover &amp; Kp | OhWhatIf</title>
+  <meta name="description" content="${esc(`Updated ${utcStamp}: ${c.en} tonight peak aurora score ${c.tonightPeak.score}/99 (${c.tonightPeak.tier.en}), ${c.tonightPeak.clearPct}% clear sky around ${c.tonightPeak.localWindow}, Kp ${c.tonightPeak.kp.toFixed(1)}. Full 24-hour low/mid/high cloud table & clear-sky backup.`)}">
+  <link rel="canonical" href="${enUrl}">
+  <link rel="alternate" hreflang="en" href="${enUrl}">
+  <link rel="alternate" hreflang="zh-Hant" href="${zhUrl}">
+  <link rel="alternate" hreflang="x-default" href="${enUrl}">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${esc(c.en)} Aurora Forecast Tonight (${isoDate}) — ${c.tonightPeak.score}/99 (${c.tonightPeak.clearPct}% Clear)">
+  <meta property="og:description" content="${esc(verdictEn.slice(0, 220))}">
+  <meta property="og:url" content="${enUrl}">
+  <meta property="og:image" content="${RADAR_BASE}/og-cover.png?v=2">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/aurora-pages.css">
+  <script type="application/ld+json">${JSON.stringify(cityEnLd)}</script>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="24" height="24"><span>OhWhatIf</span></a>
+      <nav class="top-nav" aria-label="Primary navigation">
+        <a href="/aurora-tonight/">← All 15 Cities</a>
+        <a href="${esc(radarEn)}">Live 360° Radar</a>
+        <a href="/aurora-guide/">Forecast Guide</a>
+        <a class="lang-pill" href="/zh/aurora-tonight/${c.slug}/">繁體中文</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="kicker"><span class="dot" aria-hidden="true"></span>Updated ${esc(utcStamp)} · ${esc(c.countryEn)} · ${c.magLat}° geomagnetic</div>
+        <h1>${esc(c.en)} ${auroraNameEn} Forecast Tonight</h1>
+        <div class="summary-box">
+          <div class="summary-label">Live Tonight Verdict for ${esc(c.en)} (Human &amp; AI Summary)</div>
+          <p style="margin:0;color:var(--ink);">${esc(verdictEn)}</p>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Tonight Peak Score</span><strong>${c.tonightPeak.score}/99</strong><small>${esc(c.tonightPeak.tier.en)} · ${esc(c.tonightPeak.localWindow)} local</small></div>
+          <div class="kpi"><span>Peak Hour Clear Sky</span><strong>${c.tonightPeak.clearPct}% clear</strong><small>${c.tonightPeak.totalCloud}% total cloud cover</small></div>
+          <div class="kpi"><span>Live Kp &amp; Solar Wind Bz</span><strong>Kp ${kpNow.toFixed(1)}</strong><small>Bz ${bzNow !== null ? `${bzNow > 0 ? '+' : ''}${bzNow} nT` : '--'} · Need ${c.neededKp <= 0.5 ? '0–1' : c.neededKp.toFixed(1)}</small></div>
+          <div class="kpi"><span>Clear-Sky Backup</span><strong>${esc(c.backupEn)}</strong><small>Check 360° radar before driving</small></div>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="${esc(radarEn)}">Open Live ${esc(c.en)} 360° Clear-Sky Radar →</a>
+          <a class="btn" href="${RADAR_BASE}/spots/${c.slug}/">Local Driving Corridors &amp; Road Links</a>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Next 24 Hours in ${esc(c.en)}: Layered Clouds &amp; Aurora Score</h2>
+        <p>${esc(c.tipEn)} Low clouds (&lt;2 km) block aurora heavily; thin high cirrus (&gt;6 km) often lets bright green arcs shine through.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Local Time</th><th>Aurora Score</th><th>Effective Clear</th><th>Low / Mid / High Clouds</th><th>Kp</th><th>Temp</th></tr></thead>
+            <tbody>${hourlyRowsEn}</tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Compare Tonight’s Top Aurora Cities</h2>
+        <div class="cta-row">
+          ${siblingEn}
+        </div>
+      </section>
+    </main>
+    <footer class="site-foot">
+      <div class="foot-links"><a href="/aurora-tonight/">15-City Ranking</a><a href="${esc(radarEn)}">Live Radar</a><a href="/aurora-guide/">2026 Guide</a><a href="/nordic-aurora-radar/verification/">30-Day Audit</a></div>
+      <span>© 2026 OhWhatIf · Zero Cookies · Free &amp; Open Source</span>
+    </footer>
+  </div>
+  <img class="gc-pixel" src="https://ohwhatif.goatcounter.com/count?p=/aurora-tonight/${c.slug}/&amp;t=${encodeURIComponent(c.en)}+Aurora+EN" alt="" width="1" height="1" referrerpolicy="no-referrer">
+</body>
+</html>
+`;
+
+    const cityZhHtml = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ohwhatif.goatcounter.com; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none';">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <title>${esc(c.zh)}（${esc(c.en)}）今晚${auroraNameZh}預報（${isoDate}）｜24 小時分層雲量與 Kp｜OhWhatIf</title>
+  <meta name="description" content="${esc(`更新於 ${utcStamp}：${c.countryZh}${c.zh}今晚最佳極光觀測分數 ${c.tonightPeak.score}/99（${c.tonightPeak.tier.zh}），當地 ${c.tonightPeak.localWindow} 晴空 ${c.tonightPeak.clearPct}%、預估 Kp ${c.tonightPeak.kp.toFixed(1)}。完整 24 小時低中高分層雲量與晴空備案路線。`)}">
+  <link rel="canonical" href="${zhUrl}">
+  <link rel="alternate" hreflang="zh-Hant" href="${zhUrl}">
+  <link rel="alternate" hreflang="en" href="${enUrl}">
+  <link rel="alternate" hreflang="x-default" href="${enUrl}">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${esc(c.zh)}今晚${auroraNameZh}預報（${isoDate}）｜${c.tonightPeak.score}/99・晴空 ${c.tonightPeak.clearPct}%">
+  <meta property="og:description" content="${esc(verdictZh.slice(0, 180))}">
+  <meta property="og:url" content="${zhUrl}">
+  <meta property="og:image" content="${RADAR_BASE}/og-cover.png?v=2">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/aurora-pages.css">
+  <script type="application/ld+json">${JSON.stringify(cityZhLd)}</script>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="24" height="24"><span>OhWhatIf</span></a>
+      <nav class="top-nav" aria-label="主導覽">
+        <a href="/zh/aurora-tonight/">← 回到 15 城排行</a>
+        <a href="${esc(radarZh)}">360° 晴空雷達</a>
+        <a href="/zh/aurora-guide/">極光預報攻略</a>
+        <a class="lang-pill" href="/aurora-tonight/${c.slug}/">English</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="kicker"><span class="dot" aria-hidden="true"></span>更新於 ${esc(utcStamp)} · ${esc(c.countryZh)} · 地磁緯度 ${c.magLat}°</div>
+        <h1>${esc(c.zh)}（${esc(c.en)}）今晚${auroraNameZh}預報與 24 小時雲量</h1>
+        <div class="summary-box">
+          <div class="summary-label">${esc(c.zh)}今晚即時結論摘要</div>
+          <p style="margin:0;color:var(--ink);">${esc(verdictZh)}</p>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><span>今晚最佳觀測分數</span><strong>${c.tonightPeak.score}/99</strong><small>${esc(c.tonightPeak.tier.zh)} · 當地 ${esc(c.tonightPeak.localWindow)}</small></div>
+          <div class="kpi"><span>最佳時段晴空率</span><strong>晴空 ${c.tonightPeak.clearPct}%</strong><small>總雲量 ${c.tonightPeak.totalCloud}%</small></div>
+          <div class="kpi"><span>即時 Kp 與太陽風 Bz</span><strong>Kp ${kpNow.toFixed(1)}</strong><small>Bz ${bzNow !== null ? `${bzNow > 0 ? '+' : ''}${bzNow} nT` : '--'} · 門檻 ${c.neededKp <= 0.5 ? '0–1' : c.neededKp.toFixed(1)}</small></div>
+          <div class="kpi"><span>周邊晴空備案方向</span><strong>${esc(c.backupZh)}</strong><small>出發前可開 360° 雷達確認</small></div>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="${esc(radarZh)}">開啟${esc(c.zh)} 360° 周邊晴空即時雷達 →</a>
+          <a class="btn" href="${RADAR_BASE}/spots/${c.slug}/">在地追光路線與官方即時路況</a>
+        </div>
+      </section>
+      <section class="card">
+        <h2>${esc(c.zh)}未來 24 小時逐時分數與低／中／高分層雲量</h2>
+        <p>${esc(c.tipZh)} 低雲（2 km 以下）會完全遮住極光，但薄高雲（6 km 以上）常仍透得出明顯極光弧。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>當地時間</th><th>極光分數</th><th>有效晴空</th><th>低／中／高雲層</th><th>預估 Kp</th><th>氣溫</th></tr></thead>
+            <tbody>${hourlyRowsZh}</tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card">
+        <h2>比較今晚其他極光熱點</h2>
+        <div class="cta-row">
+          ${siblingZh}
+        </div>
+      </section>
+    </main>
+    <footer class="site-foot">
+      <div class="foot-links"><a href="/zh/aurora-tonight/">今晚 15 城排行</a><a href="${esc(radarZh)}">極光即時雷達</a><a href="/zh/aurora-guide/">極光預報攻略</a><a href="/nordic-aurora-radar/verification/">30 天儀器驗證</a></div>
+      <span>© 2026 OhWhatIf · 零 Cookie · 免登入免費開源</span>
+    </footer>
+  </div>
+  <img class="gc-pixel" src="https://ohwhatif.goatcounter.com/count?p=/zh/aurora-tonight/${c.slug}/&amp;t=${encodeURIComponent(c.zh)}+Aurora+ZH" alt="" width="1" height="1" referrerpolicy="no-referrer">
+</body>
+</html>
+`;
+
+    fs.mkdirSync(path.join(ROOT, 'aurora-tonight', c.slug), { recursive: true });
+    fs.mkdirSync(path.join(ROOT, 'zh', 'aurora-tonight', c.slug), { recursive: true });
+    fs.writeFileSync(path.join(ROOT, 'aurora-tonight', c.slug, 'index.html'), cityEnHtml, 'utf8');
+    fs.writeFileSync(path.join(ROOT, 'zh', 'aurora-tonight', c.slug, 'index.html'), cityZhHtml, 'utf8');
+  }
+
+  // 4. Write machine-readable JSON & llms-live.txt
   const payload = {
     generatedAt: now.toISOString(),
     source: 'OhWhatIf Nordic Aurora Radar (NOAA SWPC + Open-Meteo)',
-    spaceWeather: {
-      kpNow,
-      kpTime,
-      kpPeak24h,
-      kpPeak72h,
-      bzNt: bzNow,
-      btNt: btNow,
-      solarWindSpeedKms: speedNow,
-      solarWindDensityPcm3: densityNow
-    },
+    spaceWeather: { kpNow, kpTime, kpPeak24h, kpPeak72h, bzNt: bzNow, btNt: btNow, solarWindSpeedKms: speedNow, solarWindDensityPcm3: densityNow },
     summaryEn: llmSummaryEn,
     summaryZh: llmSummaryZh,
-    bestTonight: {
-      slug: best.slug,
-      cityEn: best.en,
-      cityZh: best.zh,
-      score: best.tonightPeak.score,
-      clearPct: best.tonightPeak.clearPct,
-      localWindow: best.tonightPeak.localWindow
-    },
+    bestTonight: { slug: best.slug, cityEn: best.en, cityZh: best.zh, score: best.tonightPeak.score, clearPct: best.tonightPeak.clearPct, localWindow: best.tonightPeak.localWindow },
     cities: rankedTonight.map(c => ({
-      slug: c.slug,
-      cityEn: c.en,
-      cityZh: c.zh,
-      countryEn: c.countryEn,
-      lat: c.lat,
-      lon: c.lon,
-      magLat: c.magLat,
-      neededKp: c.neededKp,
-      nowScore: c.now.score,
-      nowClearPct: c.now.clearPct,
-      nowIsDaylight: c.now.isDaylight,
-      tonightPeakScore: c.tonightPeak.score,
-      tonightClearPct: c.tonightPeak.clearPct,
-      tonightLocalWindow: c.tonightPeak.localWindow,
-      tonightExpectedKp: c.tonightPeak.kp,
-      verdictEn: c.tonightPeak.tier.en,
-      verdictZh: c.tonightPeak.tier.zh,
+      slug: c.slug, cityEn: c.en, cityZh: c.zh, countryEn: c.countryEn,
+      lat: c.lat, lon: c.lon, magLat: c.magLat, neededKp: c.neededKp,
+      nowScore: c.now.score, nowClearPct: c.now.clearPct, nowIsDaylight: c.now.isDaylight,
+      tonightPeakScore: c.tonightPeak.score, tonightClearPct: c.tonightPeak.clearPct,
+      tonightLocalWindow: c.tonightPeak.localWindow, tonightExpectedKp: c.tonightPeak.kp,
+      verdictEn: c.tonightPeak.tier.en, verdictZh: c.tonightPeak.tier.zh,
+      liveEnUrl: `${SITE}/aurora-tonight/${c.slug}/`,
+      liveZhUrl: `${SITE}/zh/aurora-tonight/${c.slug}/`,
       spotUrl: `${RADAR_BASE}/spots/${c.slug}/`
     }))
   };
@@ -830,7 +935,7 @@ async function run() {
 - JSON API Snapshot: ${SITE}/aurora-tonight/latest.json
 
 ## Live Space Weather (NOAA SWPC)
-- Current Kp (1m): ${kpNow.toFixed(1)}
+- Current Kp (NOAA): ${kpNow.toFixed(1)}
 - 24h Forecast Peak Kp: ${kpPeak24h.toFixed(1)}
 - 72h Forecast Peak Kp: ${kpPeak72h.toFixed(1)}
 - L1 Solar Wind Bz: ${bzStatusEn}
@@ -842,19 +947,35 @@ ${llmSummaryEn}
 ## 摘要 (繁體中文)
 ${llmSummaryZh}
 
-## Tonight 15-City Ranking (Peak Dark-Hour Viewing Score / 99)
-${rankedTonight.map((c, i) => `${i + 1}. **${c.en} (${c.zh}, ${c.countryEn})**: Tonight peak **${c.tonightPeak.score}/99** (${c.tonightPeak.tier.en}), ${c.tonightPeak.clearPct}% effective clear sky, best window ${c.tonightPeak.localWindow} local, expected Kp ${c.tonightPeak.kp.toFixed(1)} — [Spot Guide](${RADAR_BASE}/spots/${c.slug}/)`).join('\n')}
+## Tonight 15-City Ranking & Live 24h Pages
+${rankedTonight.map((c, i) => `${i + 1}. **${c.en} (${c.zh}, ${c.countryEn})**: Tonight peak **${c.tonightPeak.score}/99** (${c.tonightPeak.tier.en}), ${c.tonightPeak.clearPct}% effective clear sky, best hour ${c.tonightPeak.localWindow} local, expected Kp ${c.tonightPeak.kp.toFixed(1)} — [Live 24h EN](${SITE}/aurora-tonight/${c.slug}/) · [即時 24h 繁中](${SITE}/zh/aurora-tonight/${c.slug}/)`).join('\n')}
 `;
 
-  fs.mkdirSync(path.join(ROOT, 'aurora-tonight'), { recursive: true });
-  fs.mkdirSync(path.join(ROOT, 'zh', 'aurora-tonight'), { recursive: true });
-
-  fs.writeFileSync(path.join(ROOT, 'aurora-tonight', 'index.html'), enHtml, 'utf8');
-  fs.writeFileSync(path.join(ROOT, 'zh', 'aurora-tonight', 'index.html'), zhHtml, 'utf8');
   fs.writeFileSync(path.join(ROOT, 'aurora-tonight', 'latest.json'), JSON.stringify(payload, null, 2) + '\n', 'utf8');
   fs.writeFileSync(path.join(ROOT, 'llms-live.txt'), llmsLive, 'utf8');
 
-  // 4. Refresh sitemap-home.xml & sitemap.xml
+  // 5. Refresh sitemap-home.xml (all 35 URLs with hreflang) & sitemap.xml
+  const citySitemapBlocks = CITIES.flatMap(c => [
+    `  <url>
+    <loc>${SITE}/aurora-tonight/${c.slug}/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE}/aurora-tonight/${c.slug}/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="${SITE}/zh/aurora-tonight/${c.slug}/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}/aurora-tonight/${c.slug}/"/>
+    <lastmod>${isoDate}</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>`,
+    `  <url>
+    <loc>${SITE}/zh/aurora-tonight/${c.slug}/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="${SITE}/zh/aurora-tonight/${c.slug}/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE}/aurora-tonight/${c.slug}/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}/aurora-tonight/${c.slug}/"/>
+    <lastmod>${isoDate}</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>`
+  ]).join('\n');
+
   const sitemapHome = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
@@ -900,6 +1021,7 @@ ${rankedTonight.map((c, i) => `${i + 1}. **${c.en} (${c.zh}, ${c.countryEn})**: 
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
+${citySitemapBlocks}
 </urlset>
 `;
   const sitemapIndex = `<?xml version="1.0" encoding="UTF-8"?>
@@ -917,9 +1039,19 @@ ${rankedTonight.map((c, i) => `${i + 1}. **${c.en} (${c.zh}, ${c.countryEn})**: 
   fs.writeFileSync(path.join(ROOT, 'sitemap-home.xml'), sitemapHome, 'utf8');
   fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), sitemapIndex, 'utf8');
 
-  console.log(`Updated live aurora SEO pages at ${utcStamp}. Best tonight: ${best.en} (${best.tonightPeak.score}/99, ${best.tonightPeak.clearPct}% clear).`);
+  console.log(`Updated 32 live aurora SEO pages (2 hubs + 30 pure-language city pages) at ${utcStamp}. Best tonight: ${best.en} (${best.tonightPeak.score}/99, ${best.tonightPeak.clearPct}% clear).`);
 
   if (process.argv.includes('--ping-indexnow')) {
+    const urlList = [
+      `${SITE}/`,
+      `${SITE}/aurora-tonight/`,
+      `${SITE}/zh/aurora-tonight/`,
+      `${SITE}/aurora-guide/`,
+      `${SITE}/zh/aurora-guide/`,
+      `${SITE}/llms-live.txt`,
+      `${SITE}/llms.txt`,
+      ...CITIES.flatMap(c => [`${SITE}/aurora-tonight/${c.slug}/`, `${SITE}/zh/aurora-tonight/${c.slug}/`])
+    ];
     const res = await fetch('https://api.indexnow.org/indexnow', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
@@ -927,18 +1059,10 @@ ${rankedTonight.map((c, i) => `${i + 1}. **${c.en} (${c.zh}, ${c.countryEn})**: 
         host: 'ohwhatif.com',
         key: INDEXNOW_KEY,
         keyLocation: `${SITE}/${INDEXNOW_KEY}.txt`,
-        urlList: [
-          `${SITE}/aurora-tonight/`,
-          `${SITE}/zh/aurora-tonight/`,
-          `${SITE}/aurora-guide/`,
-          `${SITE}/zh/aurora-guide/`,
-          `${SITE}/llms-live.txt`,
-          `${SITE}/llms.txt`,
-          `${SITE}/`
-        ]
+        urlList
       })
     });
-    console.log('IndexNow ping status:', res.status);
+    console.log(`IndexNow ping status (${urlList.length} URLs):`, res.status);
   }
 }
 

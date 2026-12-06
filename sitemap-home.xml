@@ -43,4 +43,274 @@
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/tromso/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/tromso/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/tromso/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/tromso/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/tromso/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/tromso/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/tromso/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/tromso/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/lofoten/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/lofoten/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/lofoten/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/lofoten/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/lofoten/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/lofoten/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/lofoten/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/lofoten/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/alta/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/alta/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/alta/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/alta/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/alta/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/alta/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/alta/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/alta/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/abisko/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/abisko/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/abisko/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/abisko/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/abisko/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/abisko/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/abisko/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/abisko/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/rovaniemi/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/rovaniemi/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/rovaniemi/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/rovaniemi/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/rovaniemi/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/rovaniemi/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/rovaniemi/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/rovaniemi/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/levi/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/levi/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/levi/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/levi/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/levi/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/levi/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/levi/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/levi/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/saariselka/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/saariselka/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/saariselka/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/saariselka/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/saariselka/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/saariselka/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/saariselka/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/saariselka/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/reykjavik/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/reykjavik/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/reykjavik/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/reykjavik/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/reykjavik/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/reykjavik/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/reykjavik/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/reykjavik/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/akureyri/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/akureyri/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/akureyri/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/akureyri/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/akureyri/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/akureyri/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/akureyri/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/akureyri/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/vik/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/vik/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/vik/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/vik/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/vik/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/vik/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/vik/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/vik/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/fairbanks/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/fairbanks/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/fairbanks/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/fairbanks/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/fairbanks/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/fairbanks/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/fairbanks/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/fairbanks/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/anchorage/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/anchorage/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/anchorage/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/anchorage/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/anchorage/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/anchorage/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/anchorage/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/anchorage/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/yellowknife/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/yellowknife/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/yellowknife/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/yellowknife/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/yellowknife/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/yellowknife/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/yellowknife/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/yellowknife/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/banff/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/banff/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/banff/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/banff/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/banff/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/banff/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/banff/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/banff/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/aurora-tonight/queenstown/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/queenstown/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/queenstown/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/queenstown/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://ohwhatif.com/zh/aurora-tonight/queenstown/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ohwhatif.com/zh/aurora-tonight/queenstown/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ohwhatif.com/aurora-tonight/queenstown/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ohwhatif.com/aurora-tonight/queenstown/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.88</priority>
+  </url>
 </urlset>
