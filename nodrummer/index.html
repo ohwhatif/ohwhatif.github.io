@@ -159,9 +159,16 @@
             </div>
           </div>
 
-          <!-- Acoustic Kit Selector -->
+          <!-- Acoustic Kit Selector + Master Volume -->
           <div class="control-group">
-            <span class="group-label" data-i18n="kitLabel">鼓組音色</span>
+            <div class="control-group-head">
+              <span class="group-label" data-i18n="kitLabel">鼓組音色</span>
+              <label class="vol-control" for="drum-vol" title="調整鼓聲伴奏音量，與原曲或樂器取得最佳平衡">
+                <span class="vol-label" data-i18n="volLabel">鼓聲</span>
+                <input type="range" id="drum-vol" class="vol-slider" min="15" max="100" step="1" value="78" aria-label="鼓聲伴奏音量">
+                <span class="vol-readout" id="vol-readout">78%</span>
+              </label>
+            </div>
             <div class="seg-row" role="group" aria-label="鼓組音色">
               <button type="button" class="seg-btn is-active" data-kit="cajon" aria-pressed="true" data-i18n="kitCajon">木箱鼓 Cajon</button>
               <button type="button" class="seg-btn" data-kit="brush" aria-pressed="false" data-i18n="kitBrush">輕刷鼓 Brush</button>

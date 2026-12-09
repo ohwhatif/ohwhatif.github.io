@@ -23,19 +23,24 @@
     "quiet-ballad": true,
     "bossa-breeze": true,
     "waltz-34": true,
-    "slow-68": true
+    "slow-68": true,
+    "zen-minimal-pulse": true,
+    "jazz-ride-swing": true
   };
 
   var PUSH_HAT_GROOVES = {
     "indie-drive": true,
     "fast-jrock-punk": true,
-    "city-pop-funk": true
+    "city-pop-funk": true,
+    "classic-rock": true,
+    "latin-samba-groove": true
   };
 
   var LAZY_POCKET_GROOVES = {
     "lofi-boombap": true,
     "warm-rnb-pocket": true,
-    "reggae-onedrop": true
+    "reggae-onedrop": true,
+    "modern-trap-808": true
   };
 
   var KIT_MASTER = {
@@ -249,7 +254,9 @@
     this.airRoll = null;
     this.tapeDrive = null;
     this.tapeMakeup = null;
+    this.limiter = null;
     this.master = null;
+    this.voiceStrips = null;
 
     this.pinkBuf = null;
     this.whiteBuf = null;
@@ -259,6 +266,7 @@
     this.isPlaying = false;
     this.bpm = 96;
     this.exactBpm = 96;
+    this.userVolume = 0.78;
     this.lastSyncOnePerfMs = 0;
     this.kit = "cajon";      /* cajon | brush | folk | tape */
     this.section = "verse";  /* verse | chorus */
@@ -273,8 +281,13 @@
     this.currentStep = 0;
     this.barCount = 0;
     this.nextNoteTime = 0;
+    this.lastBeatAudioSec = -1;
     this.timerId = 0;
+    this.clockWorker = null;
+    this.stepTimerIds = [];
+    this.activeOpenHatGain = null;
     this.onStepCallback = null;
+    this.onHitCallback = null;
 
     /* Auto-descending 3-tom cascade state */
     this.tomCascadeIdx = 0;
@@ -323,7 +336,7 @@
       roomConv.connect(roomLPF);
       roomLPF.connect(roomReturn);
 
-      /* Console Master EQ + Analog Tape Saturation + 16ms-Attack Bus Glue */
+      /* Console Master EQ + Analog Tape Saturation + Bus Glue + Brickwall Safety Limiter */
       var subHPF = ctx.createBiquadFilter();
       subHPF.type = "highpass";
       subHPF.frequency.value = 32;
@@ -362,8 +375,16 @@
       busComp.attack.value = 0.016;
       busComp.release.value = 0.11;
 
+      /* Fast brickwall safety limiter prevents Beat-1 Kick+Crash clipping (Red Team P2-1) */
+      var limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -1.5;
+      limiter.knee.value = 2.0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.001;
+      limiter.release.value = 0.045;
+
       var masterOut = ctx.createGain();
-      masterOut.gain.value = 0.90;
+      masterOut.gain.value = 0.90 * this.userVolume;
 
       dryBus.connect(subHPF);
       roomReturn.connect(subHPF);
@@ -374,7 +395,8 @@
       tapeDrive.connect(tapeShaper);
       tapeShaper.connect(tapeMakeup);
       tapeMakeup.connect(busComp);
-      busComp.connect(masterOut);
+      busComp.connect(limiter);
+      limiter.connect(masterOut);
       masterOut.connect(ctx.destination);
 
       this.dryBus = dryBus;
@@ -385,17 +407,42 @@
       this.airRoll = airRoll;
       this.tapeDrive = tapeDrive;
       this.tapeMakeup = tapeMakeup;
+      this.limiter = limiter;
       this.master = masterOut;
+
+      /* Pre-allocate 6 persistent voice strips (eliminates ~600 AudioNode/sec GC churn, Red Team P2-2) */
+      var defaultPans = { kick: 0.0, snare: -0.06, hat: 0.18, rim: -0.12, tom: 0.0, crash: -0.22 };
+      this.voiceStrips = {};
+      var vNames = ["kick", "snare", "hat", "rim", "tom", "crash"];
+      for (var vi = 0; vi < vNames.length; vi += 1) {
+        var vn = vNames[vi];
+        var vIn = ctx.createGain();
+        vIn.gain.value = 1.0;
+        var vPan = null;
+        if (typeof ctx.createStereoPanner === "function") {
+          vPan = ctx.createStereoPanner();
+          vPan.pan.value = defaultPans[vn] || 0;
+          vIn.connect(vPan);
+          vPan.connect(dryBus);
+        } else {
+          vIn.connect(dryBus);
+        }
+        var vSend = ctx.createGain();
+        vSend.gain.value = (ROOM_SENDS[vn] && ROOM_SENDS[vn][this.kit]) || 0.15;
+        vIn.connect(vSend);
+        vSend.connect(roomSend);
+        this.voiceStrips[vn] = { input: vIn, pan: vPan, send: vSend };
+      }
 
       this.updateBusColor(false);
     }
-    if (this.ctx.state === "suspended" && typeof this.ctx.startRendering !== "function") {
+    if ((this.ctx.state === "suspended" || this.ctx.state === "interrupted") && typeof this.ctx.startRendering !== "function") {
       return this.ctx.resume();
     }
     return Promise.resolve();
   };
 
-  /* Smoothly morph console color, room air & tape warmth across Kits and Verse <-> Chorus */
+  /* Smoothly morph console color, room air, tape warmth & persistent voice room sends */
   PocketDrumEngine.prototype.updateBusColor = function (smooth) {
     if (!this.ctx || !this.roomLPF) return;
     var p = KIT_MASTER[this.kit] || KIT_MASTER.cajon;
@@ -419,27 +466,37 @@
     }
     this.tapeDrive.gain.setTargetAtTime(targetDrive, now, tau);
     this.tapeMakeup.gain.setTargetAtTime(targetMakeup, now, tau);
+    if (this.voiceStrips) {
+      for (var vn in this.voiceStrips) {
+        if (Object.prototype.hasOwnProperty.call(this.voiceStrips, vn)) {
+          var sm = ROOM_SENDS[vn];
+          var sa = sm ? (sm[this.kit] || 0.15) : 0.15;
+          this.voiceStrips[vn].send.gain.setTargetAtTime(sa, now, tau);
+        }
+      }
+    }
   };
 
-  /* Route a voice bus into stereo dry panner + dedicated studio room send */
+  PocketDrumEngine.prototype.setVolume = function (vol) {
+    var v = clamp(Number(vol), 0.0, 1.25);
+    if (!isFinite(v)) return;
+    this.userVolume = v;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(0.90 * v, this.ctx.currentTime, 0.02);
+    }
+  };
+
+  /* Route a voice node into persistent stereo strip (zero per-hit panner/send allocation!) */
   PocketDrumEngine.prototype.connectVoice = function (voiceNode, voiceName, panVal) {
-    var ctx = this.ctx;
-    if (typeof ctx.createStereoPanner === "function" && Math.abs(panVal) > 0.001) {
-      var panner = ctx.createStereoPanner();
-      panner.pan.value = clamp(panVal, -1, 1);
-      voiceNode.connect(panner);
-      panner.connect(this.dryBus);
-    } else {
-      voiceNode.connect(this.dryBus);
+    var strip = this.voiceStrips && this.voiceStrips[voiceName];
+    if (strip) {
+      if (voiceName === "tom" && strip.pan && typeof panVal === "number" && this.ctx) {
+        strip.pan.pan.setValueAtTime(clamp(panVal, -1, 1), this.ctx.currentTime);
+      }
+      voiceNode.connect(strip.input);
+      return;
     }
-    var sendMap = ROOM_SENDS[voiceName];
-    var sendAmt = sendMap ? (sendMap[this.kit] || 0.15) : 0.15;
-    if (sendAmt > 0.005) {
-      var sGain = ctx.createGain();
-      sGain.gain.value = sendAmt;
-      voiceNode.connect(sGain);
-      sGain.connect(this.roomSend);
-    }
+    voiceNode.connect(this.dryBus);
   };
 
   PocketDrumEngine.prototype.triggerKick = function (time, vel) {
@@ -886,6 +943,14 @@
     fhLp.frequency.value = isOddSub ? 11300 : 12500;
     var fhG = ctx.createGain();
     var fhDec = isBarEndOpen ? 0.195 : ((0.048 + 0.032 * v) * (isChorus ? 1.45 : 1.0));
+    if (!isBarEndOpen && this.activeOpenHatGain) {
+      try {
+        this.activeOpenHatGain.gain.cancelScheduledValues(time);
+        this.activeOpenHatGain.gain.setTargetAtTime(0.0005, time, 0.006);
+      } catch (_) {}
+      this.activeOpenHatGain = null;
+    }
+    if (isBarEndOpen) this.activeOpenHatGain = fhG;
     fhG.gain.setValueAtTime(0.0001, time);
     fhG.gain.linearRampToValueAtTime(v * 0.25 * (isOddSub ? 0.84 : 1.0), time + 0.0015);
     fhG.gain.exponentialRampToValueAtTime(0.0008, time + fhDec);
@@ -1104,25 +1169,35 @@
     var phraseBoost = (barMod === 3 && stepIndex >= g.steps - 4) ? 1.05 : 1.0;
     var oneAnchor = (barMod === 0 && stepIndex === 0) ? 1.04 : 1.0;
 
-    /* Voice-specific micro-timing pocket (anchor kick, laid-back snare, groove-aware hat) */
+    /* Record exact unswung beat boundary for PocketLiveSync (Red Team P0-4 fix: zero swing jitter!) */
+    var bpb = g.beatsPerBar || (g.steps === 12 ? 3 : 4);
+    var stepsPerBeat = Math.max(1, g.steps / bpb);
+    if ((stepIndex % stepsPerBeat) === 0) {
+      this.lastBeatAudioSec = time;
+    }
+
+    /* Voice-specific micro-timing pocket (anchor kick, laid-back snare, groove-aware hat, brush attack pre-comp) */
     var isLazyGroove = Boolean(LAZY_POCKET_GROOVES[g.id]);
     var isPushGroove = Boolean(PUSH_HAT_GROOVES[g.id]);
     var isBackbeat = (g.steps === 16 && (stepIndex === 4 || stepIndex === 12)) || (g.steps === 12 && stepIndex === 6);
 
     var kickOff = (Math.random() - 0.5) * 0.0024;
-    var snareBias = (this.kit === "tape" || isLazyGroove) ? 0.009 : (this.kit === "brush" ? 0.006 : 0.0035);
-    var snareOff = (isBackbeat ? snareBias : 0.003) + (Math.random() - 0.5) * 0.0036;
-    var hatBias = isPushGroove ? -0.0015 : ((isLazyGroove || GENTLE_GROOVES[g.id]) ? 0.0025 : 0.0);
-    var hatOff = hatBias + (Math.random() - 0.5) * 0.0034;
+    /* Pre-compensate brush sweep 22ms linear attack by -0.006s so brush backbeats sit in pocket (Red Team P2-3) */
+    var snareBias = (this.kit === "tape" || isLazyGroove) ? 0.008 : (this.kit === "brush" ? -0.004 : 0.003);
+    var snareOff = (isBackbeat ? snareBias : 0.002) + (Math.random() - 0.5) * 0.0032;
+    var hatBias = isPushGroove ? -0.0015 : ((isLazyGroove || GENTLE_GROOVES[g.id]) ? 0.0020 : 0.0);
+    var hatOff = hatBias + (Math.random() - 0.5) * 0.0030;
 
     var tKick = Math.max(now + 0.002, time + kickOff);
     var tSnare = Math.max(now + 0.002, time + snareOff);
     var tHat = Math.max(now + 0.002, time + hatOff);
 
+    var vCrash = 0;
     if (stepIndex === 0 && this.crashOnNextOne) {
       this.crashOnNextOne = false;
       var gentle = Boolean(GENTLE_GROOVES[g.id]);
-      this.triggerCrash(tKick, gentle ? 0.38 : 0.76);
+      vCrash = gentle ? 0.38 : 0.76;
+      this.triggerCrash(tKick, vCrash);
     }
 
     var vKick = bank.kick ? bank.kick[stepIndex] : 0;
@@ -1131,6 +1206,11 @@
     var vRim = bank.rim ? bank.rim[stepIndex] : 0;
     var vTom = bank.tom ? bank.tom[stepIndex] : 0;
     var isWeakHand = (stepIndex % 2) === 1;
+
+    /* Subtle bar-4 musical variation so loops feel alive without breaking pocket (Red Team P2-3) */
+    if (!this.fillActive && barMod === 3 && g.steps === 16 && stepIndex === 14 && vKick === 0 && vSnare === 0 && !GENTLE_GROOVES[g.id]) {
+      if (this.section === "chorus" && Math.random() < 0.45) vKick = 0.34;
+    }
 
     if (vKick > 0) this.triggerKick(tKick, vKick * oneAnchor * (0.95 + Math.random() * 0.09));
     if (vSnare > 0) {
@@ -1141,9 +1221,25 @@
     if (vRim > 0) this.triggerRim(tSnare, vRim * (0.92 + Math.random() * 0.12), 1.0);
     if (vTom > 0) this.triggerTom(tSnare, vTom * (0.93 + Math.random() * 0.11));
 
+    /* Exact multi-band, voice-timestamped echo telemetry for PocketLiveSync v3.0 (Red Team P0-3 fix!) */
     if (typeof this.onHitCallback === "function") {
-      var hitEnergy = vKick * 1.0 + vSnare * 0.92 + vTom * 0.72 + vRim * 0.45 + vHat * 0.28;
-      if (hitEnergy > 0.02) this.onHitCallback(time, hitEnergy);
+      var volScale = this.userVolume || 0.78;
+      var lowE = (vKick * 1.0 + vTom * 0.35) * volScale;
+      var midE = (vSnare * 1.0 + vTom * 0.65 + vRim * 0.55 + vCrash * 0.35) * volScale;
+      var hiE = (vHat * 0.60 + vSnare * 0.45 + vCrash * 0.85 + vRim * 0.25) * volScale;
+      var totalE = lowE + midE + hiE;
+      if (totalE > 0.02) {
+        this.onHitCallback(time, totalE, {
+          tKick: tKick,
+          tSnare: tSnare,
+          tHat: tHat,
+          low: lowE,
+          mid: midE,
+          high: hiE,
+          kit: this.kit,
+          vol: volScale
+        });
+      }
     }
 
     if (typeof this.onStepCallback === "function") {
@@ -1151,32 +1247,57 @@
       var fillState = this.fillActive;
       var cb = this.onStepCallback;
       var energyMeta = { kick: vKick, snare: vSnare, isCountIn: false };
-      window.setTimeout(function () {
+      var selfEng = this;
+      var tid = window.setTimeout(function () {
+        var idx = selfEng.stepTimerIds.indexOf(tid);
+        if (idx >= 0) selfEng.stepTimerIds.splice(idx, 1);
+        if (!selfEng.isPlaying) return;
         cb(stepIndex, g.steps, fillState, energyMeta);
       }, delayMs);
+      this.stepTimerIds.push(tid);
     }
+  };
+
+  PocketDrumEngine.prototype.getStepDurationSec = function () {
+    var g = this.groove;
+    var effBpm = clamp(this.exactBpm || this.bpm, 40, 220);
+    if (!g) return 60.0 / effBpm / 4.0;
+    var bpb = g.beatsPerBar || (g.steps === 12 ? 3 : 4);
+    var spb = Math.max(1, (g.steps || 16) / bpb);
+    return (60.0 / effBpm) / spb;
+  };
+
+  /* Exact swing-free beat boundary anchor for PocketLiveSync v3.0 (Red Team P0-4) */
+  PocketDrumEngine.prototype.getBeatAnchorSec = function () {
+    var g = this.groove;
+    if (!g) return this.nextNoteTime;
+    if (this.lastBeatAudioSec > 0) return this.lastBeatAudioSec;
+    var bpb = g.beatsPerBar || (g.steps === 12 ? 3 : 4);
+    var spb = Math.max(1, (g.steps || 16) / bpb);
+    var stepSec = this.getStepDurationSec();
+    return this.nextNoteTime - (this.currentStep % spb) * stepSec;
   };
 
   PocketDrumEngine.prototype.advanceStep = function () {
     var g = this.groove;
     if (!g) return;
-    var effBpm = clamp(this.exactBpm || this.bpm, 40, 220);
-    var sixteenthSec = 60.0 / effBpm / 4.0;
+    /* Exact meter-aware step duration (fixes 6/8 playing 50% too slow, Red Team P0-5!) */
+    var baseStepSec = this.getStepDurationSec();
     var swing = g.swing || 0;
 
-    var dur = sixteenthSec;
+    var dur = baseStepSec;
     if (swing > 0 && g.steps === 16) {
       if (g.swingMode === "16th") {
         /* Authentic Neo-Soul / Lo-Fi / Reggae 16th-note swing (delays odd 16ths) */
         dur = (this.currentStep % 2 === 0)
-          ? sixteenthSec * (1 + swing * 0.55)
-          : sixteenthSec * (1 - swing * 0.55);
+          ? baseStepSec * (1 + swing * 0.55)
+          : baseStepSec * (1 - swing * 0.55);
       } else {
-        /* Classic 8th-note shuffle (delays odd 8th pairs) */
+        /* Classic 8th-note shuffle / jazz swing (delays odd 8th pairs) */
         var posInBeat = this.currentStep % 4;
         dur = (posInBeat === 0 || posInBeat === 1)
-          ? sixteenthSec * (1 + swing * 0.5)
-          : sixteenthSec * (1 - swing * 0.5);
+          ? baseStepSec * (1 + swing * 0.5)
+          : baseStepSec * (1 - swing * 0.5);
       }
     }
 
@@ -1185,8 +1306,24 @@
   };
 
   PocketDrumEngine.prototype.scheduler = function () {
-    if (!this.isPlaying || !this.ctx) return;
-    while (this.nextNoteTime < this.ctx.currentTime + 0.11) {
+    if (!this.isPlaying || !this.ctx || !this.groove) return;
+    var now = this.ctx.currentTime;
+    /* Background-tab catch-up guard: NEVER fire 50 missed hits simultaneously on tab return (Red Team P0-7!) */
+    if (now - this.nextNoteTime > 0.25) {
+      var stepSec = this.getStepDurationSec();
+      var barSec = stepSec * (this.groove.steps || 16);
+      if (barSec > 0.2) {
+        var skippedBars = Math.floor((now - this.nextNoteTime) / barSec);
+        if (skippedBars > 0) this.nextNoteTime += skippedBars * barSec;
+      }
+      var guard = 0;
+      while (this.nextNoteTime < now + 0.015 && guard < 32) {
+        this.advanceStep();
+        guard += 1;
+      }
+    }
+    var lookahead = this.clockWorker ? 0.075 : 0.11;
+    while (this.nextNoteTime < now + lookahead) {
       this.scheduleStep(this.currentStep, this.nextNoteTime);
       this.advanceStep();
     }
@@ -1212,15 +1349,40 @@
       self.fillPending = false;
       self.fillAtHalfBar = false;
       self.crashOnNextOne = false;
+      self.lastBeatAudioSec = -1;
       self.lastSyncOnePerfMs = 0;
       var wantCountIn = Boolean(self.countInEnabled && cfg.allowCountIn);
       self.countInRemaining = (wantCountIn && self.groove) ? self.groove.steps : 0;
       self.updateBusColor(false);
       self.nextNoteTime = self.ctx.currentTime + lead;
       self.scheduler();
-      self.timerId = window.setInterval(function () {
-        self.scheduler();
-      }, 25);
+      /* Use background-safe Web Worker ticker when available (immune to 1000ms tab throttling, Red Team P0-7) */
+      if (!self.clockWorker && typeof Worker === "function" && window.location && window.location.protocol !== "file:") {
+        try {
+          self.clockWorker = new Worker("./clock-worker.js");
+          self.clockWorker.onmessage = function () {
+            self.scheduler();
+          };
+          self.clockWorker.onerror = function () {
+            if (self.clockWorker) {
+              try { self.clockWorker.terminate(); } catch (_) {}
+              self.clockWorker = null;
+            }
+            if (self.isPlaying && !self.timerId) {
+              self.timerId = window.setInterval(function () { self.scheduler(); }, 25);
+            }
+          };
+        } catch (_) {
+          self.clockWorker = null;
+        }
+      }
+      if (self.clockWorker) {
+        self.clockWorker.postMessage({ cmd: "start", intervalMs: 20 });
+      } else {
+        self.timerId = window.setInterval(function () {
+          self.scheduler();
+        }, 25);
+      }
     });
   };
 
@@ -1230,10 +1392,21 @@
     this.fillPending = false;
     this.fillAtHalfBar = false;
     this.countInRemaining = 0;
+    this.lastBeatAudioSec = -1;
     this.lastSyncOnePerfMs = 0;
+    if (this.clockWorker) {
+      try { this.clockWorker.postMessage({ cmd: "stop" }); } catch (_) {}
+    }
     if (this.timerId) {
       window.clearInterval(this.timerId);
       this.timerId = 0;
+    }
+    /* Cancel any pending UI beat-LED callbacks so LEDs never flash after Stop (Red Team P2-2) */
+    if (this.stepTimerIds && this.stepTimerIds.length) {
+      for (var i = 0; i < this.stepTimerIds.length; i += 1) {
+        window.clearTimeout(this.stepTimerIds[i]);
+      }
+      this.stepTimerIds = [];
     }
   };
 
@@ -1256,6 +1429,7 @@
 
   PocketDrumEngine.prototype.setGroove = function (groove) {
     this.groove = groove;
+    this.lastBeatAudioSec = -1;
     if (groove && this.currentStep >= groove.steps) {
       this.currentStep = 0;
     }
@@ -1286,12 +1460,13 @@
     this.countInEnabled = Boolean(enabled);
   };
 
-  /* Smooth live phase micro-nudge (e.g. ±15ms for Bluetooth/speaker delay or Pass-2 refinement) */
+  /* Smooth live phase micro-nudge (e.g. ±15ms for Bluetooth/speaker delay or LiveSync) */
   PocketDrumEngine.prototype.nudgePhase = function (deltaSec) {
     if (!this.isPlaying || !this.ctx || !isFinite(deltaSec) || !this.groove) return;
     var shifted = this.nextNoteTime + deltaSec;
+    if (this.lastBeatAudioSec > 0) this.lastBeatAudioSec += deltaSec;
     var floorT = this.ctx.currentTime + 0.008;
-    var stepSec = 60.0 / clamp(this.exactBpm || this.bpm, 40, 220) / 4.0;
+    var stepSec = this.getStepDurationSec();
     var guard = 0;
     while (shifted < floorT && guard < 16) {
       shifted += stepSec;
@@ -1344,6 +1519,7 @@
     this.fillPending = false;
     this.fillAtHalfBar = false;
     this.nextNoteTime = this.ctx.currentTime + 0.015;
+    this.lastBeatAudioSec = this.nextNoteTime;
     this.scheduler();
     return Promise.resolve({ bpmAdjusted: bpmAdjusted, exactBpm: this.exactBpm });
   };

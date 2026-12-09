@@ -552,6 +552,36 @@ button:focus-visible {
   background: rgba(240, 183, 88, 0.11);
 }
 
+.control-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vol-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.vol-slider {
+  width: 96px;
+  max-width: 30vw;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+
+.vol-readout {
+  min-width: 32px;
+  text-align: right;
+  color: var(--ink);
+}
+
 /* One-Hand Live Dynamics Pads */
 .pad-row {
   display: grid;

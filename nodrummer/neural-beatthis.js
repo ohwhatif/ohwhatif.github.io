@@ -302,14 +302,27 @@
     }
   }
 
-  function workerCall(type, payload, transfer) {
+  function workerCall(type, payload, transfer, timeoutMs) {
     return new Promise(function (resolve, reject) {
       if (!workerInst) {
         reject(new Error("Worker unavailable"));
         return;
       }
       var id = ++workerSeq;
-      workerPending[id] = { resolve: resolve, reject: reject };
+      var limit = typeof timeoutMs === "number" ? timeoutMs : (type === "load" || type === "loadSeed" ? 30000 : 15000);
+      var timer = setTimeout(function () {
+        if (!workerPending[id]) return;
+        delete workerPending[id];
+        lastError = new Error("Worker timeout (" + type + ")");
+        try { workerInst && workerInst.terminate(); } catch (_) {}
+        workerInst = null;
+        useWorker = false;
+        isReady = Boolean(session && ortRef);
+        workerEnsembleCount = 0;
+        notifyStatus();
+        reject(lastError);
+      }, limit);
+      workerPending[id] = { resolve: resolve, reject: reject, timer: timer };
       var msg = { id: id, type: type };
       for (var k in payload) {
         if (Object.prototype.hasOwnProperty.call(payload, k)) msg[k] = payload[k];
@@ -318,6 +331,7 @@
         if (transfer && transfer.length) workerInst.postMessage(msg, transfer);
         else workerInst.postMessage(msg);
       } catch (err) {
+        clearTimeout(timer);
         delete workerPending[id];
         reject(err);
       }
@@ -332,6 +346,7 @@
         var d = ev && ev.data;
         if (!d || !d.id || !workerPending[d.id]) return;
         var h = workerPending[d.id];
+        if (h.timer) clearTimeout(h.timer);
         delete workerPending[d.id];
         if (d.ok) h.resolve(d);
         else h.reject(new Error(d.error || "Worker error"));
@@ -341,6 +356,7 @@
         lastError = new Error(msg);
         for (var id in workerPending) {
           if (Object.prototype.hasOwnProperty.call(workerPending, id)) {
+            if (workerPending[id].timer) clearTimeout(workerPending[id].timer);
             workerPending[id].reject(lastError);
             delete workerPending[id];
           }
@@ -348,6 +364,9 @@
         try { workerInst.terminate(); } catch (_) {}
         workerInst = null;
         useWorker = false;
+        isReady = Boolean(session && ortRef);
+        workerEnsembleCount = 0;
+        notifyStatus();
       };
       return true;
     } catch (err) {
@@ -547,7 +566,11 @@
     return sess.run(feeds).then(function (out) {
       var beatTensor = out.beat || out[sess.outputNames[0]];
       var downTensor = out.downbeat || out[sess.outputNames[1]];
-      return { bLog: beatTensor.data, dLog: downTensor.data };
+      var bLog = new Float32Array(beatTensor.data);
+      var dLog = new Float32Array(downTensor.data);
+      try { if (beatTensor && typeof beatTensor.dispose === "function") beatTensor.dispose(); } catch (_) {}
+      try { if (downTensor && typeof downTensor.dispose === "function") downTensor.dispose(); } catch (_) {}
+      return { bLog: bLog, dLog: dLog };
     });
   }
 
