@@ -24,6 +24,7 @@
   <script src="./neural-beatnet.js" defer></script>
   <script src="./audio-analyzer.js" defer></script>
   <script src="./drum-engine.js" defer></script>
+  <script src="./live-sync.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -122,7 +123,10 @@
       <!-- Section 3: Play-Along Console -->
       <section class="deck console-deck" id="console-deck" aria-labelledby="console-heading">
         <div class="section-bar">
-          <h2 class="section-title" id="console-heading" data-i18n="consoleTitle">彈唱伴奏台</h2>
+          <div class="console-head-left">
+            <h2 class="section-title" id="console-heading" data-i18n="consoleTitle">彈唱伴奏台</h2>
+            <span class="sync-pill" id="sync-pill" hidden></span>
+          </div>
           <div class="beat-strip" id="beat-strip" aria-hidden="true"></div>
         </div>
 
@@ -134,6 +138,7 @@
             </button>
 
             <div class="quick-cluster">
+              <button type="button" class="btn-step is-active" id="btn-live-sync" aria-pressed="true" data-i18n="liveSyncBtn" title="播鼓時保持麥克風背景收音，自動消除自身鼓聲回音並動態同步原曲拍點">動態跟拍</button>
               <button type="button" class="btn-step" id="btn-countin" aria-pressed="false" data-i18n="countInBtn" title="手動播放前加一小節鼓棒預備拍">預備拍</button>
               <button type="button" class="btn-step" id="btn-meter" title="一鍵切換 4/4 與 3/4 拍號">4/4</button>
               <button type="button" class="btn-step" id="btn-flip-phase" data-i18n="flipPhaseBtn" title="重拍反了？一鍵對調第一拍與第三拍（雷鬼／切分救援，快捷鍵 P）">1↔3</button>

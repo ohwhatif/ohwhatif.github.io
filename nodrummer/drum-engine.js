@@ -1141,6 +1141,11 @@
     if (vRim > 0) this.triggerRim(tSnare, vRim * (0.92 + Math.random() * 0.12), 1.0);
     if (vTom > 0) this.triggerTom(tSnare, vTom * (0.93 + Math.random() * 0.11));
 
+    if (typeof this.onHitCallback === "function") {
+      var hitEnergy = vKick * 1.0 + vSnare * 0.92 + vTom * 0.72 + vRim * 0.45 + vHat * 0.28;
+      if (hitEnergy > 0.02) this.onHitCallback(time, hitEnergy);
+    }
+
     if (typeof this.onStepCallback === "function") {
       var delayMs = Math.max(0, (time - now) * 1000);
       var fillState = this.fillActive;
