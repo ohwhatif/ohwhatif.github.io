@@ -258,6 +258,8 @@
 
     this.isPlaying = false;
     this.bpm = 96;
+    this.exactBpm = 96;
+    this.lastSyncOnePerfMs = 0;
     this.kit = "cajon";      /* cajon | brush | folk | tape */
     this.section = "verse";  /* verse | chorus */
     this.fillPending = false;
@@ -1153,7 +1155,8 @@
   PocketDrumEngine.prototype.advanceStep = function () {
     var g = this.groove;
     if (!g) return;
-    var sixteenthSec = 60.0 / clamp(this.bpm, 40, 220) / 4.0;
+    var effBpm = clamp(this.exactBpm || this.bpm, 40, 220);
+    var sixteenthSec = 60.0 / effBpm / 4.0;
     var swing = g.swing || 0;
 
     var dur = sixteenthSec;
@@ -1188,18 +1191,23 @@
     var self = this;
     var cfg = opts || {};
     var lead = typeof startDelaySec === "number" && isFinite(startDelaySec)
-      ? clamp(startDelaySec, 0.035, 0.55)
+      ? clamp(startDelaySec, 0.02, 1.80)
       : 0.04;
     return this.ensureContext().then(function () {
       if (self.isPlaying) return;
       self.isPlaying = true;
-      self.currentStep = 0;
+      var steps = (self.groove && self.groove.steps) ? self.groove.steps : 16;
+      var startStep = (typeof cfg.startStep === "number" && isFinite(cfg.startStep))
+        ? (((Math.round(cfg.startStep) % steps) + steps) % steps)
+        : 0;
+      self.currentStep = startStep;
       self.barCount = 0;
       self.tomCascadeIdx = 0;
       self.fillActive = false;
       self.fillPending = false;
       self.fillAtHalfBar = false;
       self.crashOnNextOne = false;
+      self.lastSyncOnePerfMs = 0;
       var wantCountIn = Boolean(self.countInEnabled && cfg.allowCountIn);
       self.countInRemaining = (wantCountIn && self.groove) ? self.groove.steps : 0;
       self.updateBusColor(false);
@@ -1217,6 +1225,7 @@
     this.fillPending = false;
     this.fillAtHalfBar = false;
     this.countInRemaining = 0;
+    this.lastSyncOnePerfMs = 0;
     if (this.timerId) {
       window.clearInterval(this.timerId);
       this.timerId = 0;
@@ -1254,7 +1263,8 @@
       while (v > 200) v *= 0.5;
       while (v < 50) v *= 2.0;
     }
-    this.bpm = clamp(Math.round(v), 50, 200);
+    this.exactBpm = clamp(v, 50, 200);
+    this.bpm = clamp(Math.round(this.exactBpm), 50, 200);
   };
 
   PocketDrumEngine.prototype.setKit = function (kit) {
@@ -1271,6 +1281,21 @@
     this.countInEnabled = Boolean(enabled);
   };
 
+  /* Smooth live phase micro-nudge (e.g. ±15ms for Bluetooth/speaker delay or Pass-2 refinement) */
+  PocketDrumEngine.prototype.nudgePhase = function (deltaSec) {
+    if (!this.isPlaying || !this.ctx || !isFinite(deltaSec) || !this.groove) return;
+    var shifted = this.nextNoteTime + deltaSec;
+    var floorT = this.ctx.currentTime + 0.008;
+    var stepSec = 60.0 / clamp(this.exactBpm || this.bpm, 40, 220) / 4.0;
+    var guard = 0;
+    while (shifted < floorT && guard < 16) {
+      shifted += stepSec;
+      this.currentStep = (this.currentStep + 1) % this.groove.steps;
+      guard += 1;
+    }
+    this.nextNoteTime = shifted;
+  };
+
   /* Instant 1-tap bar-phase correction (flips Beat 1<->3 in 4/4 for Reggae One-Drop, or nudges Beat 1 in 3/4) */
   PocketDrumEngine.prototype.flipPhase = function () {
     var g = this.groove;
@@ -1280,11 +1305,34 @@
     return shift;
   };
 
-  /* Instant 1-tap "Beat 1 is NOW" phase re-anchor: snaps bar clock cleanly to the musician's tap */
+  /* DJ-grade Beat-1 Sync:
+   * - 1st tap: snaps Beat 1 cleanly to NOW immediately.
+   * - 2nd tap (1..4 bars later): snaps Beat 1 AND fine-tunes exactBpm to lock drifting live recordings! */
   PocketDrumEngine.prototype.syncDownbeatNow = function () {
+    var nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     if (!this.isPlaying || !this.ctx || !this.groove) {
-      return this.start(0.02, { allowCountIn: false });
+      this.lastSyncOnePerfMs = nowMs;
+      return this.start(0.02, { allowCountIn: false }).then(function () {
+        return { bpmAdjusted: false };
+      });
     }
+    var bpmAdjusted = false;
+    var bpb = this.groove.beatsPerBar || (this.groove.steps === 12 ? 3 : 4);
+    var curBarSec = (60.0 / clamp(this.exactBpm || this.bpm, 40, 220)) * bpb;
+    if (this.lastSyncOnePerfMs > 0) {
+      var dtSec = (nowMs - this.lastSyncOnePerfMs) / 1000;
+      var estBars = Math.round(dtSec / Math.max(0.5, curBarSec));
+      if (estBars >= 1 && estBars <= 4) {
+        var measuredBarSec = dtSec / estBars;
+        var relErr = Math.abs(measuredBarSec - curBarSec) / Math.max(0.5, curBarSec);
+        if (relErr <= 0.08) {
+          var newBpm = (60.0 * bpb) / measuredBarSec;
+          this.setBpm(newBpm, { foldOctave: false });
+          bpmAdjusted = true;
+        }
+      }
+    }
+    this.lastSyncOnePerfMs = nowMs;
     this.currentStep = 0;
     this.countInRemaining = 0;
     this.fillActive = false;
@@ -1292,7 +1340,7 @@
     this.fillAtHalfBar = false;
     this.nextNoteTime = this.ctx.currentTime + 0.015;
     this.scheduler();
-    return Promise.resolve();
+    return Promise.resolve({ bpmAdjusted: bpmAdjusted, exactBpm: this.exactBpm });
   };
 
   global.PocketDrumEngine = PocketDrumEngine;

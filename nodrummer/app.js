@@ -166,6 +166,7 @@
   var usingAudioWorklet = false;
   var streamSession = null;
   var captureSampleRate = 44100;
+  var lastChunkPerfMs = 0;
   var liveWaveData = new Float32Array(128);
   var waveRaf = 0;
 
@@ -465,12 +466,19 @@
     ctx.stroke();
 
     if (isListening) {
+      var peakAbs = 0;
+      for (var p = 0; p < liveWaveData.length; p += 1) {
+        var av = liveWaveData[p] < 0 ? -liveWaveData[p] : liveWaveData[p];
+        if (av > peakAbs) peakAbs = av;
+      }
+      var visGain = peakAbs > 0.0022 ? Math.min(8.0, 0.72 / Math.max(0.05, peakAbs)) : 1.0;
       ctx.strokeStyle = "#f07c64";
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (var i = 0; i < liveWaveData.length; i += 1) {
         var x = (i / (liveWaveData.length - 1)) * w;
-        var y = h / 2 + liveWaveData[i] * (h * 0.44);
+        var scaled = Math.max(-0.98, Math.min(0.98, liveWaveData[i] * visGain));
+        var y = h / 2 + scaled * (h * 0.44);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -541,7 +549,20 @@
     return Promise.resolve(window.PocketAnalyzer.analyzeAudioBuffer(samples, sr, grooves, { useNeural: true }));
   }
 
-  function scheduleLiveTrinityRefinement(tailBuf, sr, myGen) {
+  function estimateIoLatencySec() {
+    var outLat = (engine && engine.ctx && typeof engine.ctx.outputLatency === "number" && isFinite(engine.ctx.outputLatency))
+      ? engine.ctx.outputLatency
+      : 0;
+    var baseLat = (engine && engine.ctx && typeof engine.ctx.baseLatency === "number" && isFinite(engine.ctx.baseLatency))
+      ? engine.ctx.baseLatency
+      : 0.012;
+    /* Account for half of the capture buffer plus OS audio output pipeline latency */
+    var micBufSec = usingAudioWorklet ? 0.008 : (2048 / Math.max(16000, captureSampleRate || 44100));
+    var total = outLat + baseLat + micBufSec;
+    return Math.max(0.012, Math.min(0.16, total));
+  }
+
+  function scheduleLiveTrinityRefinement(tailBuf, sr, myGen, tailCapturedPerfMs) {
     if (!tailBuf || tailBuf.length < sr * 2.5) return;
     if (!window.PocketBeatThis || !window.PocketBeatThis.isEnsembleReady || !window.PocketBeatThis.isEnsembleReady()) return;
     window.setTimeout(function () {
@@ -559,26 +580,50 @@
           return;
         }
         var prevBpm = engine.bpm;
-        engine.setBpm(aF.bpm, { foldOctave: true });
+        var prevExact = engine.exactBpm || engine.bpm;
+        engine.setBpm(aF.rawBpm || aF.bpm, { foldOctave: true });
         var bpmChanged = Math.abs(engine.bpm - prevBpm) >= 1;
+        var subBpmChanged = Math.abs((engine.exactBpm || engine.bpm) - prevExact) >= 0.15;
         var meterChanged = selectedGroove && aF.meter !== selectedGroove.meter;
-        if (bpmChanged || meterChanged) {
+
+        /* Gently align running phase to 3-Seed Trinity's refined Beat-1 phase if off by 12..140ms */
+        if (tailCapturedPerfMs > 0 && engine.ctx && engine.groove && typeof aF.nextDownbeatDelaySec === "number") {
+          var bpbF = (selectedGroove && selectedGroove.beatsPerBar) ? selectedGroove.beatsPerBar : (aF.meter === "3/4" || aF.meter === "6/8" ? 3 : 4);
+          var beatSecF = 60.0 / Math.max(50, engine.exactBpm || engine.bpm);
+          var barSecF = beatSecF * bpbF;
+          var elapsedF = Math.max(0, (performance.now() - tailCapturedPerfMs) / 1000) + estimateIoLatencySec();
+          var targetNextDown = barSecF > 0
+            ? (((aF.nextDownbeatDelaySec - elapsedF) % barSecF) + barSecF) % barSecF
+            : 0;
+          var stepSecF = beatSecF / (engine.groove.steps / bpbF);
+          var stepsLeftF = (engine.groove.steps - engine.currentStep) % engine.groove.steps;
+          var engineNextDown = Math.max(0, engine.nextNoteTime - engine.ctx.currentTime) + stepsLeftF * stepSecF;
+          var phaseErr = ((targetNextDown - engineNextDown + barSecF * 1.5) % barSecF) - barSecF * 0.5;
+          if (Math.abs(phaseErr) >= 0.012 && Math.abs(phaseErr) <= 0.14) {
+            engine.nudgePhase(phaseErr);
+          }
+        }
+
+        if (bpmChanged || meterChanged || subBpmChanged) {
           currentMatches = resFull.matches;
           if (meterChanged) selectGroove(currentMatches[0].groove, false);
           else { updateBpmDisplay(); renderMatchCards(); }
-          setStatus(t("statusLiveRefined", {
-            bpm: engine.bpm,
-            meter: aF.meter,
-            rel: typeof aF.reliability === "number" ? aF.reliability : 85
-          }));
+          if (bpmChanged || meterChanged) {
+            setStatus(t("statusLiveRefined", {
+              bpm: engine.bpm,
+              meter: aF.meter,
+              rel: typeof aF.reliability === "number" ? aF.reliability : 85
+            }));
+          }
         }
       });
     }, 80);
   }
 
-  function refineAndApplyLocked(stateObj, sessionRef, initialLagSec, isManualForce) {
+  function refineAndApplyLocked(stateObj, sessionRef, initialLagSec, isManualForce, tailCapturedPerfMs) {
+    var capMs = tailCapturedPerfMs || lastChunkPerfMs || performance.now();
     if (!stateObj || !stateObj.result || stateObj.result.analysis.lowSignal) {
-      applyLockedResult(stateObj, initialLagSec);
+      applyLockedResult(stateObj, initialLagSec, capMs);
       return;
     }
     var tailBuf = (sessionRef && sessionRef.getCleanAudioTail) ? sessionRef.getCleanAudioTail(28.0) : null;
@@ -612,11 +657,6 @@
             ? (a.speechMetrics.btScore / nBeats)
             : -1.0;
           var activeSecNow = stateObj.activeSec || 0;
-          /* Adaptive Confidence Early-Exit:
-           * - Solid Beat This! lock (isBT & spb >= 1.15 [tauD=+1.0 calibrated] & >= 2 downbeats) -> exit early!
-           * - Uncertain intro (!isBT or spb < 1.15 or < 2 downbeats) & < 9.5s -> show tentative BPM and extend window.
-           *   With off-main-thread AudioWorkletNode, capture has zero WASM stall dropouts, so we preserve
-           *   the full continuous 9-15s context (resetAfterStall=false); only reset on legacy ScriptProcessorNode. */
           if (!isManualForce && activeSecNow < 9.5 && (!isBT || spb < 1.15 || nBars < 2)) {
             isRefining = false;
             if (sessionRef && sessionRef.continueListening) sessionRef.continueListening(5.0, !usingAudioWorklet);
@@ -632,20 +672,21 @@
           }
           if (isBT) stateObj.result = btRes;
         }
-        var myGen = applyLockedResult(stateObj, totalLagSec);
+        var myGen = applyLockedResult(stateObj, totalLagSec, capMs);
         if (cleanTailCopy && myGen) {
-          scheduleLiveTrinityRefinement(cleanTailCopy, cleanTailSr, myGen);
+          scheduleLiveTrinityRefinement(cleanTailCopy, cleanTailSr, myGen, capMs);
         }
       }).catch(function () {
-        applyLockedResult(stateObj, initialLagSec);
+        applyLockedResult(stateObj, initialLagSec, capMs);
       });
       return;
     }
-    applyLockedResult(stateObj, initialLagSec);
+    applyLockedResult(stateObj, initialLagSec, capMs);
   }
 
-  function applyLockedResult(stateObj, computeLagSec) {
+  function applyLockedResult(stateObj, computeLagSec, tailCapturedPerfMs) {
     var myGen = ++refineGen;
+    var ioLatSec = estimateIoLatencySec();
     cleanupMic();
     if (!stateObj || !stateObj.result || stateObj.result.analysis.lowSignal) {
       hideAbstainCard();
@@ -666,7 +707,8 @@
 
     hideAbstainCard();
     currentMatches = result.matches;
-    engine.setBpm(a.bpm, { foldOctave: true });
+    /* Preserve exact floating-point BPM (0.01 BPM precision) to eliminate integer-rounding drift! */
+    engine.setBpm(a.rawBpm || a.bpm, { foldOctave: true });
     selectGroove(currentMatches[0].groove, true);
     var statusKey = tier === "medium" ? "statusMatchedMedium" : "statusMatched";
     setStatus(
@@ -678,17 +720,33 @@
       })
     );
 
-    /* Latency-compensated phase-locked drop-in: subtract Neural Referee compute lag from next Beat-1 target! */
-    var rawNextDown = a.nextDownbeatDelaySec || 0;
-    var beatSec = 60 / Math.max(50, engine.bpm);
+    /* Exact Bar-Step Phase-Locked Drop-In:
+     * 1) Measure exact wall-clock time elapsed since the last audio sample entered the ring buffer.
+     * 2) Subtract hardware AudioContext output/base latency + mic buffer half-length.
+     * 3) Drop in cleanly on the VERY NEXT BEAT boundary at the EXACT bar beat step (startStep),
+     *    never clamping phase to 0.04s and never dropping Beat 1 onto Beats 2/3/4! */
+    var rawNextDown = typeof a.nextDownbeatDelaySec === "number" ? a.nextDownbeatDelaySec : 0;
+    var effBpm = Math.max(50, engine.exactBpm || engine.bpm);
+    var beatSec = 60.0 / effBpm;
+    var gSteps = (selectedGroove && selectedGroove.steps) ? selectedGroove.steps : 16;
     var bpb = (selectedGroove && selectedGroove.beatsPerBar) ? selectedGroove.beatsPerBar : (a.meter === "3/4" || a.meter === "6/8" ? 3 : 4);
     var barSec = beatSec * bpb;
-    var lag = Math.max(0, computeLagSec || 0);
-    var nextDown = barSec > 0 ? (((rawNextDown - lag) % barSec) + barSec) % barSec : 0;
-    var dropDelay = nextDown <= 0.48 ? nextDown : (nextDown % beatSec);
-    if (dropDelay < 0.04 || dropDelay > 0.48) dropDelay = 0.04;
+    var exactLagSec = (tailCapturedPerfMs && tailCapturedPerfMs > 0)
+      ? Math.max(0, (performance.now() - tailCapturedPerfMs) / 1000)
+      : Math.max(0, computeLagSec || 0);
+    var nextDown = barSec > 0
+      ? (((rawNextDown - exactLagSec - ioLatSec) % barSec) + barSec) % barSec
+      : 0;
+    var beatsUntilOne = Math.floor(nextDown / beatSec);
+    var delayToNextBeat = nextDown - beatsUntilOne * beatSec;
+    if (delayToNextBeat < 0.055) {
+      delayToNextBeat += beatSec;
+      beatsUntilOne = (beatsUntilOne - 1 + bpb) % bpb;
+    }
+    var startBeatIdx = (bpb - (beatsUntilOne % bpb)) % bpb;
+    var startStep = Math.round(startBeatIdx * (gSteps / bpb)) % gSteps;
 
-    engine.start(dropDelay, { allowCountIn: false }).then(function () {
+    engine.start(delayToNextBeat, { startStep: startStep, allowCountIn: false }).then(function () {
       setPlayUI(true);
     });
     return myGen;
@@ -702,8 +760,9 @@
       return;
     }
     var t0 = performance.now();
+    var capMs = lastChunkPerfMs || t0;
     var finalState = session.forceFinalize();
-    refineAndApplyLocked(finalState, session, (performance.now() - t0) / 1000, true);
+    refineAndApplyLocked(finalState, session, (performance.now() - t0) / 1000, true, capMs);
   }
 
   function startListening() {
@@ -757,10 +816,12 @@
       usingAudioWorklet = Boolean(useWorklet);
       micStream = stream;
       captureSampleRate = engine.ctx.sampleRate || 44100;
+      lastChunkPerfMs = performance.now();
       streamSession = window.PocketAnalyzer.createStreamSession(captureSampleRate, grooves);
 
       function handleMicChunk(chunk) {
         if (!isListening || !streamSession) return;
+        lastChunkPerfMs = performance.now();
         var step = Math.max(1, Math.floor(chunk.length / liveWaveData.length));
         for (var i = 0; i < liveWaveData.length; i += 1) {
           liveWaveData[i] = chunk[i * step] || 0;
@@ -771,6 +832,7 @@
         }
 
         var t0 = performance.now();
+        var capMs = lastChunkPerfMs;
         var upd = streamSession.pushChunk(chunk);
         var computeLagSec = (performance.now() - t0) / 1000;
         if (!upd) return;
@@ -780,7 +842,7 @@
           setStatus(waitMsg);
           updateLockMeter(true, waitMsg, "-- BPM · 0%", 0);
         } else if (upd.shouldAutoLock) {
-          refineAndApplyLocked(upd, streamSession, computeLagSec);
+          refineAndApplyLocked(upd, streamSession, computeLagSec, false, capMs);
         } else if (upd.phase === "converging" && upd.liveBpm) {
           var liveBpmEl = document.getElementById("bpm-num");
           if (liveBpmEl) liveBpmEl.textContent = String(upd.liveBpm);
@@ -1215,12 +1277,38 @@
     if (syncOneBtn) {
       syncOneBtn.addEventListener("click", function () {
         hideAbstainCard();
-        engine.syncDownbeatNow().then(function () {
+        engine.syncDownbeatNow().then(function (info) {
           setPlayUI(true);
+          if (info && info.bpmAdjusted) {
+            updateBpmDisplay();
+            setStatus(currentLang === "en"
+              ? ("Beat 1 & tempo fine-locked to " + info.exactBpm.toFixed(1) + " BPM.")
+              : ("已對齊第一拍並同步微調速度至 " + info.exactBpm.toFixed(1) + " BPM。"));
+          } else {
+            setStatus(t("statusSyncedOne"));
+          }
         });
         syncOneBtn.classList.add("is-active");
         window.setTimeout(function () { syncOneBtn.classList.remove("is-active"); }, 220);
-        setStatus(t("statusSyncedOne"));
+      });
+    }
+
+    var nudgeEarlyBtn = document.getElementById("btn-nudge-early");
+    if (nudgeEarlyBtn) {
+      nudgeEarlyBtn.addEventListener("click", function () {
+        engine.nudgePhase(-0.015);
+        nudgeEarlyBtn.classList.add("is-active");
+        window.setTimeout(function () { nudgeEarlyBtn.classList.remove("is-active"); }, 180);
+        setStatus(currentLang === "en" ? "Nudged drums 15 ms earlier." : "已將鼓聲微調提前 15ms。");
+      });
+    }
+    var nudgeLateBtn = document.getElementById("btn-nudge-late");
+    if (nudgeLateBtn) {
+      nudgeLateBtn.addEventListener("click", function () {
+        engine.nudgePhase(0.015);
+        nudgeLateBtn.classList.add("is-active");
+        window.setTimeout(function () { nudgeLateBtn.classList.remove("is-active"); }, 180);
+        setStatus(currentLang === "en" ? "Nudged drums 15 ms later." : "已將鼓聲微調延後 15ms。");
       });
     }
 
@@ -1285,6 +1373,10 @@
         handleTap();
       } else if (ev.key === "s" || ev.key === "S") {
         if (syncOneBtn) syncOneBtn.click();
+      } else if (ev.key === "[") {
+        if (nudgeEarlyBtn) nudgeEarlyBtn.click();
+      } else if (ev.key === "]") {
+        if (nudgeLateBtn) nudgeLateBtn.click();
       } else if (ev.key === "p" || ev.key === "P") {
         if (flipBtn) flipBtn.click();
       } else if (ev.key === "1") {

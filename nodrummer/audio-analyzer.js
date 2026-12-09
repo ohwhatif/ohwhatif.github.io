@@ -1443,7 +1443,7 @@
       sumSq += a * a;
     }
     var rms = Math.sqrt(sumSq / Math.max(1, totalSamples));
-    var lowSignal = rms < 0.0028 || peak < 0.011;
+    var lowSignal = rms < 0.0012 || peak < 0.005;
 
     /* 1. 55 Hz rumble HPF + clean decimation to ~11,025 Hz */
     var dec = Math.max(1, Math.round(sr / 11025));
@@ -2920,6 +2920,7 @@
     var reliabilityTier = lowSignal ? "low" : (reliability < 38 ? "low" : (reliability < 60 || octaveAmbiguous ? "medium" : "high"));
     var abstainReason = lowSignal ? "weak-pulse" : (reliabilityTier === "low" ? "weak-pulse" : (octaveAmbiguous ? "octave" : null));
     var btRegime = "crisp";
+    var exactRawBpm = (best && isFinite(best.rawBpm) && best.rawBpm > 30) ? best.rawBpm : finalBpm;
     if (!lowSignal && rawNeuroOut && rawNeuroOut.modelType === "beat-this") {
       var btDec = decodeSharpTransformerDBN(rawNeuroOut, {
         lam: 0.8, dMax: 3, resetPen: 14.0, tauD: 1.0, dbFloor: -3.0,
@@ -2949,11 +2950,45 @@
         downbeatSec = Math.max(0, rawNeuroOffsetSec + btDec.downbeatTime);
         viterbiBeatsSec = btDec.beats.map(function (t) { return rawNeuroOffsetSec + t; });
         viterbiDownbeatsSec = btDec.downbeats.map(function (t) { return rawNeuroOffsetSec + t; });
-        barSec = (60 / Math.max(40, btRawBpm)) * bpb;
-        elapsedSinceDown = bufferDurSec - downbeatSec;
+        /* Tail-anchored phase & local tempo: project from the LAST real detected beat/downbeat
+         * (not Beat 1 ten seconds ago!) so live drop-in lands dead-on the current song beat. */
+        var tailRawBpm = btRawBpm;
+        if (viterbiBeatsSec.length >= 4) {
+          var tailIbis = [];
+          var kStart = Math.max(1, viterbiBeatsSec.length - 8);
+          for (var ti = kStart; ti < viterbiBeatsSec.length; ti += 1) {
+            var dtB = viterbiBeatsSec[ti] - viterbiBeatsSec[ti - 1];
+            if (dtB > 0.24 && dtB < 1.50) tailIbis.push(dtB);
+          }
+          if (tailIbis.length >= 3) {
+            tailIbis.sort(function (x, y) { return x - y; });
+            var medTailIbi = tailIbis[Math.floor(tailIbis.length / 2)];
+            var candTailBpm = 60.0 / medTailIbi;
+            if (Math.abs(candTailBpm - btRawBpm) / Math.max(1, btRawBpm) <= 0.045) {
+              tailRawBpm = btRawBpm * 0.45 + candTailBpm * 0.55;
+            }
+          }
+        }
+        var tailBeatSec = 60.0 / Math.max(40, tailRawBpm);
+        barSec = tailBeatSec * bpb;
+        var anchorDownSec = (viterbiDownbeatsSec.length > 0)
+          ? viterbiDownbeatsSec[viterbiDownbeatsSec.length - 1]
+          : downbeatSec;
+        /* Fine-align anchor phase to the most recent detected beat so micro-rubato over the last bar stays <10ms */
+        if (viterbiBeatsSec.length > 0) {
+          var lastBeatT = viterbiBeatsSec[viterbiBeatsSec.length - 1];
+          var beatsSinceAnchor = Math.round((lastBeatT - anchorDownSec) / tailBeatSec);
+          var expectedLastBeat = anchorDownSec + beatsSinceAnchor * tailBeatSec;
+          var fineDelta = lastBeatT - expectedLastBeat;
+          if (Math.abs(fineDelta) <= tailBeatSec * 0.28) {
+            anchorDownSec += fineDelta;
+          }
+        }
+        elapsedSinceDown = bufferDurSec - anchorDownSec;
         nextDownbeatDelaySec = barSec > 0
           ? ((barSec - ((elapsedSinceDown % barSec) + barSec) % barSec) % barSec)
           : 0;
+        exactRawBpm = tailRawBpm;
         confidence = Math.min(0.99, Math.max(0.55, 0.55 + Math.min(0.44, Math.max(0, btDec.score) / 120.0)));
         dualBrainAgreed = Math.abs(btRawBpm - best.rawBpm) / Math.max(1, best.rawBpm) <= 0.05;
         engineTag = (rawNeuroOut.ensembleCount && rawNeuroOut.ensembleCount > 1)
@@ -2987,6 +3022,7 @@
 
     var analysis = {
       bpm: finalBpm,
+      rawBpm: exactRawBpm,
       altBpm: altBpm,
       octaveAmbiguous: octaveAmbiguous,
       meter: meter,
@@ -3040,8 +3076,8 @@
     var minActiveSec = cfg.minActiveSec || 2.5;
     var maxActiveSec = cfg.maxActiveSec || 11.5;
     var evalIntervalSec = cfg.evalIntervalSec || 0.50;
-    var gateRms = cfg.gateRms || 0.0075;
-    var gatePeak = cfg.gatePeak || 0.022;
+    var gateRms = cfg.gateRms || 0.0026;
+    var gatePeak = cfg.gatePeak || 0.0085;
     var useNeuralReferee = cfg.useNeural !== false;
 
     var ringCap = Math.ceil(sr * maxBufferSec);
@@ -3288,29 +3324,34 @@
       var chunkDur = chunk.length / sr;
 
       if (!activeStarted) {
-        /* Sample-rate-invariant sustained RMS gate (>=0.22s): ignores AC/fan hiss AND 25-50ms stray clicks
-         * even if a click lands across two chunk boundaries, while capping ambientRms so loud speech/coughs
-         * can NEVER poison the room noise floor and deafen the mic! */
-        var effGateRms = waitChunks >= 3 ? Math.max(gateRms, ambientRms * 2.25) : gateRms;
-        var effGatePeak = waitChunks >= 3 ? Math.max(gatePeak, ambientRms * 5.2) : gatePeak;
-        var isSustainedRms = chunkRms >= effGateRms;
-        var isLoudMusicBurst = chunkRms >= effGateRms * 2.4 && pk >= effGatePeak * 1.5;
+        /* Anti-deafening sustained RMS gate:
+         * - Cap ambientRms strictly to true quiet-room noise (<=0.0042) so already-playing steady music
+         *   can NEVER poison the noise floor and permanently lock out detection!
+         * - Trigger quickly on sustained audible music OR clear percussive transients, and auto-engage
+         *   after 1.2s whenever any non-silent audio (>=0.0018 RMS) is present. */
+        var effGateRms = waitChunks >= 3 ? Math.max(gateRms, Math.min(0.0082, ambientRms * 1.95)) : gateRms;
+        var effGatePeak = waitChunks >= 3 ? Math.max(gatePeak, Math.min(0.024, ambientRms * 4.5)) : gatePeak;
+        var elapsedWaitSec = totalFedSamples / sr;
+        var isSustainedRms = chunkRms >= effGateRms
+          || (pk >= effGatePeak * 1.35 && chunkRms >= 0.0018)
+          || (elapsedWaitSec >= 1.2 && chunkRms >= 0.0018 && pk >= 0.0065);
+        var isLoudMusicBurst = chunkRms >= effGateRms * 2.0 && pk >= effGatePeak * 1.4;
 
         if (isSustainedRms) {
           hotDurSec += isLoudMusicBurst ? Math.max(chunkDur, 0.12) : chunkDur;
           preRollChunks.push(new Float32Array(chunk));
           if (preRollChunks.length > 6) preRollChunks.shift();
         } else {
-          hotDurSec = 0;
-          preRollChunks = [];
-          if (chunkRms < 0.032) {
+          hotDurSec = Math.max(0, hotDurSec - chunkDur * 0.5);
+          if (hotDurSec <= 0) preRollChunks = [];
+          if (chunkRms < 0.0065) {
             var nextAmb = waitChunks === 0 ? chunkRms : (ambientRms * 0.80 + chunkRms * 0.20);
-            ambientRms = Math.min(0.025, nextAmb);
+            ambientRms = Math.min(0.0042, nextAmb);
           }
           waitChunks += 1;
         }
 
-        if (hotDurSec >= 0.22) {
+        if (hotDurSec >= 0.18) {
           activeStarted = true;
           for (var pr = 0; pr < preRollChunks.length; pr += 1) {
             appendToRing(preRollChunks[pr]);
