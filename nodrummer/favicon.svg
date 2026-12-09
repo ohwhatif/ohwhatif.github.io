@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="cloud-pearl" x1="0.15" y1="0.05" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="68%" stop-color="#dfe8f5"/>
+      <stop offset="100%" stop-color="#a8bdd9"/>
+    </linearGradient>
+    <linearGradient id="key-amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="52%" stop-color="#f0b758"/>
+      <stop offset="100%" stop-color="#f07c64"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#111316" stroke="rgba(239,236,230,0.18)" stroke-width="1.5"/>
+  <rect x="37" y="32.2" width="11.5" height="4.6" rx="2" fill="#c7834c"/>
+  <rect x="46.2" y="21.5" width="7.2" height="12.2" rx="3.6" fill="url(#key-amber)"/>
+  <rect x="46.2" y="35.3" width="7.2" height="12.2" rx="3.6" fill="#f07c64"/>
+  <path d="M 15.5 43.5 H 37.5 A 7.2 7.2 0 0 0 38.2 29.3 A 10.6 10.6 0 0 0 18.8 25.5 A 8.8 8.8 0 0 0 15.5 43.5 Z" fill="url(#cloud-pearl)"/>
+  <ellipse cx="41.5" cy="34.5" rx="1.6" ry="3.2" fill="#3a4a63" opacity="0.58"/>
+</svg>

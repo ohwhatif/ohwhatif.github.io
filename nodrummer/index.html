@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'; manifest-src 'none'; worker-src 'self';"
+  >
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Pocket Drummer｜OhWhatIf</title>
+  <meta
+    name="description"
+    content="對著麥克風彈唱或播一段音樂，動態自動鎖定拍子並配出最合拍的木箱鼓、輕刷鼓或民謠套鼓節奏。純瀏覽器本地運算，不上傳音檔。"
+  >
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#111316">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./grooves.js" defer></script>
+  <script src="./vendor/ort.wasm.min.js" defer></script>
+  <script src="./neural-beatthis.js" defer></script>
+  <script src="./neural-beatnet.js" defer></script>
+  <script src="./audio-analyzer.js" defer></script>
+  <script src="./drum-engine.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <img class="brand-icon" src="./favicon.svg" alt="" width="24" height="24">
+        <span class="brand-name">Pocket Drummer</span>
+        <span class="brand-tag" data-i18n="protoTag">OhWhatIf · 內測原型</span>
+      </div>
+
+      <div class="lang-toggle" role="group" aria-label="切換語言" id="lang-group">
+        <button type="button" class="lang-opt" data-lang="zh-Hant" aria-pressed="true">繁中</button>
+        <span class="lang-sep" aria-hidden="true">/</span>
+        <button type="button" class="lang-opt" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- Section 1: Listen / Capture -->
+      <section class="deck listen-deck" aria-labelledby="listen-heading">
+        <div class="deck-head">
+          <div>
+            <h1 class="page-title" id="listen-heading" data-i18n="heroTitle">動態聽歌，自動配鼓</h1>
+            <p class="page-sub" data-i18n="heroSub">
+              自彈自唱、隨口哼唱，或直接把手機靠近喇叭播音樂。引擎動態抓拍，穩了自動接鼓；音檔全程本地計算，絕不上傳。
+            </p>
+          </div>
+          <div class="deck-badges">
+            <div class="privacy-note" data-i18n="localOnly">LOCAL AUDIO · ZERO UPLOAD</div>
+            <div class="engine-pill" id="engine-pill" aria-live="polite">
+              <span class="engine-dot" id="engine-dot" aria-hidden="true"></span>
+              <span id="engine-label">AI 引擎暖機中…</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="capture-stage">
+          <canvas class="wave-canvas" id="wave-canvas" width="640" height="84" aria-hidden="true"></canvas>
+
+          <div class="lock-meter" id="lock-meter" hidden>
+            <div class="lock-meter-top">
+              <span class="lock-stage" id="lock-stage">待機收音中：一有聲音自動開抓…</span>
+              <span class="lock-live-readout" id="lock-live-readout">-- BPM · 0%</span>
+            </div>
+            <div class="lock-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="lock-track">
+              <div class="lock-fill" id="lock-fill"></div>
+            </div>
+          </div>
+
+          <div class="capture-controls">
+            <button type="button" class="btn-primary" id="btn-listen">
+              <span class="rec-dot" id="rec-dot" aria-hidden="true"></span>
+              <span id="listen-label" data-i18n="listenStart">動態聽歌配鼓（麥克風）</span>
+            </button>
+
+            <button type="button" class="btn-secondary" id="btn-file">
+              <span data-i18n="fileBtn">匯入音檔抓拍（MP3/WAV）</span>
+            </button>
+            <input type="file" id="audio-file-input" accept="audio/*" hidden>
+
+            <button type="button" class="btn-secondary" id="btn-tap">
+              <span data-i18n="tapBtn">或直接敲節拍（T）</span>
+            </button>
+          </div>
+
+          <p class="status-line" id="status-line" aria-live="polite" data-i18n="statusIdle">
+            準備好了。按下開始後，照平常的速度彈唱或播歌即可（穩了最快 3 秒自動鎖定）。
+          </p>
+
+          <div class="abstain-card" id="abstain-card" role="status" aria-live="polite" hidden>
+            <div class="abstain-head">
+              <span class="abstain-badge" id="abstain-badge" data-i18n="abstainBadge">把握度不足</span>
+              <span class="abstain-title" id="abstain-title">這段我目前抓不準，先不硬配鼓</span>
+            </div>
+            <p class="abstain-desc" id="abstain-desc"></p>
+            <div class="abstain-actions">
+              <button type="button" class="btn-abstain-primary" id="btn-abstain-tap" data-i18n="abstainTapBtn">直接敲 4 下定速（最準）</button>
+              <button type="button" class="btn-abstain-ghost" id="btn-abstain-try">仍用推測 96 BPM 試聽</button>
+              <button type="button" class="btn-abstain-ghost" id="btn-abstain-retry" data-i18n="abstainRetryBtn">重新再聽一次</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Matched Grooves (Top 3) -->
+      <section class="deck matches-deck" id="matches-deck" aria-labelledby="matches-heading">
+        <div class="section-bar">
+          <h2 class="section-title" id="matches-heading" data-i18n="matchesTitle">為這段節奏挑出的 3 組鼓手</h2>
+          <span class="analysis-meta" id="analysis-meta">4/4 · 96 BPM</span>
+        </div>
+
+        <div class="match-list" id="match-list" role="radiogroup" aria-label="推薦鼓點"></div>
+      </section>
+
+      <!-- Section 3: Play-Along Console -->
+      <section class="deck console-deck" id="console-deck" aria-labelledby="console-heading">
+        <div class="section-bar">
+          <h2 class="section-title" id="console-heading" data-i18n="consoleTitle">彈唱伴奏台</h2>
+          <div class="beat-strip" id="beat-strip" aria-hidden="true"></div>
+        </div>
+
+        <div class="console-grid">
+          <!-- Play + Tempo Block -->
+          <div class="transport-row">
+            <button type="button" class="btn-play" id="btn-play" aria-pressed="false">
+              <span id="play-label" data-i18n="playBtn">播放鼓點（Space）</span>
+            </button>
+
+            <div class="quick-cluster">
+              <button type="button" class="btn-step" id="btn-countin" aria-pressed="false" data-i18n="countInBtn" title="手動播放前加一小節鼓棒預備拍">預備拍</button>
+              <button type="button" class="btn-step" id="btn-meter" title="一鍵切換 4/4 與 3/4 拍號">4/4</button>
+              <button type="button" class="btn-step" id="btn-flip-phase" data-i18n="flipPhaseBtn" title="重拍反了？一鍵對調第一拍與第三拍（雷鬼／切分救援，快捷鍵 P）">1↔3</button>
+              <button type="button" class="btn-step" id="btn-sync-one" data-i18n="syncOneBtn" title="現在就是第一拍！一鍵即時把重拍對齊當下（快捷鍵 S）">對齊 1</button>
+            </div>
+
+            <div class="tempo-cluster">
+              <button type="button" class="btn-step" id="btn-half" aria-label="半速">½×</button>
+              <button type="button" class="btn-step" id="btn-bpm-down" aria-label="降速">−</button>
+              <div class="bpm-readout">
+                <span class="bpm-num" id="bpm-num">96</span>
+                <span class="bpm-unit">BPM</span>
+              </div>
+              <button type="button" class="btn-step" id="btn-bpm-up" aria-label="加速">+</button>
+              <button type="button" class="btn-step" id="btn-double" aria-label="倍速">2×</button>
+            </div>
+          </div>
+
+          <!-- Acoustic Kit Selector -->
+          <div class="control-group">
+            <span class="group-label" data-i18n="kitLabel">鼓組音色</span>
+            <div class="seg-row" role="group" aria-label="鼓組音色">
+              <button type="button" class="seg-btn is-active" data-kit="cajon" aria-pressed="true" data-i18n="kitCajon">木箱鼓 Cajon</button>
+              <button type="button" class="seg-btn" data-kit="brush" aria-pressed="false" data-i18n="kitBrush">輕刷鼓 Brush</button>
+              <button type="button" class="seg-btn" data-kit="folk" aria-pressed="false" data-i18n="kitFolk">民謠套鼓 Folk</button>
+              <button type="button" class="seg-btn" data-kit="tape" aria-pressed="false" data-i18n="kitTape">復古茶巾鼓 Tape</button>
+            </div>
+          </div>
+
+          <!-- One-Hand Live Dynamics Pads (Verse / Chorus / Fill) -->
+          <div class="control-group">
+            <span class="group-label" data-i18n="dynamicsLabel">彈唱段落切換（單手大鍵）</span>
+            <div class="pad-row">
+              <button type="button" class="live-pad is-active" id="pad-verse" data-section="verse" aria-pressed="true">
+                <span class="pad-kicker">1</span>
+                <span class="pad-name" data-i18n="padVerse">主歌・收斂</span>
+                <span class="pad-hint" data-i18n="padVerseHint">留白給歌聲與吉他</span>
+              </button>
+
+              <button type="button" class="live-pad" id="pad-chorus" data-section="chorus" aria-pressed="false">
+                <span class="pad-kicker">2</span>
+                <span class="pad-name" data-i18n="padChorus">副歌・推起來</span>
+                <span class="pad-hint" data-i18n="padChorusHint">加重反拍與切分律動</span>
+              </button>
+
+              <button type="button" class="live-pad live-pad-fill" id="pad-fill">
+                <span class="pad-kicker">F</span>
+                <span class="pad-name" data-i18n="padFill">過門 Fill</span>
+                <span class="pad-hint" data-i18n="padFillHint">小節尾自動加過門接進下段</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span data-i18n="footNote">OhWhatIf 音樂實驗 · 零 Cookie · 本地運算 · Beat This! (MIT) & BeatNet (CC BY 4.0)</span>
+      <span class="kbd-hint" data-i18n="kbdHint">快捷鍵：Space 播放｜M 麥克風｜T 敲拍｜1 主歌｜2 副歌｜F 過門</span>
+    </footer>
+  </div>
+</body>
+</html>

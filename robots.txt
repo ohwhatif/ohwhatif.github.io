@@ -3,6 +3,7 @@
 
 User-agent: *
 Allow: /
+Disallow: /nodrummer/
 
 User-agent: GPTBot
 Allow: /
