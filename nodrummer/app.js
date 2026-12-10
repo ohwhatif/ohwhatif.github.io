@@ -1,42 +1,96 @@
 (function () {
   "use strict";
 
+  var KIT_META = {
+    cajon: { rgb: [232, 167, 84],  zh: "木箱 Cajon", en: "Cajon" },
+    brush: { rgb: [110, 169, 236], zh: "輕刷 Brush", en: "Brush" },
+    folk:  { rgb: [221, 184, 98],  zh: "民謠 Folk",  en: "Folk Kit" },
+    tape:  { rgb: [200, 182, 111], zh: "茶巾 Tape",  en: "Dead Tape" },
+    "808": { rgb: [243, 118, 64],  zh: "電音 808",   en: "808 Modern" },
+    arena: { rgb: [234, 98, 84],   zh: "現場 Arena", en: "Arena Rock" },
+    zen:   { rgb: [101, 196, 162], zh: "東方 Zen",   en: "Zen Oriental" }
+  };
+
+  var GROOVE_CATEGORY = {
+    "campfire-folk": "acoustic",
+    "syncopated-strum": "acoustic",
+    "quiet-ballad": "acoustic",
+    "boom-chick": "acoustic",
+    "classic-rock": "poprock",
+    "indie-drive": "poprock",
+    "halftime-anthem": "poprock",
+    "fast-jrock-punk": "poprock",
+    "kpop-house-2step": "poprock",
+    "city-pop-funk": "poprock",
+    "acoustic-shuffle": "jazzlatin",
+    "jazz-ride-swing": "jazzlatin",
+    "bossa-breeze": "jazzlatin",
+    "latin-samba-groove": "jazzlatin",
+    "reggaeton-dembow": "jazzlatin",
+    "reggae-onedrop": "jazzlatin",
+    "four-on-floor": "electro",
+    "warm-rnb-pocket": "electro",
+    "modern-trap-808": "electro",
+    "lofi-boombap": "electro",
+    "zen-minimal-pulse": "zenmeter",
+    "waltz-34": "zenmeter",
+    "pop-waltz-34": "zenmeter",
+    "slow-68": "zenmeter",
+    "power-68": "zenmeter"
+  };
+
+  var CRATE_TABS = [
+    { id: "all",       zh: "全部 25",    en: "All 25" },
+    { id: "acoustic",  zh: "原聲彈唱",   en: "Acoustic" },
+    { id: "poprock",   zh: "流行搖滾",   en: "Pop & Rock" },
+    { id: "jazzlatin", zh: "爵士拉丁",   en: "Jazz & Latin" },
+    { id: "electro",   zh: "電音嘻哈",   en: "808 & Hip-Hop" },
+    { id: "zenmeter",  zh: "東方・三拍", en: "Zen & 3/4 · 6/8" }
+  ];
+
   var COPY = {
     "zh-Hant": {
-      protoTag: "OhWhatIf · 內測原型",
-      heroTitle: "動態聽歌，自動配鼓",
-      heroSub:
-        "自彈自唱、隨口哼唱，或直接把手機靠近喇叭播音樂。引擎動態抓拍，穩了自動接鼓；音檔全程本地計算，絕不上傳。",
-      localOnly: "LOCAL AUDIO · ZERO UPLOAD",
-      listenStart: "動態聽歌配鼓（麥克風）",
-      listenStop: "就現在，立即鎖定開打",
-      fileBtn: "匯入音檔抓拍（MP3/WAV）",
-      tapBtn: "或直接敲節拍（T）",
-      statusIdle: "準備好了。按下開始後，照平常的速度彈唱或播歌即可（穩了最快 3 秒自動鎖定）。",
+      protoTag: "OhWhatIf · 本地即時鼓手",
+      heroTitle: "你只管彈，鼓手馬上跟上",
+      heroSub: "彈吉他、哼唱，或直接把手機靠近喇叭播歌。引擎本地抓拍、自動消回音跟拍，零上傳。",
+      shareBtn: "分享",
+      resetEditsBtn: "↺ 還原鼓點",
+      stageTapHint: "點擊舞台任一格，即可即時編修並試敲鼓點",
+      listenStart: "聽歌配鼓",
+      listenStop: "立即鎖定開打",
+      fileBtn: "匯入音檔",
+      tapBtn: "敲拍",
+      topperSuggest: "原曲已有重鼓 · 點此切「加味」不打架",
+      statusIdle: "準備好了。按下「聽歌配鼓」後直接彈唱或播歌，最快 3 秒自動鎖定。",
       statusWaiting: "待機收音中：偵測到吉他或音樂才開算，不浪費靜音時間…",
-      statusTracking: "動態抓拍中（已聽 {sec}s）… 穩了自動開打，也可點上方按鈕提前鎖定",
+      statusTracking: "動態抓拍中（已聽 {sec}s）… 穩了自動開打，也可點按鈕提前鎖定",
       statusConverging: "節拍收斂中：{bpm} BPM（{meter}）· 穩定度 {pct}%…",
       statusLowSignal: "聲音有點太小，已先保留目前設定，也可以再試一次或靠喇叭近一點。",
-      statusMatched: "動態鎖定 {bpm} BPM（{meter} · 把握度 {rel}% · 僅花 {sec}s），已選出最合拍的 3 組鼓點並開始試聽。",
+      statusMatched: "動態鎖定 {bpm} BPM（{meter} · 把握度 {rel}% · {sec}s），已選出最合拍的 3 組鼓點並開始伴奏。",
       statusLiveRefined: "背景三核 Trinity 精修確認：{bpm} BPM（{meter} · 把握度 {rel}%），已無縫微調至最準拍點。",
-      statusMatchedMedium: "已推測 {bpm} BPM（{meter} · 把握度 {rel}%，這段節奏較自由或可能有半／倍速，若不順耳可按 ½× / 2× 或敲拍）。",
+      statusMatchedMedium: "已推測 {bpm} BPM（{meter} · 把握度 {rel}%，這段節奏較自由，可按 ½× / 2× 或敲拍微調）。",
       statusAbstain: "這段目前把握度僅 {rel}%，先不硬配鼓以免干擾你。建議直接敲 4 下定速，或點下方試聽推測結果。",
-      statusFileLoading: "正在本機解析「{name}」並由 v20.0 Apex Trinity 引擎抓拍與自我檢核中（絕不上傳）…",
+      statusFileLoading: "正在本機解析「{name}」（絕不上傳）…",
       statusFileExtending: "前段把握度偏低，正在自動展開完整三核精修確認「{name}」…",
-      statusFileDone: "「{name}」解析完成：{bpm} BPM（{meter} · 把握度 {rel}% · 運算 {ms} ms），已挑出最合拍的 3 組鼓並開始試聽。",
-      statusFileDoneMedium: "「{name}」解析完成：{bpm} BPM（{meter} · 把握度 {rel}%，節奏較自由，若感偏快或偏慢可按 ½× / 2×）。",
+      statusFileDone: "「{name}」解析完成：{bpm} BPM（{meter} · 把握度 {rel}% · {ms} ms），已挑出最合拍的 3 組鼓並開始試聽。",
+      statusFileDoneMedium: "「{name}」解析完成：{bpm} BPM（{meter} · 把握度 {rel}%，節奏較自由，可按 ½× / 2× 微調）。",
       statusFileError: "無法解碼這個音檔格式，請改用常見的 WAV / MP3 / M4A 試試看。",
-      statusMicError: "無法開啟麥克風（請確認瀏覽器權限或 HTTPS 連線），可以先用旁邊的「匯入音檔」或「敲節拍」測試鼓點。",
-      statusTapReady: "請照你心中的拍子連敲 4 下「敲節拍」按鈕（或按鍵盤 T）即可秒速開打。",
+      statusMicError: "無法開啟麥克風（請確認瀏覽器權限或 HTTPS 連線），可以先用旁邊的「匯入音檔」或「敲拍」測試鼓點。",
+      statusTapReady: "請照你心中的拍子連敲 4 下「敲拍」按鈕（或按鍵盤 T）即可秒速開打。",
       statusTapHint: "繼續敲節拍（已敲 {count} 下）…",
       statusTapDone: "依你的敲拍抓到 {bpm} BPM，已自動換上最合拍的 3 組鼓。",
       statusMeterSwitched: "已切換為 {meter} 拍號（保留 {bpm} BPM），並更新最適合的鼓點。",
       statusPhaseFlipped: "已將第一拍與第三拍對調（1↔3），雷鬼／反拍直接對齊！",
       statusPhaseShifted: "已將重拍第一拍往後移一拍對齊。",
       statusSyncedOne: "已將第 1 拍即時對齊到剛剛那一下！",
-      engineWarming: "AI 引擎暖機中（快速模式可用）",
-      enginePartial: "本地 AI 就緒 · 三核載入中 ({n}/3)",
-      engineReady: "三核 AI 就緒 · 背景防卡頓",
+      statusTopperOn: "加味模式 ON：已靜音大鼓小鼓，保留沙鈴、鈸與清脆邊擊，跟著 YouTube / Spotify 原曲合奏絕不打架！",
+      statusTopperOff: "已切回完整套鼓模式。",
+      statusAutoFillOn: "自動過門 ON：每 8 小節尾自動加入真人過門銜接。",
+      statusAutoFillOff: "自動過門 OFF：維持純淨穩定循環（隨時可手動按過門 Fill）。",
+      statusShareCopied: "已複製這組鼓點設定到剪貼簿，貼給團友一起玩吧！",
+      engineWarming: "AI 引擎暖機中…",
+      enginePartial: "本地 AI 就緒 ({n}/3)",
+      engineReady: "三核 AI 就緒",
       metaAbstained: "待確認 · 可敲拍或試聽",
       abstainBadge: "把握度不足 · {rel}%",
       abstainTitle: "這段我目前抓不準，先不硬配鼓",
@@ -48,101 +102,136 @@
       abstainTryBtn: "仍用推測 ~{bpm} BPM（{meter}）試聽",
       abstainRetryBtn: "重新再聽一次",
       matchesTitle: "為這段節奏挑出的 3 組鼓手",
-      consoleTitle: "彈唱伴奏台",
-      playBtn: "播放鼓點（Space）",
-      stopBtn: "停止播放（Space）",
-      kitLabel: "鼓組音色",
+      allGroovesBtn: "探索全部 25 曲風",
+      allGroovesClose: "收起曲風庫",
+      consoleTitle: "手感伴奏台",
+      playBtn: "播放",
+      stopBtn: "停止",
       volLabel: "鼓聲",
-      kitCajon: "木箱鼓 Cajon",
-      kitBrush: "輕刷鼓 Brush",
-      kitFolk: "民謠套鼓 Folk",
-      kitTape: "復古茶巾鼓 Tape",
-      countInBtn: "預備拍",
+      kitCajon: "木箱 Cajon",
+      kitCajonSub: "溫暖原木",
+      kitBrush: "輕刷 Brush",
+      kitBrushSub: "爵士絲刷",
+      kitFolk: "民謠 Folk",
+      kitFolkSub: "原聲套鼓",
+      kitTape: "茶巾 Tape",
+      kitTapeSub: "復古暖乾",
+      kit808: "電音 808",
+      kit808Sub: "次低頻拍",
+      kitArena: "現場 Arena",
+      kitArenaSub: "搖滾炸場",
+      kitZen: "東方 Zen",
+      kitZenSub: "堂鼓木魚",
       liveSyncBtn: "動態跟拍",
+      topperBtn: "加味",
+      autoFillBtn: "自動過門",
+      countInBtn: "預備拍",
+      syncOneBtn: "對齊 1",
+      tuneDrawerBtn: "延遲與反拍微調",
+      tuneTrayLabel: "藍牙延遲 / 重拍救援：",
       flipPhaseBtn: "1↔3",
       flipPhaseTriple: "移重拍",
-      syncOneBtn: "對齊 1",
-      dynamicsLabel: "彈唱段落切換（單手大鍵）",
       padVerse: "主歌・收斂",
       padVerseHint: "留白給歌聲與吉他",
       padChorus: "副歌・推起來",
       padChorusHint: "加重反拍與切分律動",
       padFill: "過門 Fill",
-      padFillHint: "小節尾自動加過門接進下段",
-      footNote: "OhWhatIf 音樂實驗 · 零 Cookie · 本地運算 · Beat This! (MIT) & BeatNet (CC BY 4.0)",
-      kbdHint: "快捷鍵：Space 播放｜M 麥克風｜T 敲拍｜S 對齊第 1 拍｜P 對調 1↔3｜1 主歌｜2 副歌｜F 過門",
+      padFillHint: "小節尾順接進下一段",
+      footNote: "OhWhatIf 音樂實驗 · 100% 本地運算零上傳 · Beat This! (MIT) & BeatNet (CC BY 4.0)",
+      kbdHint: "Space 播放 · M 聽歌 · T 敲拍 · S 對齊 1 · P 對調 1↔3 · 1/2/F 段落",
       rankBest: "最合拍",
       rankAlt: "候選 #{n}"
     },
     en: {
-      protoTag: "OhWhatIf · Prototype",
-      heroTitle: "Listen dynamically. Lock a drummer.",
-      heroSub:
-        "Play guitar, sing, or hold your mic near a speaker. Adaptive beat tracking locks in as soon as your groove stabilizes—100% local, zero uploads.",
-      localOnly: "LOCAL AUDIO · ZERO UPLOAD",
-      listenStart: "Dynamic Listen (Mic)",
+      protoTag: "OhWhatIf · Local Live Drummer",
+      heroTitle: "Just play. Your drummer locks right in.",
+      heroSub: "Play guitar, sing, or hold your mic near a speaker. Local beat tracking with self-echo cancellation, zero uploads.",
+      shareBtn: "Share",
+      resetEditsBtn: "↺ Reset",
+      stageTapHint: "Tap any cell on the stage to sculpt & audition beats live",
+      listenStart: "Listen & Lock",
       listenStop: "Lock & Play Now",
-      fileBtn: "Analyze Audio File",
-      tapBtn: "Or Tap Tempo (T)",
-      statusIdle: "Ready. Hit listen and play, hum, or put your mic near a song (auto-locks in ~3s once steady).",
+      fileBtn: "Audio File",
+      tapBtn: "Tap (T)",
+      topperSuggest: "Heavy drums detected · Tap for Percussion-Only Topper",
+      statusIdle: "Ready. Hit Listen & Lock and play, sing, or play a song—auto-locks in ~3s once steady.",
       statusWaiting: "Waiting for sound: starts counting only when you play or start music…",
-      statusTracking: "Tracking live ({sec}s active)… auto-locks when steady, or tap above to play now",
+      statusTracking: "Tracking live ({sec}s)… auto-locks when steady, or tap button to play now",
       statusConverging: "Converging: {bpm} BPM ({meter}) · Stability {pct}%…",
       statusLowSignal: "Signal was very quiet—kept current defaults. Try holding the mic closer or tap tempo.",
-      statusMatched: "Locked to {bpm} BPM ({meter} · {rel}% confidence in {sec}s). Top 3 grooves ready—use ½× / 2× anytime.",
-      statusLiveRefined: "3-Seed Trinity background refinement: {bpm} BPM ({meter} · {rel}% confidence) seamlessly synced.",
-      statusMatchedMedium: "Tentative lock: {bpm} BPM ({meter} · {rel}% confidence). Tempo feels loose or half/double—tap ½× / 2× or Tap Tempo anytime.",
-      statusAbstain: "Confidence is too low ({rel}%), so I won't force an off-beat drum track. Tap 4 beats for an instant lock or preview my best guess below.",
-      statusFileLoading: "Decoding “{name}” locally with v20.0 Apex Trinity (zero upload)…",
-      statusFileExtending: "Low confidence on the opening excerpt—running full 3-Seed Trinity analysis for “{name}”…",
-      statusFileDone: "Analyzed “{name}”: {bpm} BPM ({meter} · {rel}% confidence in {ms} ms). Top 3 grooves ready!",
-      statusFileDoneMedium: "Analyzed “{name}”: {bpm} BPM ({meter} · {rel}% confidence, loose feel—use ½× / 2× if needed).",
+      statusMatched: "Locked to {bpm} BPM ({meter} · {rel}% confidence in {sec}s). Top 3 grooves ready.",
+      statusLiveRefined: "3-Seed Trinity refined: {bpm} BPM ({meter} · {rel}% confidence) seamlessly synced.",
+      statusMatchedMedium: "Tentative lock: {bpm} BPM ({meter} · {rel}%). Use ½× / 2× or Tap Tempo anytime.",
+      statusAbstain: "Confidence is too low ({rel}%), holding drums back. Tap 4 beats to lock or preview below.",
+      statusFileLoading: "Analyzing “{name}” locally (zero upload)…",
+      statusFileExtending: "Low confidence on opening—running full 3-Seed Trinity on “{name}”…",
+      statusFileDone: "Analyzed “{name}”: {bpm} BPM ({meter} · {rel}% · {ms} ms). Top 3 grooves ready!",
+      statusFileDoneMedium: "Analyzed “{name}”: {bpm} BPM ({meter} · {rel}%, loose feel—use ½× / 2× if needed).",
       statusFileError: "Could not decode this audio file. Please try WAV, MP3, or M4A.",
-      statusMicError: "Microphone unavailable (check permission or HTTPS). You can test right away with Audio File or Tap Tempo.",
-      statusTapReady: "Tap the Tap Tempo button (or press T) 4 times on your beat to start right away.",
+      statusMicError: "Microphone unavailable (check permission or HTTPS). Try Audio File or Tap Tempo.",
+      statusTapReady: "Tap the Tap button (or press T) 4 times on your beat to start right away.",
       statusTapHint: "Keep tapping ({count} taps)…",
       statusTapDone: "Locked to {bpm} BPM from your taps with 3 matching grooves.",
       statusMeterSwitched: "Switched to {meter} meter (keeping {bpm} BPM) with matching grooves.",
       statusPhaseFlipped: "Flipped Beat 1 ↔ Beat 3 for instant Reggae / off-beat alignment!",
       statusPhaseShifted: "Shifted Downbeat (Beat 1) forward by one beat.",
       statusSyncedOne: "Beat 1 re-anchored cleanly to your tap!",
-      engineWarming: "Warming local AI (fast fallback ready)",
-      enginePartial: "Local AI ready · Trinity ({n}/3)",
-      engineReady: "3-Seed AI Ready · Worker",
+      statusTopperOn: "Topper Mode ON: Kick & snare muted, keeping crisp shaker, hat & rim to jam over mastered tracks!",
+      statusTopperOff: "Full Drum Kit restored.",
+      statusAutoFillOn: "Auto-Fill ON: musical turnaround fill every 8 bars.",
+      statusAutoFillOff: "Auto-Fill OFF: steady continuous pocket (tap Fill anytime).",
+      statusShareCopied: "Jam setup copied to clipboard—share with your bandmates!",
+      engineWarming: "Warming AI…",
+      enginePartial: "Local AI Ready ({n}/3)",
+      engineReady: "3-Seed AI Ready",
       metaAbstained: "Pending · Tap or Preview",
       abstainBadge: "Low Confidence · {rel}%",
       abstainTitle: "I can't lock this groove reliably yet",
-      abstainReasonRubato: "The tempo breathes too freely (expressive rubato), so a rigid drum grid would clash with your playing.",
-      abstainReasonWeak: "No clear rhythmic pulse or percussion detected (melody-only, ambient sound, or distant mic).",
-      abstainReasonSparse: "Sparse notes or heavy syncopated rests made the beat grid uncertain—holding drums back so I don't play off-beat.",
-      abstainReasonSpeech: "This sounded like spoken voice rather than steady music, so drums stayed off.",
+      abstainReasonRubato: "The tempo breathes too freely (expressive rubato), so a rigid drum grid would clash.",
+      abstainReasonWeak: "No clear rhythmic pulse detected (melody-only, ambient sound, or distant mic).",
+      abstainReasonSparse: "Sparse notes or heavy rests made the beat grid uncertain—holding drums back.",
+      abstainReasonSpeech: "Sounded like spoken voice rather than steady music, so drums stayed off.",
       abstainTapBtn: "Tap 4 Beats to Lock (Fastest)",
       abstainTryBtn: "Try Best Guess ~{bpm} BPM ({meter})",
       abstainRetryBtn: "Listen Again",
       matchesTitle: "Top 3 Matching Grooves",
-      consoleTitle: "Play-Along Console",
-      playBtn: "Play Beat (Space)",
-      stopBtn: "Stop Beat (Space)",
-      kitLabel: "Acoustic Kit",
+      allGroovesBtn: "Explore All 25 Grooves",
+      allGroovesClose: "Hide Groove Crate",
+      consoleTitle: "Performance Console",
+      playBtn: "Play",
+      stopBtn: "Stop",
       volLabel: "Drums",
       kitCajon: "Cajon",
+      kitCajonSub: "Warm Wood",
       kitBrush: "Brush",
+      kitBrushSub: "Jazz Sweep",
       kitFolk: "Folk Kit",
+      kitFolkSub: "Studio Shells",
       kitTape: "Dead Tape",
-      countInBtn: "Count-in",
+      kitTapeSub: "Warm Lo-Fi",
+      kit808: "808 Modern",
+      kit808Sub: "Sub & Clap",
+      kitArena: "Arena Rock",
+      kitArenaSub: "Live Punch",
+      kitZen: "Zen Oriental",
+      kitZenSub: "Tanggu & Wood",
       liveSyncBtn: "Live Sync",
+      topperBtn: "Topper",
+      autoFillBtn: "Auto-Fill",
+      countInBtn: "Count-in",
+      syncOneBtn: "Sync 1",
+      tuneDrawerBtn: "Timing & Phase",
+      tuneTrayLabel: "Bluetooth / Downbeat rescue:",
       flipPhaseBtn: "1↔3",
       flipPhaseTriple: "Shift 1",
-      syncOneBtn: "Sync 1",
-      dynamicsLabel: "One-Hand Song Sections",
       padVerse: "Verse · Restrained",
       padVerseHint: "Leaves room for voice & guitar",
       padChorus: "Chorus · Lift",
       padChorusHint: "Fuller backbeat & subdivision",
       padFill: "Trigger Fill",
       padFillHint: "Musical fill into the next bar",
-      footNote: "OhWhatIf Music Lab · No Cookies · Local Audio · Beat This! (MIT) & BeatNet (CC BY 4.0)",
-      kbdHint: "Keys: Space Play | M Mic | T Tap | S Sync 1 | P Flip 1↔3 | 1 Verse | 2 Chorus | F Fill",
+      footNote: "OhWhatIf Music Lab · 100% Local Audio · Beat This! (MIT) & BeatNet (CC BY 4.0)",
+      kbdHint: "Space Play · M Listen · T Tap · S Sync 1 · P Flip 1↔3 · 1/2/F Sections",
       rankBest: "BEST FIT",
       rankAlt: "ALT #{n}"
     }
@@ -157,6 +246,7 @@
   var grooves = window.PocketGrooves || [];
   var currentMatches = [];
   var selectedGroove = grooves[0];
+  var activeCrateCat = "all";
   var pendingAbstainResult = null;
   var refineGen = 0;
   var speechRetryCount = 0;
@@ -179,6 +269,23 @@
   var liveWaveData = new Float32Array(128);
   var waveRaf = 0;
 
+  /* Living 60fps Stage Visualizer state */
+  var stageState = {
+    step: -1,
+    totalSteps: 16,
+    lastStepMs: 0,
+    stepDurMs: 150,
+    fillActive: false,
+    kickPulse: 0,
+    snarePulse: 0,
+    hatPulse: 0,
+    rimPulse: 0,
+    crashPulse: 0,
+    barCount: 0,
+    ripples: []
+  };
+  var beatThumpTimer = 0;
+
   /* Tap-tempo state */
   var tapTimes = [];
 
@@ -187,9 +294,7 @@
       var q = (new URLSearchParams(window.location.search).get("lang") || "").toLowerCase();
       if (q === "en") return "en";
       if (q === "zh" || q === "zh-hant" || q === "zh-tw") return "zh-Hant";
-    } catch (_) {
-      // Ignore malformed query string.
-    }
+    } catch (_) {}
     var langs = Array.isArray(navigator.languages) && navigator.languages.length
       ? navigator.languages
       : (navigator.language ? [navigator.language] : []);
@@ -215,9 +320,61 @@
     return str;
   }
 
+  function getKitLabel(kitId) {
+    var m = KIT_META[kitId] || KIT_META.cajon;
+    return currentLang === "en" ? m.en : m.zh;
+  }
+
+  function getKitRgb(kitId) {
+    var m = KIT_META[kitId] || KIT_META.cajon;
+    return m.rgb;
+  }
+
   function setStatus(msg) {
     var el = document.getElementById("status-line");
     if (el) el.textContent = msg;
+  }
+
+  function updateStageHud() {
+    var gEl = document.getElementById("stage-groove-name");
+    var kEl = document.getElementById("stage-kit-chip");
+    var mEl = document.getElementById("stage-mode-chip");
+    var bEl = document.getElementById("stage-bar-chip");
+    var rEl = document.getElementById("btn-reset-edits");
+    if (gEl && selectedGroove) {
+      gEl.textContent = (selectedGroove.name && selectedGroove.name[currentLang]) || selectedGroove.id;
+    }
+    if (kEl) {
+      kEl.textContent = getKitLabel(engine.kit);
+    }
+    if (mEl) {
+      mEl.hidden = !engine.topperMode;
+      mEl.textContent = t("topperBtn");
+    }
+    if (bEl) {
+      if (engine.isPlaying && stageState.barCount > 0) {
+        var mod8 = ((stageState.barCount - 1) % 8) + 1;
+        var isFillBar = Boolean(stageState.fillActive || (engine.autoFillEnabled && mod8 === 8));
+        bEl.hidden = false;
+        bEl.classList.toggle("is-fill-bar", isFillBar);
+        bEl.textContent = isFillBar
+          ? ("BAR " + mod8 + "/8 · FILL")
+          : ("BAR " + mod8 + "/8");
+      } else {
+        bEl.hidden = true;
+        bEl.classList.remove("is-fill-bar");
+      }
+    }
+    if (rEl) {
+      rEl.hidden = !(engine.hasStepOverrides && engine.hasStepOverrides());
+    }
+  }
+
+  function updateTopperHint() {
+    var chip = document.getElementById("topper-hint");
+    if (!chip) return;
+    var show = Boolean(detectedStyle && detectedStyle.hasHeavyDrums && !engine.topperMode && !pendingAbstainResult);
+    chip.hidden = !show;
   }
 
   function syncWakeLock() {
@@ -268,6 +425,7 @@
     if (card) card.hidden = true;
     setAbstainedDecks(false);
     updateBpmDisplay();
+    updateTopperHint();
   }
 
   function showAbstainCard(result) {
@@ -296,6 +454,7 @@
     if (metaEl) metaEl.textContent = t("metaAbstained");
     setAbstainedDecks(true);
     card.hidden = false;
+    updateTopperHint();
     setStatus(t("statusAbstain", { rel: rel }));
   }
 
@@ -326,24 +485,24 @@
     pill.hidden = false;
     if (!snap) {
       pill.classList.remove("is-holding");
-      pill.textContent = currentLang === "en" ? "Live Sync · Listening" : "動態跟拍 · 消回音中";
+      pill.textContent = currentLang === "en" ? "Live Sync · AEC" : "動態跟拍 · 消回音中";
       return;
     }
     if (snap.mode === "holding") {
       pill.classList.add("is-holding");
-      pill.textContent = currentLang === "en" ? "Live Sync · Holding" : "動態跟拍 · 待機";
+      pill.textContent = currentLang === "en" ? "Live Sync · Hold" : "動態跟拍 · 待機";
     } else if (snap.mode === "speaker-aec") {
       pill.classList.remove("is-holding");
       var sign = snap.phaseErrMs >= 0 ? "+" : "";
       pill.textContent = currentLang === "en"
-        ? ("Live Sync · AEC " + snap.tauMs + "ms · " + sign + snap.phaseErrMs + "ms")
-        : ("動態跟拍 · 消回音 " + snap.tauMs + "ms · " + sign + snap.phaseErrMs + "ms");
+        ? ("Live Sync · " + sign + snap.phaseErrMs + "ms")
+        : ("動態跟拍 · " + sign + snap.phaseErrMs + "ms");
     } else {
       pill.classList.remove("is-holding");
       var signC = snap.phaseErrMs >= 0 ? "+" : "";
       pill.textContent = currentLang === "en"
-        ? ("Live Sync · Clean · " + signC + snap.phaseErrMs + "ms")
-        : ("動態跟拍 · 零回音 · " + signC + snap.phaseErrMs + "ms");
+        ? ("Live Sync · " + signC + snap.phaseErrMs + "ms")
+        : ("動態跟拍 · " + signC + snap.phaseErrMs + "ms");
     }
   }
 
@@ -368,6 +527,7 @@
     if (flipBtn && selectedGroove) {
       flipBtn.textContent = selectedGroove.steps === 16 ? t("flipPhaseBtn") : t("flipPhaseTriple");
     }
+    stageState.stepDurMs = Math.max(45, engine.getStepDurationSec() * 1000);
   }
 
   function renderBeatStrip() {
@@ -383,7 +543,25 @@
     }
   }
 
-  function highlightBeat(stepIndex, totalSteps, fillActive) {
+  function ensureStageLoop() {
+    if (!waveRaf) {
+      waveRaf = window.requestAnimationFrame(drawStageFrame);
+    }
+  }
+
+  function spawnStageRipple(nx, ny, strength, colorRgb) {
+    stageState.ripples.push({
+      nx: nx,
+      ny: ny,
+      r: 0.015,
+      alpha: Math.min(0.95, 0.35 + strength * 0.6),
+      rgb: colorRgb || getKitRgb(engine.kit)
+    });
+    if (stageState.ripples.length > 18) stageState.ripples.shift();
+    ensureStageLoop();
+  }
+
+  function highlightBeat(stepIndex, totalSteps, fillActive, meta) {
     var leds = document.querySelectorAll("[data-beat-led]");
     var beats = leds.length || 4;
     var stepsPerBeat = Math.max(1, Math.round(totalSteps / beats));
@@ -398,26 +576,104 @@
     if (fillPad) {
       fillPad.classList.toggle("is-armed", Boolean(fillActive || engine.fillPending || engine.fillAtHalfBar));
     }
+
+    /* Sculptural Beat-1 micro-thump on Tempo Dial & Active Section Pad */
+    if (isOnBeat && curBeat === 0 && !(meta && meta.isCountIn)) {
+      var dial = document.getElementById("bpm-dial");
+      var activePad = document.querySelector(".live-pad.is-active");
+      if (dial) dial.classList.add("is-beat-one");
+      if (activePad) activePad.classList.add("is-beat-thump");
+      if (beatThumpTimer) window.clearTimeout(beatThumpTimer);
+      beatThumpTimer = window.setTimeout(function () {
+        if (dial) dial.classList.remove("is-beat-one");
+        if (activePad) activePad.classList.remove("is-beat-thump");
+      }, 115);
+    }
+
+    /* Feed Living 60fps Rhythm Stage */
+    stageState.step = stepIndex;
+    stageState.totalSteps = totalSteps || 16;
+    stageState.lastStepMs = performance.now();
+    stageState.stepDurMs = Math.max(45, engine.getStepDurationSec() * 1000);
+    stageState.fillActive = Boolean(fillActive);
+    if (meta) {
+      var prevBar = stageState.barCount;
+      stageState.barCount = meta.barCount || stageState.barCount;
+      if (stepIndex === 0 || stageState.barCount !== prevBar || fillActive) {
+        updateStageHud();
+      }
+      var nx = (stepIndex + 0.5) / stageState.totalSteps;
+      if (meta.kick > 0) {
+        stageState.kickPulse = Math.max(stageState.kickPulse, meta.kick);
+        spawnStageRipple(nx, 0.89, meta.kick, getKitRgb(engine.kit));
+      }
+      if (meta.snare > 0) {
+        stageState.snarePulse = Math.max(stageState.snarePulse, meta.snare);
+        spawnStageRipple(nx, 0.64, meta.snare, [244, 239, 230]);
+      }
+      if (meta.rim > 0 || meta.tom > 0) {
+        var rVal = Math.max(meta.rim || 0, meta.tom || 0);
+        stageState.rimPulse = Math.max(stageState.rimPulse, rVal);
+        if (rVal > 0.35) spawnStageRipple(nx, 0.39, rVal, engine.topperMode ? [87, 203, 152] : getKitRgb(engine.kit));
+      }
+      if (meta.hat > 0) {
+        stageState.hatPulse = Math.max(stageState.hatPulse, meta.hat);
+      }
+      if (meta.crash > 0) {
+        stageState.crashPulse = Math.max(stageState.crashPulse, meta.crash);
+      }
+    }
+    ensureStageLoop();
+  }
+
+  function buildDnaStrip(groove) {
+    var wrap = document.createElement("div");
+    wrap.className = "dna-strip";
+    wrap.setAttribute("aria-hidden", "true");
+    var sig = (groove && groove.signature && groove.signature.length) ? groove.signature : [1, 0, 0.4, 0, 0.8, 0, 0.4, 0];
+    for (var i = 0; i < sig.length; i += 1) {
+      var bar = document.createElement("span");
+      var v = Math.max(0.15, Math.min(1, sig[i] || 0));
+      bar.className = "dna-bar" + (v >= 0.72 ? " is-accent" : "");
+      bar.style.height = Math.round(v * 100) + "%";
+      wrap.appendChild(bar);
+    }
+    return wrap;
   }
 
   function selectGroove(groove, autoSwitchKit) {
     selectedGroove = groove;
     engine.setGroove(groove);
     if (autoSwitchKit && groove.defaultKit) {
-      setKitUI(groove.defaultKit);
+      setKitUI(groove.defaultKit, false);
     }
     renderBeatStrip();
     updateBpmDisplay();
+    updateStageHud();
     renderMatchCards();
+    renderCrateGrid();
+    ensureStageLoop();
   }
 
-  function setKitUI(kit) {
+  function setKitUI(kit, previewTap) {
     engine.setKit(kit);
-    var btns = document.querySelectorAll("[data-kit]");
+    document.body.setAttribute("data-theme-kit", engine.kit);
+    var btns = document.querySelectorAll("button[data-kit]");
+    var activeBtn = null;
     for (var i = 0; i < btns.length; i += 1) {
-      var active = btns[i].getAttribute("data-kit") === kit;
+      var active = btns[i].getAttribute("data-kit") === engine.kit;
       btns[i].classList.toggle("is-active", active);
       btns[i].setAttribute("aria-pressed", active ? "true" : "false");
+      if (active) activeBtn = btns[i];
+    }
+    if (activeBtn && activeBtn.parentElement && activeBtn.parentElement.scrollWidth > activeBtn.parentElement.clientWidth + 4) {
+      try { activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+    }
+    updateStageHud();
+    ensureStageLoop();
+    if (previewTap && !engine.isPlaying) {
+      engine.previewVoice("snare").catch(function () {});
+      spawnStageRipple(0.5, 0.64, 0.8, getKitRgb(engine.kit));
     }
   }
 
@@ -429,19 +685,58 @@
       pads[i].classList.toggle("is-active", active);
       pads[i].setAttribute("aria-pressed", active ? "true" : "false");
     }
+    updateStageHud();
+    ensureStageLoop();
+  }
+
+  function setTopperUI(enabled, announce) {
+    engine.setTopperMode(enabled);
+    var btn = document.getElementById("btn-topper");
+    if (btn) {
+      btn.classList.toggle("is-active", engine.topperMode);
+      btn.setAttribute("aria-pressed", engine.topperMode ? "true" : "false");
+    }
+    updateStageHud();
+    updateTopperHint();
+    ensureStageLoop();
+    if (isLiveFollowing && liveSync && engine.ctx) {
+      liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
+    }
+    if (announce) {
+      setStatus(t(engine.topperMode ? "statusTopperOn" : "statusTopperOff"));
+    }
+  }
+
+  function setAutoFillUI(enabled, announce) {
+    engine.setAutoFill(enabled);
+    var btn = document.getElementById("btn-autofill");
+    if (btn) {
+      btn.classList.toggle("is-active", engine.autoFillEnabled);
+      btn.setAttribute("aria-pressed", engine.autoFillEnabled ? "true" : "false");
+    }
+    updateStageHud();
+    if (announce) {
+      setStatus(t(engine.autoFillEnabled ? "statusAutoFillOn" : "statusAutoFillOff"));
+    }
   }
 
   function setPlayUI(playing) {
     var btn = document.getElementById("btn-play");
     var lbl = document.getElementById("play-label");
+    document.body.classList.toggle("is-playing", Boolean(playing));
     if (btn) btn.setAttribute("aria-pressed", playing ? "true" : "false");
     if (lbl) lbl.textContent = playing ? t("stopBtn") : t("playBtn");
     if (!playing) {
+      stageState.step = -1;
+      stageState.barCount = 0;
+      stageState.fillActive = false;
       var leds = document.querySelectorAll("[data-beat-led]");
       for (var i = 0; i < leds.length; i += 1) leds[i].classList.remove("is-lit");
       var fillPad = document.getElementById("pad-fill");
       if (fillPad) fillPad.classList.remove("is-armed");
     }
+    updateStageHud();
+    ensureStageLoop();
     syncWakeLock();
   }
 
@@ -463,10 +758,19 @@
         rank.className = "match-rank";
         var rankLeft = document.createElement("span");
         rankLeft.textContent = idx === 0 ? t("rankBest") : t("rankAlt", { n: idx + 1 });
-        var rankRight = document.createElement("span");
-        rankRight.textContent = g.meter;
+
+        var badges = document.createElement("span");
+        badges.className = "match-badges";
+        var kitPill = document.createElement("span");
+        kitPill.className = "match-kit-pill";
+        kitPill.textContent = getKitLabel(g.defaultKit);
+        var meterSpan = document.createElement("span");
+        meterSpan.textContent = g.meter;
+        badges.appendChild(kitPill);
+        badges.appendChild(meterSpan);
+
         rank.appendChild(rankLeft);
-        rank.appendChild(rankRight);
+        rank.appendChild(badges);
 
         var name = document.createElement("div");
         name.className = "match-name";
@@ -479,10 +783,11 @@
         btn.appendChild(rank);
         btn.appendChild(name);
         btn.appendChild(tag);
+        btn.appendChild(buildDnaStrip(g));
 
         btn.addEventListener("click", function () {
-          /* Preserve detected BPM & chosen kit while A/B auditioning Top 3 grooves! */
-          selectGroove(g, false);
+          /* Switch groove & showcase its signature kit if user hasn't manually overridden, or audition smoothly */
+          selectGroove(g, true);
           if (!engine.isPlaying) {
             engine.start().then(function () {
               setPlayUI(true);
@@ -495,51 +800,370 @@
     }
   }
 
-  function drawWaveFrame() {
+  function renderCrateFilters() {
+    var bar = document.getElementById("crate-filters");
+    if (!bar) return;
+    while (bar.firstChild) bar.removeChild(bar.firstChild);
+    for (var i = 0; i < CRATE_TABS.length; i += 1) {
+      (function (tab) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "crate-tab" + (activeCrateCat === tab.id ? " is-active" : "");
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", activeCrateCat === tab.id ? "true" : "false");
+        b.textContent = currentLang === "en" ? tab.en : tab.zh;
+        b.addEventListener("click", function () {
+          activeCrateCat = tab.id;
+          renderCrateFilters();
+          renderCrateGrid();
+        });
+        bar.appendChild(b);
+      })(CRATE_TABS[i]);
+    }
+  }
+
+  function renderCrateGrid() {
+    var grid = document.getElementById("crate-grid");
+    var drawer = document.getElementById("all-grooves-drawer");
+    if (!grid || !drawer || drawer.hidden) return;
+    while (grid.firstChild) grid.removeChild(grid.firstChild);
+
+    for (var i = 0; i < grooves.length; i += 1) {
+      (function (g) {
+        var cat = GROOVE_CATEGORY[g.id] || "acoustic";
+        if (activeCrateCat !== "all" && cat !== activeCrateCat) return;
+        var card = document.createElement("button");
+        card.type = "button";
+        card.className = "crate-item" + (selectedGroove && selectedGroove.id === g.id ? " is-selected" : "");
+        card.setAttribute("data-groove-id", g.id);
+
+        var top = document.createElement("div");
+        top.className = "crate-item-top";
+        var left = document.createElement("span");
+        left.textContent = getKitLabel(g.defaultKit);
+        var right = document.createElement("span");
+        right.textContent = g.meter + " · " + g.bpmRange[0] + "–" + g.bpmRange[1];
+        top.appendChild(left);
+        top.appendChild(right);
+
+        var nm = document.createElement("div");
+        nm.className = "crate-item-name";
+        nm.textContent = (g.name && g.name[currentLang]) || g.id;
+
+        var tg = document.createElement("div");
+        tg.className = "crate-item-tag";
+        tg.textContent = (g.tag && g.tag[currentLang]) || "";
+
+        card.appendChild(top);
+        card.appendChild(nm);
+        card.appendChild(tg);
+        card.appendChild(buildDnaStrip(g));
+
+        card.addEventListener("click", function () {
+          refineGen += 1;
+          hideAbstainCard();
+          /* Ensure groove appears in Top-3 if picked from crate, and audition with its dream kit! */
+          var already = currentMatches.some(function (m) { return m.groove.id === g.id; });
+          if (!already) {
+            currentMatches = [{ groove: g, score: 1 }, currentMatches[0] || { groove: grooves[0], score: 0.9 }, currentMatches[1] || { groove: grooves[1], score: 0.85 }];
+          }
+          selectGroove(g, true);
+          if (!engine.isPlaying) {
+            engine.start(0.03, { allowCountIn: false }).then(function () {
+              setPlayUI(true);
+            });
+          }
+        });
+
+        grid.appendChild(card);
+      })(grooves[i]);
+    }
+  }
+
+  /* ========================================================
+   * LIVING 60FPS TACTILE RHYTHM STAGE RENDERER
+   * ======================================================== */
+  function resizeCanvasHiDPI(canvas) {
+    var rect = canvas.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var tw = Math.max(300, Math.round((rect.width || 920) * dpr));
+    var th = Math.max(120, Math.round((rect.height || 172) * dpr));
+    if (canvas.width !== tw || canvas.height !== th) {
+      canvas.width = tw;
+      canvas.height = th;
+    }
+    return { w: tw, h: th, dpr: dpr };
+  }
+
+  function drawStageFrame() {
     var canvas = document.getElementById("wave-canvas");
-    if (!canvas) return;
+    if (!canvas) { waveRaf = 0; return; }
+    var dim = resizeCanvasHiDPI(canvas);
     var ctx = canvas.getContext("2d");
-    var w = canvas.width;
-    var h = canvas.height;
+    var w = dim.w;
+    var h = dim.h;
+    var dpr = dim.dpr;
+    var rgb = getKitRgb(engine.kit);
+    var rC = rgb[0], gC = rgb[1], bC = rgb[2];
+
     ctx.clearRect(0, 0, w, h);
 
-    /* Center baseline */
-    ctx.strokeStyle = "rgba(239, 236, 230, 0.12)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, h / 2);
-    ctx.lineTo(w, h / 2);
-    ctx.stroke();
+    /* Decay live impulse envelopes smoothly */
+    stageState.kickPulse *= 0.86;
+    stageState.snarePulse *= 0.84;
+    stageState.hatPulse *= 0.82;
+    stageState.rimPulse *= 0.84;
+    stageState.crashPulse *= 0.92;
 
     if (isListening) {
+      /* === MODE 1: ORGANIC ACOUSTIC LISTENING RIBBON === */
       var peakAbs = 0;
       for (var p = 0; p < liveWaveData.length; p += 1) {
         var av = liveWaveData[p] < 0 ? -liveWaveData[p] : liveWaveData[p];
         if (av > peakAbs) peakAbs = av;
       }
-      var visGain = peakAbs > 0.0022 ? Math.min(8.0, 0.72 / Math.max(0.05, peakAbs)) : 1.0;
-      ctx.strokeStyle = "#f07c64";
-      ctx.lineWidth = 2;
+      var visGain = peakAbs > 0.0022 ? Math.min(7.5, 0.72 / Math.max(0.05, peakAbs)) : 1.0;
+
+      /* Subtle horizon center line */
+      ctx.strokeStyle = "rgba(244, 236, 224, 0.08)";
+      ctx.lineWidth = dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.5);
+      ctx.lineTo(w, h * 0.5);
+      ctx.stroke();
+
+      /* Soft ambient bloom proportional to mic energy */
+      var glowGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, 4, w * 0.5, h * 0.5, w * 0.45);
+      glowGrad.addColorStop(0, "rgba(238, 116, 89, " + Math.min(0.28, peakAbs * visGain * 0.34).toFixed(3) + ")");
+      glowGrad.addColorStop(1, "rgba(238, 116, 89, 0)");
+      ctx.fillStyle = glowGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      /* Smooth quadratic ribbon waveform + translucent mirrored fill */
+      var padX = 18 * dpr;
+      var spanW = w - padX * 2;
+      var cy = h * 0.48;
+      var ampH = h * 0.32;
+
       ctx.beginPath();
       for (var i = 0; i < liveWaveData.length; i += 1) {
-        var x = (i / (liveWaveData.length - 1)) * w;
-        var scaled = Math.max(-0.98, Math.min(0.98, liveWaveData[i] * visGain));
-        var y = h / 2 + scaled * (h * 0.44);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        var x = padX + (i / (liveWaveData.length - 1)) * spanW;
+        var sVal = Math.max(-0.96, Math.min(0.96, liveWaveData[i] * visGain));
+        var y = cy + sVal * ampH;
+        if (i === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          var prevX = padX + ((i - 1) / (liveWaveData.length - 1)) * spanW;
+          var prevS = Math.max(-0.96, Math.min(0.96, liveWaveData[i - 1] * visGain));
+          var prevY = cy + prevS * ampH;
+          ctx.quadraticCurveTo(prevX, prevY, (prevX + x) * 0.5, (prevY + y) * 0.5);
+        }
+      }
+      ctx.strokeStyle = "#ee7459";
+      ctx.lineWidth = 2.4 * dpr;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      /* Soft shadow echo curve */
+      ctx.strokeStyle = "rgba(" + rC + "," + gC + "," + bC + ", 0.32)";
+      ctx.lineWidth = 5 * dpr;
+      ctx.stroke();
+
+      waveRaf = window.requestAnimationFrame(drawStageFrame);
+      return;
+    }
+
+    /* === MODE 2 & 3: LIVING 4-LANE STUDIO RHYTHM STAGE (PLAYING & STANDBY) === */
+    var g = selectedGroove || grooves[0];
+    var steps = (g && g.steps) ? g.steps : 16;
+    var bpb = (g && g.beatsPerBar) ? g.beatsPerBar : 4;
+    var spb = Math.max(1, Math.round(steps / bpb));
+    var secKey = stageState.fillActive ? "fill" : (engine.section === "chorus" ? "chorus" : "verse");
+    var bank = g ? g[secKey] : null;
+
+    var padLeft = 42 * dpr;
+    var padRight = 16 * dpr;
+    var topY = 16 * dpr;
+    var botY = h - 18 * dpr;
+    var innerW = w - padLeft - padRight;
+    var innerH = Math.max(40, botY - topY);
+    var colW = innerW / steps;
+
+    /* Ambient Kick + Crash Studio Bloom behind lanes */
+    var bloomAmt = Math.min(0.32, stageState.kickPulse * 0.22 + stageState.crashPulse * 0.16);
+    if (bloomAmt > 0.005) {
+      var bgBloom = ctx.createRadialGradient(w * 0.5, botY, 6, w * 0.5, h * 0.65, w * 0.55);
+      bgBloom.addColorStop(0, "rgba(" + rC + "," + gC + "," + bC + "," + bloomAmt.toFixed(3) + ")");
+      bgBloom.addColorStop(1, "rgba(" + rC + "," + gC + "," + bC + ",0)");
+      ctx.fillStyle = bgBloom;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    /* Subtle beat column dividers */
+    for (var s0 = 0; s0 < steps; s0 += 1) {
+      if (s0 % spb === 0) {
+        var bx = padLeft + s0 * colW;
+        ctx.strokeStyle = s0 === 0 ? "rgba(244, 236, 224, 0.14)" : "rgba(244, 236, 224, 0.055)";
+        ctx.lineWidth = dpr;
+        ctx.beginPath();
+        ctx.moveTo(bx, topY);
+        ctx.lineTo(bx, botY);
+        ctx.stroke();
+      }
+    }
+
+    /* Smooth 60fps interpolated playhead sweep while playing */
+    var playheadFrac = -1;
+    if (engine.isPlaying && stageState.step >= 0) {
+      var sinceStep = Math.max(0, performance.now() - stageState.lastStepMs);
+      var subFrac = Math.min(0.99, sinceStep / Math.max(40, stageState.stepDurMs));
+      playheadFrac = ((stageState.step + subFrac) % steps) / steps;
+      var px = padLeft + playheadFrac * innerW;
+
+      var beamGrad = ctx.createLinearGradient(px - 28 * dpr, 0, px + 6 * dpr, 0);
+      beamGrad.addColorStop(0, "rgba(" + rC + "," + gC + "," + bC + ", 0)");
+      beamGrad.addColorStop(0.85, "rgba(" + rC + "," + gC + "," + bC + ", 0.18)");
+      beamGrad.addColorStop(1, "rgba(" + rC + "," + gC + "," + bC + ", 0.04)");
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(Math.max(padLeft, px - 28 * dpr), topY - 4 * dpr, 34 * dpr, innerH + 8 * dpr);
+
+      ctx.strokeStyle = "rgba(" + rC + "," + gC + "," + bC + ", 0.72)";
+      ctx.lineWidth = 1.6 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(px, topY - 4 * dpr);
+      ctx.lineTo(px, botY + 4 * dpr);
+      ctx.stroke();
+    }
+
+    /* 4 Tactile Percussion Lanes: Hat (top), Rim/Tom, Snare, Kick (bottom) */
+    var isZh = currentLang !== "en";
+    var laneDefs = [
+      { key: "hat",   label: isZh ? "鈸" : "HAT", yFrac: 0.14, color: engine.topperMode ? [87, 203, 152] : [208, 201, 190], dimInTopper: false },
+      { key: "rim",   label: isZh ? "邊" : "RIM", yFrac: 0.39, color: engine.topperMode ? [126, 227, 180] : [180, 174, 165], dimInTopper: false },
+      { key: "snare", label: isZh ? "小" : "SNR", yFrac: 0.64, color: [244, 239, 230], dimInTopper: true },
+      { key: "kick",  label: isZh ? "大" : "KIK", yFrac: 0.89, color: rgb, dimInTopper: true }
+    ];
+
+    ctx.font = "600 " + Math.round(9.5 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "right";
+
+    for (var li = 0; li < laneDefs.length; li += 1) {
+      var ld = laneDefs[li];
+      var ly = topY + ld.yFrac * innerH;
+      var lr = ld.color[0], lg = ld.color[1], lb = ld.color[2];
+      var mutedLane = Boolean(engine.topperMode && ld.dimInTopper);
+
+      /* Whisper-quiet hardware lane label on left margin */
+      ctx.fillStyle = mutedLane ? "rgba(244, 236, 224, 0.14)" : "rgba(244, 236, 224, 0.34)";
+      ctx.fillText(ld.label, padLeft - 10 * dpr, ly + 0.5 * dpr);
+
+      /* Hairline lane guide */
+      ctx.strokeStyle = mutedLane ? "rgba(244, 236, 224, 0.03)" : "rgba(244, 236, 224, 0.055)";
+      ctx.lineWidth = dpr;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, ly);
+      ctx.lineTo(w - padRight, ly);
+      ctx.stroke();
+
+      for (var si = 0; si < steps; si += 1) {
+        var vel = 0;
+        if (g && bank) {
+          if (ld.key === "rim") {
+            var baseRim = engine.getEffectiveStepVel(g, secKey, "rim", si);
+            var baseTom = (bank.tom && bank.tom[si]) || 0;
+            vel = Math.max(baseRim, baseTom);
+            if (engine.topperMode) {
+              var snV = engine.getEffectiveStepVel(g, secKey, "snare", si);
+              if (snV > 0) vel = Math.max(vel, snV * 0.62);
+            }
+          } else {
+            vel = engine.getEffectiveStepVel(g, secKey, ld.key, si);
+          }
+        }
+        var cx = padLeft + (si + 0.5) * colW;
+        var isCurStep = engine.isPlaying && stageState.step === si;
+
+        if (vel <= 0.01) {
+          /* Minimalist recessed step tick */
+          ctx.fillStyle = "rgba(244, 236, 224, 0.09)";
+          ctx.beginPath();
+          ctx.arc(cx, ly, 1.5 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+
+        var alpha = mutedLane ? 0.12 : (isCurStep ? 1.0 : (0.30 + vel * 0.54));
+        var radX = Math.min(colW * 0.34, (3.6 + vel * 4.6) * dpr);
+        var radY = (ld.key === "kick" ? (3.2 + vel * 3.8) : (2.2 + vel * 2.8)) * dpr;
+        if (isCurStep && !mutedLane) {
+          radX *= 1.24;
+          radY *= 1.28;
+        }
+
+        /* Sculpted rounded capsule note */
+        ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + "," + alpha.toFixed(3) + ")";
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") {
+          ctx.roundRect(cx - radX, ly - radY, radX * 2, radY * 2, radY);
+        } else {
+          ctx.rect(cx - radX, ly - radY, radX * 2, radY * 2);
+        }
+        ctx.fill();
+
+        if (isCurStep && !mutedLane) {
+          ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.24)";
+          ctx.beginPath();
+          ctx.arc(cx, ly, radX * 1.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    /* Expanding Acoustic Ripples (from hits & user stage taps) */
+    for (var ri = stageState.ripples.length - 1; ri >= 0; ri -= 1) {
+      var rp = stageState.ripples[ri];
+      rp.r += 0.014;
+      rp.alpha *= 0.89;
+      if (rp.alpha < 0.025 || rp.r > 0.22) {
+        stageState.ripples.splice(ri, 1);
+        continue;
+      }
+      var rx = padLeft + rp.nx * innerW;
+      var ry = topY + rp.ny * innerH;
+      var rad = rp.r * Math.min(w, h * 2.2);
+      ctx.strokeStyle = "rgba(" + rp.rgb[0] + "," + rp.rgb[1] + "," + rp.rgb[2] + "," + rp.alpha.toFixed(3) + ")";
+      ctx.lineWidth = 1.6 * dpr;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    /* LiveSync Full-Duplex Mic Whisper along bottom edge */
+    if (isLiveFollowing && engine.isPlaying) {
+      ctx.strokeStyle = "rgba(87, 203, 152, 0.36)";
+      ctx.lineWidth = 1.3 * dpr;
+      ctx.beginPath();
+      var baseY = h - 8 * dpr;
+      for (var mi = 0; mi < liveWaveData.length; mi += 2) {
+        var mx = padLeft + (mi / (liveWaveData.length - 1)) * innerW;
+        var my = baseY + Math.max(-1, Math.min(1, liveWaveData[mi] * 4.5)) * (5.5 * dpr);
+        if (mi === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
       }
       ctx.stroke();
-      waveRaf = window.requestAnimationFrame(drawWaveFrame);
+    }
+
+    var stillAlive = isListening || engine.isPlaying || stageState.ripples.length > 0 ||
+      stageState.kickPulse > 0.02 || stageState.snarePulse > 0.02 || stageState.crashPulse > 0.02;
+    if (stillAlive) {
+      waveRaf = window.requestAnimationFrame(drawStageFrame);
     } else {
       waveRaf = 0;
     }
   }
 
   function cleanupMic() {
-    if (waveRaf) {
-      window.cancelAnimationFrame(waveRaf);
-      waveRaf = 0;
-    }
     if (micProcessor) {
       if (micProcessor.port) {
         try { micProcessor.port.onmessage = null; } catch (_) {}
@@ -565,6 +1189,7 @@
     isRefining = false;
     isLiveFollowing = false;
     streamSession = null;
+    document.body.classList.remove("is-listening");
     if (liveSync) liveSync.reset();
 
     var btn = document.getElementById("btn-listen");
@@ -573,21 +1198,17 @@
     if (lbl) lbl.textContent = t("listenStart");
     updateLockMeter(false);
     updateSyncPill(null);
-    drawWaveFrame();
+    ensureStageLoop();
     syncWakeLock();
   }
 
-  /* Seamlessly hand off open microphone from initial lock into background full-duplex LiveSync */
   function transitionMicToLiveFollow(ioLatSec) {
-    if (waveRaf) {
-      window.cancelAnimationFrame(waveRaf);
-      waveRaf = 0;
-    }
     isListening = false;
     isStartingMic = false;
     isRefining = false;
     streamSession = null;
     isLiveFollowing = true;
+    document.body.classList.remove("is-listening");
     if (liveSync) liveSync.reset(ioLatSec);
 
     var btn = document.getElementById("btn-listen");
@@ -595,7 +1216,7 @@
     if (btn) btn.classList.remove("is-recording");
     if (lbl) lbl.textContent = t("listenStart");
     updateLockMeter(false);
-    drawWaveFrame();
+    ensureStageLoop();
     updateSyncPill(null);
   }
 
@@ -627,7 +1248,6 @@
     var baseLat = (engine && engine.ctx && typeof engine.ctx.baseLatency === "number" && isFinite(engine.ctx.baseLatency))
       ? engine.ctx.baseLatency
       : 0.012;
-    /* Account for half of the capture buffer plus OS audio output pipeline latency */
     var micBufSec = usingAudioWorklet ? 0.008 : (2048 / Math.max(16000, captureSampleRate || 44100));
     var total = outLat + baseLat + micBufSec;
     return Math.max(0.012, Math.min(0.16, total));
@@ -651,7 +1271,6 @@
           showAbstainCard(resFull);
           return;
         }
-        /* Red Team P0-6: If LiveSync is already actively tracking & nudging live music, don't overwrite its phase/BPM! */
         if (isLiveFollowing && liveSync && liveSync.totalNudges > 0) return;
 
         var prevBpm = engine.bpm;
@@ -661,7 +1280,6 @@
         var subBpmChanged = Math.abs((engine.exactBpm || engine.bpm) - prevExact) >= 0.15;
         var meterChanged = selectedGroove && aF.meter !== selectedGroove.meter;
 
-        /* Gently align running phase to 3-Seed Trinity's refined Beat-1 phase if off by 12..140ms */
         if (tailCapturedPerfMs > 0 && engine.ctx && engine.groove && typeof aF.nextDownbeatDelaySec === "number") {
           var bpbF = (selectedGroove && selectedGroove.beatsPerBar) ? selectedGroove.beatsPerBar : (aF.meter === "6/8" ? 2 : (aF.meter === "3/4" ? 3 : 4));
           var beatSecF = 60.0 / Math.max(50, engine.exactBpm || engine.bpm);
@@ -682,9 +1300,10 @@
 
         if (bpmChanged || meterChanged || subBpmChanged) {
           if (isLiveFollowing && liveSync && engine.ctx) liveSync.notifyExternalReset(engine.ctx.currentTime);
+          detectedStyle = aF.style || detectedStyle;
           currentMatches = resFull.matches;
           if (meterChanged) selectGroove(currentMatches[0].groove, false);
-          else { updateBpmDisplay(); renderMatchCards(); }
+          else { updateBpmDisplay(); renderMatchCards(); updateTopperHint(); }
           if (bpmChanged || meterChanged) {
             setStatus(t("statusLiveRefined", {
               bpm: engine.bpm,
@@ -715,7 +1334,6 @@
       analyzeWithBestEngineAsync(tailBuf, captureSampleRate, 28.0, liveMode).then(function (btRes) {
         var totalLagSec = (initialLagSec || 0) + (performance.now() - tRef) / 1000;
         if (!isManualForce && btRes && btRes.analysis && btRes.analysis.isLikelySpeech && speechRetryCount < 2) {
-          /* Red Team P1-1 Fix: Cap speech-gate retries to 2 so solo Guzheng/Guitar/Piano NEVER loops forever! */
           speechRetryCount += 1;
           isRefining = false;
           if (sessionRef && sessionRef.continueListening) sessionRef.continueListening(4.0, true);
@@ -780,7 +1398,6 @@
     var rel = typeof a.reliability === "number" ? a.reliability : 80;
     var tier = a.reliabilityTier || "high";
 
-    /* Tier 3 — Honest Abstention: never blast off-beat drums when reliability is too low! */
     if (tier === "low") {
       cleanupMic();
       showAbstainCard(result);
@@ -796,9 +1413,9 @@
     hideAbstainCard();
     detectedStyle = a.style || null;
     currentMatches = result.matches;
-    /* Preserve exact floating-point BPM (0.01 BPM precision) to eliminate integer-rounding drift! */
     engine.setBpm(a.rawBpm || a.bpm, { foldOctave: true });
     selectGroove(currentMatches[0].groove, true);
+    updateTopperHint();
     var statusKey = tier === "medium" ? "statusMatchedMedium" : "statusMatched";
     setStatus(
       t(statusKey, {
@@ -809,7 +1426,6 @@
       })
     );
 
-    /* Exact Bar-Step Phase-Locked Drop-In */
     var rawNextDown = typeof a.nextDownbeatDelaySec === "number" ? a.nextDownbeatDelaySec : 0;
     var effBpm = Math.max(50, engine.exactBpm || engine.bpm);
     var beatSec = 60.0 / effBpm;
@@ -852,7 +1468,6 @@
   }
 
   function startListening() {
-    /* Red Team P1-4 Fix: prevent double-click mic stream leak! */
     if (isStartingMic) return;
     if (isListening) {
       finishListeningAndMatch();
@@ -868,14 +1483,12 @@
       return;
     }
 
-    /* Pause playback while listening so speaker drums don't bleed into the mic */
     if (engine.isPlaying) {
       engine.stop();
       setPlayUI(false);
     }
 
     isStartingMic = true;
-    /* Start getUserMedia synchronously inside user gesture (required by strict iOS/macOS Safari) */
     var streamPromise = navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,
@@ -912,8 +1525,11 @@
       streamSession = window.PocketAnalyzer.createStreamSession(captureSampleRate, grooves);
 
       function handleMicChunk(chunk, hwEndTimeSec) {
+        var step = Math.max(1, Math.floor(chunk.length / liveWaveData.length));
+        for (var i = 0; i < liveWaveData.length; i += 1) {
+          liveWaveData[i] = chunk[i * step] || 0;
+        }
         if (isLiveFollowing && liveSync && engine.isPlaying && engine.ctx) {
-          /* Red Team P0-2: prefer AudioWorklet hardware clock over main-thread ctx.currentTime! */
           var nowAudio = (typeof hwEndTimeSec === "number" && isFinite(hwEndTimeSec))
             ? hwEndTimeSec
             : engine.ctx.currentTime;
@@ -927,10 +1543,6 @@
         }
         if (!isListening || !streamSession) return;
         lastChunkPerfMs = performance.now();
-        var step = Math.max(1, Math.floor(chunk.length / liveWaveData.length));
-        for (var i = 0; i < liveWaveData.length; i += 1) {
-          liveWaveData[i] = chunk[i * step] || 0;
-        }
         if (isRefining) {
           streamSession.pushChunk(chunk, { bufferOnly: true });
           return;
@@ -1004,6 +1616,7 @@
 
       isStartingMic = false;
       isListening = true;
+      document.body.classList.add("is-listening");
       var btn = document.getElementById("btn-listen");
       var lbl = document.getElementById("listen-label");
       if (btn) btn.classList.add("is-recording");
@@ -1012,7 +1625,7 @@
       var initWait = t("statusWaiting");
       setStatus(initWait);
       updateLockMeter(true, initWait, "-- BPM · 0%", 0);
-      drawWaveFrame();
+      ensureStageLoop();
       syncWakeLock();
     }).catch(function () {
       cleanupMic();
@@ -1029,6 +1642,8 @@
     tapTimes.push(now);
     if (tapTimes.length > 8) tapTimes.shift();
 
+    spawnStageRipple(0.5, 0.6, 0.7, getKitRgb(engine.kit));
+
     if (tapTimes.length < 4) {
       setStatus(t("statusTapHint", { count: tapTimes.length }));
       return;
@@ -1044,6 +1659,28 @@
     engine.setBpm(res.analysis.bpm, { foldOctave: true });
     selectGroove(currentMatches[0].groove, false);
     setStatus(t("statusTapDone", { bpm: engine.bpm }));
+  }
+
+  function shareCurrentJam() {
+    var gName = (selectedGroove && selectedGroove.name && selectedGroove.name[currentLang]) || "Groove";
+    var kName = getKitLabel(engine.kit);
+    var url = "https://ohwhatif.com/nodrummer/";
+    var text = currentLang === "en"
+      ? ("Jamming with Pocket Drummer: " + engine.bpm + " BPM · " + gName + " (" + kName + (engine.topperMode ? " · Topper" : "") + ") 🥁 " + url)
+      : ("我用《Pocket Drummer》配出這組鼓點：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 加味模式" : "") + "）🥁 " + url);
+    if (navigator.share) {
+      navigator.share({ title: "Pocket Drummer", text: text, url: url }).catch(function () {});
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        setStatus(t("statusShareCopied"));
+      }).catch(function () {
+        setStatus(text);
+      });
+    } else {
+      setStatus(text);
+    }
   }
 
   function applyLang(lang) {
@@ -1066,8 +1703,18 @@
       );
     }
 
+    var drawer = document.getElementById("all-grooves-drawer");
+    var crateToggle = document.getElementById("btn-all-grooves");
+    if (crateToggle && drawer) {
+      var sp = crateToggle.querySelector("[data-i18n]");
+      if (sp) sp.textContent = drawer.hidden ? t("allGroovesBtn") : t("allGroovesClose");
+    }
+
     setPlayUI(engine.isPlaying);
+    updateStageHud();
     renderMatchCards();
+    renderCrateFilters();
+    renderCrateGrid();
     updateBpmDisplay();
     updateEngineStatusUI();
     if (pendingAbstainResult) {
@@ -1088,7 +1735,10 @@
     };
     selectGroove(grooves[0], true);
     applyLang(detectLang());
-    drawWaveFrame();
+    ensureStageLoop();
+
+    window.addEventListener("resize", ensureStageLoop);
+
     document.addEventListener("visibilitychange", function () {
       syncWakeLock();
       if (document.visibilityState === "visible" && engine.isPlaying && engine.ctx) {
@@ -1098,9 +1748,100 @@
       }
     });
 
-    /* Silent zero-block background warm-load (off-main-thread Web Worker for zero drum/UI stutter):
-     * 1) 407.1 KB INT8 BeatNet CRNN (instant fallback in ~40ms)
-     * 2) 4.55 MiB x 3 INT8 Beat This! Band-Split RoFormer Transformer (local WASM SIMD, zero COOP/COEP) */
+    /* Interactive Stage Canvas: Tap ANY step cell to sculpt & audition beats live! */
+    var stageCanvas = document.getElementById("wave-canvas");
+    if (stageCanvas) {
+      stageCanvas.addEventListener("pointerdown", function (ev) {
+        if (isListening) return;
+        var rect = stageCanvas.getBoundingClientRect();
+        var cssW = Math.max(1, rect.width);
+        var cssH = Math.max(1, rect.height);
+        var xCss = ev.clientX - rect.left;
+        var yCss = ev.clientY - rect.top;
+
+        var padLeftCss = 42;
+        var padRightCss = 16;
+        var topYCss = 16;
+        var botYCss = cssH - 18;
+        var innerW = Math.max(1, cssW - padLeftCss - padRightCss);
+        var innerH = Math.max(20, botYCss - topYCss);
+
+        var ny = Math.max(0, Math.min(1, (yCss - topYCss) / innerH));
+        var lanes = [
+          { key: "hat",   yFrac: 0.14, rgb: [208, 201, 190] },
+          { key: "rim",   yFrac: 0.39, rgb: getKitRgb(engine.kit) },
+          { key: "snare", yFrac: 0.64, rgb: [244, 239, 230] },
+          { key: "kick",  yFrac: 0.89, rgb: getKitRgb(engine.kit) }
+        ];
+        var bestLane = lanes[3];
+        var bestDist = 99;
+        for (var li = 0; li < lanes.length; li += 1) {
+          var d = Math.abs(ny - lanes[li].yFrac);
+          if (d < bestDist) { bestDist = d; bestLane = lanes[li]; }
+        }
+
+        if (xCss < padLeftCss) {
+          /* Left label column tap: pure voice audition! */
+          engine.previewVoice(bestLane.key).catch(function () {});
+          spawnStageRipple(0.02, bestLane.yFrac, 0.85, bestLane.rgb);
+          return;
+        }
+
+        var g = selectedGroove || grooves[0];
+        var steps = (g && g.steps) ? g.steps : 16;
+        var nx = Math.max(0, Math.min(0.999, (xCss - padLeftCss) / innerW));
+        var stepIdx = Math.floor(nx * steps);
+        var newVel = engine.toggleStepOverride(bestLane.key, stepIdx);
+        var cellNx = (stepIdx + 0.5) / steps;
+        if (newVel > 0) {
+          engine.previewVoice(bestLane.key).catch(function () {});
+          spawnStageRipple(cellNx, bestLane.yFrac, 0.9, bestLane.rgb);
+        } else {
+          spawnStageRipple(cellNx, bestLane.yFrac, 0.32, [166, 159, 149]);
+        }
+        updateStageHud();
+        ensureStageLoop();
+      });
+    }
+
+    var resetEditsBtn = document.getElementById("btn-reset-edits");
+    if (resetEditsBtn) {
+      resetEditsBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        engine.clearStepOverrides();
+        updateStageHud();
+        ensureStageLoop();
+      });
+    }
+
+    /* Sculptural Pointer-Drag Tempo Encoder (#bpm-dial) */
+    var bpmDial = document.getElementById("bpm-dial");
+    if (bpmDial) {
+      var dragStartX = 0, dragStartY = 0, dragStartBpm = 96, draggingBpm = false;
+      bpmDial.addEventListener("pointerdown", function (ev) {
+        draggingBpm = true;
+        dragStartX = ev.clientX;
+        dragStartY = ev.clientY;
+        dragStartBpm = engine.bpm;
+        try { bpmDial.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      bpmDial.addEventListener("pointermove", function (ev) {
+        if (!draggingBpm) return;
+        var delta = (ev.clientX - dragStartX) - (ev.clientY - dragStartY);
+        var nextBpm = Math.round(dragStartBpm + delta / 4);
+        if (nextBpm !== engine.bpm) {
+          refineGen += 1;
+          engine.setBpm(nextBpm);
+          if (isLiveFollowing && liveSync && engine.ctx) liveSync.notifyExternalReset(engine.ctx.currentTime);
+          updateBpmDisplay();
+        }
+      });
+      var endDrag = function () { draggingBpm = false; };
+      bpmDial.addEventListener("pointerup", endDrag);
+      bpmDial.addEventListener("pointercancel", endDrag);
+    }
+
+    /* Silent background warm-load of INT8 BeatNet + 3-Seed Beat This! */
     if (window.PocketBeatNet && window.PocketBeatNet.loadFromUrl) {
       window.PocketBeatNet.loadFromUrl("./models/beatnet-m1-int8.bin");
     }
@@ -1133,8 +1874,47 @@
       });
     }
 
+    var shareBtn = document.getElementById("btn-share");
+    if (shareBtn) shareBtn.addEventListener("click", shareCurrentJam);
+
     document.getElementById("btn-listen").addEventListener("click", startListening);
     document.getElementById("btn-tap").addEventListener("click", handleTap);
+
+    /* Collapsible 25-Groove Studio Crate toggle */
+    var crateBtn = document.getElementById("btn-all-grooves");
+    var crateDrawer = document.getElementById("all-grooves-drawer");
+    if (crateBtn && crateDrawer) {
+      crateBtn.addEventListener("click", function () {
+        var opening = crateDrawer.hidden;
+        crateDrawer.hidden = !opening;
+        crateBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+        var lbl = crateBtn.querySelector("[data-i18n]");
+        if (lbl) lbl.textContent = opening ? t("allGroovesClose") : t("allGroovesBtn");
+        if (opening) {
+          renderCrateFilters();
+          renderCrateGrid();
+        }
+      });
+    }
+
+    /* Progressive Timing & Phase Calibration Tray toggle */
+    var tuneBtn = document.getElementById("btn-tune-drawer");
+    var tuneTray = document.getElementById("tune-tray");
+    if (tuneBtn && tuneTray) {
+      tuneBtn.addEventListener("click", function () {
+        var opening = tuneTray.hidden;
+        tuneTray.hidden = !opening;
+        tuneBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+      });
+    }
+
+    /* Contextual Topper Suggest Chip */
+    var topperHint = document.getElementById("topper-hint");
+    if (topperHint) {
+      topperHint.addEventListener("click", function () {
+        setTopperUI(true, true);
+      });
+    }
 
     var btnAbstainTap = document.getElementById("btn-abstain-tap");
     if (btnAbstainTap) {
@@ -1202,7 +1982,6 @@
           var nCh = audioBuf.numberOfChannels;
           var total = audioBuf.length;
           var dur = total / sr;
-          /* Pass 1 (Instant Play <1s): analyze initial 9s musical excerpt */
           var startSec = dur > 15 ? 3.0 : 0;
           var startIdx = Math.floor(startSec * sr);
           var clipLen = Math.min(total - startIdx, Math.floor(9.0 * sr));
@@ -1211,12 +1990,11 @@
             var chData = audioBuf.getChannelData(c);
             for (var i = 0; i < clipLen; i += 1) mono[i] += chData[startIdx + i] / nCh;
           }
-          /* Draw summary waveform */
           var stepW = Math.max(1, Math.floor(clipLen / liveWaveData.length));
           for (var w = 0; w < liveWaveData.length; w += 1) {
             liveWaveData[w] = mono[Math.min(clipLen - 1, w * stepW)];
           }
-          drawWaveFrame();
+          ensureStageLoop();
 
           var t0 = performance.now();
           return analyzeWithBestEngineAsync(mono, sr, 9.0).then(function (res) {
@@ -1237,7 +2015,6 @@
                 showAbstainCard(res);
                 return;
               }
-              /* Hold drums back on low-confidence opening; wait for full 3-Seed Trinity confirmation! */
               setStatus(t("statusFileExtending", { name: f.name }));
             } else {
               startedFromPass1 = true;
@@ -1245,6 +2022,7 @@
               currentMatches = res.matches;
               engine.setBpm(res.analysis.rawBpm || res.analysis.bpm, { foldOctave: true });
               selectGroove(currentMatches[0].groove, true);
+              updateTopperHint();
               setStatus(t(pass1Tier === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
                 name: f.name,
                 bpm: engine.bpm,
@@ -1257,7 +2035,6 @@
               });
             }
 
-            /* Pass 2 (Progressive Full-Song / 3-Seed Trinity Refinement): runs for >13s tracks AND short <=13s clips when Trinity is ready! */
             if (canRefinePass2) {
               var fullLen = Math.min(total, Math.floor(28.0 * sr));
               var fullMono = new Float32Array(fullLen);
@@ -1282,6 +2059,7 @@
                     currentMatches = res28.matches;
                     engine.setBpm(a28.rawBpm || a28.bpm, { foldOctave: true });
                     selectGroove(currentMatches[0].groove, true);
+                    updateTopperHint();
                     setStatus(t(tier28 === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
                       name: f.name + " · " + pass2Tag,
                       bpm: engine.bpm,
@@ -1304,6 +2082,7 @@
                   if (eng28 !== "beat-this-trinity-viterbi" && eng28 !== "beat-this-rubato-viterbi") return;
                   var prevBpm28 = engine.bpm;
                   detectedStyle = a28.style || detectedStyle;
+                  updateTopperHint();
                   engine.setBpm(a28.rawBpm || a28.bpm, { foldOctave: true });
                   var bpmChanged = Math.abs(engine.bpm - prevBpm28) >= 1;
                   var meterChanged = selectedGroove && a28.meter !== selectedGroove.meter;
@@ -1354,8 +2133,22 @@
           cleanupMic();
         }
         setStatus(liveSyncEnabled
-          ? (currentLang === "en" ? "Full-duplex Live Sync ON: drums keep syncing to live music with self-echo cancellation." : "已開啟動態跟拍：播鼓時會自動消除自身鼓聲回音並持續同步原曲拍點。")
-          : (currentLang === "en" ? "Live Sync OFF: drums will hold steady tempo after locking." : "已關閉動態跟拍：鎖定拍子後將維持固定穩定速度。"));
+          ? (currentLang === "en" ? "Full-duplex Live Sync ON: auto-cancels drum echo and tracks live music." : "已開啟動態跟拍：播鼓時會自動消除自身鼓聲回音並持續同步原曲拍點。")
+          : (currentLang === "en" ? "Live Sync OFF: holds steady tempo after locking." : "已關閉動態跟拍：鎖定拍子後將維持固定穩定速度。"));
+      });
+    }
+
+    var topperBtn = document.getElementById("btn-topper");
+    if (topperBtn) {
+      topperBtn.addEventListener("click", function () {
+        setTopperUI(!engine.topperMode, true);
+      });
+    }
+
+    var autoFillBtn = document.getElementById("btn-autofill");
+    if (autoFillBtn) {
+      autoFillBtn.addEventListener("click", function () {
+        setAutoFillUI(!engine.autoFillEnabled, true);
       });
     }
 
@@ -1498,10 +2291,10 @@
       });
     }
 
-    var kitBtns = document.querySelectorAll("[data-kit]");
+    var kitBtns = document.querySelectorAll("button[data-kit]");
     for (var k = 0; k < kitBtns.length; k += 1) {
       kitBtns[k].addEventListener("click", function (ev) {
-        setKitUI(ev.currentTarget.getAttribute("data-kit"));
+        setKitUI(ev.currentTarget.getAttribute("data-kit"), true);
         if (isLiveFollowing && liveSync && engine.ctx) {
           liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
         }

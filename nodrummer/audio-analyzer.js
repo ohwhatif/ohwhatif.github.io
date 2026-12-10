@@ -262,16 +262,16 @@
     return mat;
   })();
 
-  /* 21-Groove x 12-Class Musical Affinity Matrix (multi-dataset + LLM-audio calibrated!) */
+  /* 25-Groove x 12-Class Musical Affinity Matrix (multi-dataset + LLM-audio calibrated!) */
   var GROOVE_STYLE_AFFINITY = {
     "campfire-folk":      { folk: 1.15, pop: 0.72, blues: 0.48, rock: 0.42, solo_acoustic: 0.35, latin_world: 0.35, jazz: 0.20, metal: -0.50, hiphop: -0.45, electronic: -0.35, reggae: -0.25, experimental: 0.15 },
     "syncopated-strum":   { pop: 1.05, folk: 0.90, latin_world: 0.65, rock: 0.42, electronic: 0.30, reggae: 0.20, blues: 0.20, metal: -0.45, solo_acoustic: -0.15, hiphop: 0.10, jazz: 0.05, experimental: 0.05 },
     "quiet-ballad":       { solo_acoustic: 1.02, blues: 0.72, jazz: 0.65, folk: 0.52, pop: 0.45, experimental: 0.55, rock: -0.30, metal: -0.80, electronic: -0.70, hiphop: -0.55, reggae: -0.30, latin_world: -0.10 },
-    "zen-minimal-pulse":  { solo_acoustic: 1.32, experimental: 0.95, folk: 0.45, jazz: 0.45, blues: 0.25, latin_world: 0.25, pop: -0.20, rock: -0.65, metal: -0.95, electronic: -0.75, hiphop: -0.70, reggae: -0.45 },
+    "zen-minimal-pulse":  { solo_acoustic: 1.32, experimental: 0.95, folk: 0.45, jazz: 0.40, blues: 0.22, latin_world: 0.25, pop: -0.20, rock: -0.65, metal: -0.95, electronic: -0.75, hiphop: -0.70, reggae: -0.45 },
     "classic-rock":       { rock: 1.18, metal: 0.85, pop: 0.68, blues: 0.45, folk: 0.35, electronic: 0.20, solo_acoustic: -0.80, jazz: -0.60, reggae: -0.40, hiphop: -0.35, latin_world: -0.25, experimental: -0.20 },
     "indie-drive":        { rock: 1.08, metal: 0.88, pop: 0.68, electronic: 0.38, folk: 0.42, experimental: 0.35, blues: 0.15, solo_acoustic: -0.75, jazz: -0.60, reggae: -0.45, hiphop: -0.40, latin_world: -0.25 },
     "acoustic-shuffle":   { blues: 1.15, jazz: 0.82, folk: 0.62, rock: 0.32, solo_acoustic: 0.20, pop: 0.05, metal: -0.65, electronic: -0.65, hiphop: -0.55, reggae: -0.20, latin_world: -0.15, experimental: -0.15 },
-    "jazz-ride-swing":    { jazz: 1.32, blues: 0.72, solo_acoustic: 0.32, folk: 0.10, pop: -0.15, rock: -0.55, metal: -0.90, electronic: -0.75, hiphop: -0.55, reggae: -0.35, latin_world: 0.15, experimental: 0.10 },
+    "jazz-ride-swing":    { jazz: 1.35, blues: 0.72, solo_acoustic: 0.34, folk: 0.10, pop: -0.15, rock: -0.55, metal: -0.90, electronic: -0.75, hiphop: -0.55, reggae: -0.35, latin_world: 0.15, experimental: 0.10 },
     "bossa-breeze":       { latin_world: 0.95, jazz: 0.88, solo_acoustic: 0.62, folk: 0.35, pop: 0.28, blues: 0.22, reggae: 0.12, rock: -0.55, metal: -0.85, electronic: -0.45, hiphop: -0.45, experimental: 0.10 },
     "latin-samba-groove": { latin_world: 1.32, pop: 0.52, electronic: 0.38, folk: 0.35, jazz: 0.25, reggae: 0.25, rock: -0.35, metal: -0.80, solo_acoustic: -0.55, hiphop: -0.25, blues: -0.35, experimental: -0.25 },
     "four-on-floor":      { electronic: 1.25, pop: 0.88, rock: 0.30, experimental: 0.25, metal: 0.10, folk: -0.15, hiphop: 0.15, solo_acoustic: -0.85, jazz: -0.70, blues: -0.60, reggae: -0.45, latin_world: 0.15 },
@@ -284,7 +284,11 @@
     "city-pop-funk":      { electronic: 0.95, pop: 0.82, hiphop: 0.48, jazz: 0.25, rock: 0.20, latin_world: 0.25, folk: -0.30, blues: -0.25, solo_acoustic: -0.80, metal: -0.65, reggae: -0.25, experimental: 0.05 },
     "reggae-onedrop":     { reggae: 1.42, hiphop: 0.35, latin_world: 0.25, pop: 0.15, blues: 0.10, jazz: 0.05, folk: -0.45, rock: -0.60, metal: -0.85, solo_acoustic: -0.90, electronic: -0.50, experimental: -0.25 },
     "fast-jrock-punk":    { metal: 1.25, rock: 1.00, pop: 0.35, electronic: 0.25, folk: 0.15, blues: -0.25, jazz: -0.70, solo_acoustic: -0.90, hiphop: -0.65, reggae: -0.65, latin_world: -0.45, experimental: -0.20 },
-    "lofi-boombap":       { hiphop: 1.28, reggae: 0.42, pop: 0.50, electronic: 0.35, jazz: 0.35, experimental: 0.30, blues: 0.22, rock: -0.35, metal: -0.85, solo_acoustic: -0.60, folk: -0.40, latin_world: -0.15 }
+    "lofi-boombap":       { hiphop: 1.28, reggae: 0.42, pop: 0.50, electronic: 0.35, jazz: 0.35, experimental: 0.30, blues: 0.22, rock: -0.35, metal: -0.85, solo_acoustic: -0.60, folk: -0.40, latin_world: -0.15 },
+    "reggaeton-dembow":   { latin_world: 1.06, reggae: 0.72, pop: 0.78, hiphop: 0.65, electronic: 0.25, rock: -0.45, folk: -0.60, jazz: -0.70, blues: -0.60, solo_acoustic: -0.90, metal: -0.80, experimental: -0.35 },
+    "kpop-house-2step":   { pop: 1.08, electronic: 0.90, hiphop: 0.45, latin_world: 0.20, rock: -0.10, folk: -0.45, jazz: -0.65, blues: -0.60, solo_acoustic: -0.90, metal: -0.65, reggae: -0.40, experimental: -0.15 },
+    "power-68":           { rock: 1.18, metal: 0.95, pop: 0.72, blues: 0.52, folk: 0.25, solo_acoustic: -0.45, jazz: -0.35, experimental: -0.25, electronic: -0.40, hiphop: -0.60, reggae: -0.55, latin_world: -0.35 },
+    "pop-waltz-34":       { pop: 1.12, folk: 0.85, rock: 0.58, solo_acoustic: 0.15, latin_world: 0.10, blues: 0.20, jazz: 0.10, experimental: -0.20, electronic: -0.40, hiphop: -0.65, metal: -0.55, reggae: -0.55 }
   };
 
   function extractAcousticStyle(samples, sr) {
@@ -292,7 +296,7 @@
     var K = STYLE_MODEL_V24.genres.length;
     for (var gi = 0; gi < K; gi += 1) emptyProbs[STYLE_MODEL_V24.genres[gi]] = 1.0 / K;
     if (!samples || samples.length < sr * 0.8) {
-      return { top: "pop", labelZh: STYLE_MODEL_V24.labelsZh.pop, labelEn: STYLE_MODEL_V24.labelsEn.pop, probs: emptyProbs };
+      return { top: "pop", labelZh: STYLE_MODEL_V24.labelsZh.pop, labelEn: STYLE_MODEL_V24.labelsEn.pop, probs: emptyProbs, hasHeavyDrums: false };
     }
     var maxS = Math.min(samples.length, Math.floor(sr * 16.0));
     var startOff = samples.length > sr * 18.0 ? Math.floor(sr * 2.0) : Math.max(0, samples.length - maxS);
@@ -316,7 +320,7 @@
 
     var N = 512, hop = 256, nF = Math.floor((dsLen - N) / hop);
     if (nF < 12) {
-      return { top: "pop", labelZh: STYLE_MODEL_V24.labelsZh.pop, labelEn: STYLE_MODEL_V24.labelsEn.pop, probs: emptyProbs };
+      return { top: "pop", labelZh: STYLE_MODEL_V24.labelsZh.pop, labelEn: STYLE_MODEL_V24.labelsEn.pop, probs: emptyProbs, hasHeavyDrums: false };
     }
     var magSpec = getFFT(N);
     var half = N >> 1;
@@ -483,16 +487,24 @@
       probs[gName] = pr;
       if (pr > bestP) { bestP = pr; bestG = gName; }
     }
+    var producedProb = (probs.electronic || 0) + (probs.hiphop || 0) + (probs.rock || 0) + (probs.metal || 0) + (probs.pop || 0) + (probs.reggae || 0);
+    var hasHeavyDrums = Boolean(
+      (sSub / nF) > 0.14 &&
+      subPulse > 0.135 &&
+      producedProb > 0.58 &&
+      (probs.solo_acoustic || 0) < 0.24
+    );
     return {
       top: bestG,
       topProb: bestP,
       labelZh: STYLE_MODEL_V24.labelsZh[bestG] || bestG,
       labelEn: STYLE_MODEL_V24.labelsEn[bestG] || bestG,
-      probs: probs
+      probs: probs,
+      hasHeavyDrums: hasHeavyDrums
     };
   }
 
-  /* Style-Aware + Beat-Synchronous Groove Matcher v24.0 across all 21 Grooves (with Real Top-3 Diversity Guard!) */
+  /* Style-Aware + Beat-Synchronous Groove Matcher v25.0 across all 25 Grooves (with Real Top-3 Diversity Guard!) */
   function rankGrooves(grooves, analysis) {
     if (!grooves || !grooves.length) return [];
     var bpm = analysis.bpm;
@@ -543,11 +555,15 @@
         score += styleDot * 0.68;
       }
 
-      /* 4. Swing feel affinity */
+      /* 4. Swing feel affinity + vintage jazz vs zen protection */
       var gSwing = g.swing || 0;
       if (swing > 0.12) {
         var swingDiff = Math.abs(gSwing - swing);
         score += Math.max(-0.10, 0.14 - swingDiff * 0.45);
+        if (swing > 0.16 && styleProbs && (styleProbs.jazz || 0) >= 0.14) {
+          if (g.id === "jazz-ride-swing" || g.id === "bossa-breeze") score += 0.10;
+          else if (g.id === "zen-minimal-pulse") score -= 0.12;
+        }
       } else if (gSwing >= 0.28 && (!styleProbs || ((styleProbs.blues || 0) + (styleProbs.jazz || 0)) < 0.24)) {
         score -= 0.08;
       }
