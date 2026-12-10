@@ -9,7 +9,7 @@
 class MicCaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this._buf = new Float32Array(2048);
+    this._buf = new Float32Array(512);
     this._off = 0;
   }
 
@@ -28,7 +28,7 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
         const remainingInBlock = ch.length - srcOff;
         const chunkEndTime = blockEndSec - remainingInBlock / sampleRate;
         this.port.postMessage({ pcm: out, endTime: chunkEndTime }, [out.buffer]);
-        this._buf = new Float32Array(2048);
+        this._buf = new Float32Array(512);
         this._off = 0;
       }
     }

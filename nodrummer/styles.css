@@ -540,6 +540,89 @@ body.is-listening .stage-tap-hint {
   transition: width 160ms var(--ease);
 }
 
+.mic-level-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+}
+
+.mic-level-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  flex: none;
+  transition: background-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+
+.mic-level-row.is-low .mic-level-dot {
+  background: #f0b35a;
+  box-shadow: 0 0 6px rgba(240, 179, 90, 0.75);
+}
+
+.mic-level-row.is-good .mic-level-dot {
+  background: var(--emerald);
+  box-shadow: 0 0 7px rgba(87, 203, 152, 0.85);
+}
+
+.mic-level-row.is-hot .mic-level-dot {
+  background: var(--coral);
+  box-shadow: 0 0 7px rgba(238, 116, 89, 0.9);
+}
+
+.mic-level-label {
+  color: var(--ink-muted);
+  white-space: nowrap;
+  flex: none;
+}
+
+.mic-level-row.is-low .mic-level-label {
+  color: #f3c681;
+}
+
+.mic-level-row.is-good .mic-level-label {
+  color: #a9f0ce;
+}
+
+.mic-level-row.is-hot .mic-level-label {
+  color: #f8a895;
+}
+
+.mic-level-track {
+  flex: 1;
+  min-width: 48px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(244, 236, 224, 0.1);
+  overflow: hidden;
+}
+
+.mic-level-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--emerald);
+  transition: width 70ms linear, background-color 140ms var(--ease);
+}
+
+.mic-level-row.is-low .mic-level-fill {
+  background: #f0b35a;
+}
+
+.mic-level-row.is-hot .mic-level-fill {
+  background: var(--coral);
+}
+
+.mic-gain-badge {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
 /* Hero Transport + Tempo Dial Dock */
 .hero-dock {
   display: flex;
@@ -1469,14 +1552,25 @@ body.is-listening .stage-tap-hint {
   box-shadow: 0 0 8px rgba(87, 203, 152, 0.9);
 }
 
+.tune-ms-pill {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+}
+
 .tune-tray {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: 10px 14px;
+  padding: 11px 14px;
   border-radius: 14px;
-  background: rgba(11, 10, 9, 0.65);
+  background: rgba(11, 10, 9, 0.72);
   border: 1px solid var(--line);
 }
 
@@ -1484,11 +1578,41 @@ body.is-listening .stage-tap-hint {
   display: none;
 }
 
+.tune-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
 .tune-label {
   font-family: var(--font-mono);
   font-size: 0.73rem;
   color: var(--ink-faint);
-  margin-right: 4px;
+  margin-right: 2px;
+}
+
+.out-mode-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(244, 236, 224, 0.04);
+  border: 1px solid var(--line);
+}
+
+.out-mode-group .tune-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.out-mode-group .tune-btn.is-active {
+  background: rgba(var(--accent-rgb), 0.18);
+  border-color: rgba(var(--accent-rgb), 0.45);
+  color: var(--accent);
 }
 
 .tune-btn {
@@ -1499,8 +1623,9 @@ body.is-listening .stage-tap-hint {
   border: 1px solid var(--line-strong);
   background: var(--surface);
   font-family: var(--font-mono);
-  font-size: 0.77rem;
+  font-size: 0.76rem;
   color: var(--ink-muted);
+  cursor: pointer;
   transition: color 150ms var(--ease), border-color 150ms var(--ease), background-color 150ms var(--ease), transform 120ms var(--ease);
 }
 
@@ -1509,12 +1634,41 @@ body.is-listening .stage-tap-hint {
   background: var(--surface-hover);
 }
 
-.tune-btn:active,
+.tune-btn:active {
+  transform: scale(0.95);
+}
+
 .tune-btn.is-active {
   color: var(--accent);
   border-color: var(--accent);
   background: rgba(var(--accent-rgb), 0.14);
-  transform: scale(0.95);
+}
+
+.tune-btn-ping {
+  border-color: rgba(87, 203, 152, 0.4);
+  background: rgba(87, 203, 152, 0.1);
+  color: #b7f4d7;
+}
+
+.tune-btn-ping:hover {
+  background: rgba(87, 203, 152, 0.2);
+  border-color: rgba(87, 203, 152, 0.65);
+  color: #e4fff2;
+}
+
+.tune-btn-ping.is-calibrating {
+  border-color: var(--coral);
+  background: rgba(238, 116, 89, 0.16);
+  color: #ffd3c8;
+  pointer-events: none;
+}
+
+.tune-readout {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  padding-left: 4px;
 }
 
 /* Sculpted MPC-Style Rubberized Performance Pads */

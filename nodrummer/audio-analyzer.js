@@ -3681,9 +3681,10 @@
          *   can NEVER poison the noise floor and permanently lock out detection!
          * - Trigger quickly on sustained audible music OR clear percussive transients, and auto-engage
          *   after 1.2s whenever any non-silent audio (>=0.0018 RMS) is present. */
-        var effGateRms = waitChunks >= 3 ? Math.max(gateRms, Math.min(0.0082, ambientRms * 1.95)) : gateRms;
-        var effGatePeak = waitChunks >= 3 ? Math.max(gatePeak, Math.min(0.024, ambientRms * 4.5)) : gatePeak;
         var elapsedWaitSec = totalFedSamples / sr;
+        var hasWarmNoise = elapsedWaitSec >= 0.12 && waitChunks >= 3;
+        var effGateRms = hasWarmNoise ? Math.max(gateRms, Math.min(0.0082, ambientRms * 1.95)) : gateRms;
+        var effGatePeak = hasWarmNoise ? Math.max(gatePeak, Math.min(0.024, ambientRms * 4.5)) : gatePeak;
         var adaptiveFloor = Math.max(0.0018, ambientRms * 1.45);
         var hasDynamicCrest = pk >= chunkRms * 2.15;
         var isSustainedRms = chunkRms >= effGateRms
@@ -3694,7 +3695,8 @@
         if (isSustainedRms) {
           hotDurSec += isLoudMusicBurst ? Math.max(chunkDur, 0.12) : chunkDur;
           preRollChunks.push(new Float32Array(chunk));
-          if (preRollChunks.length > 6) preRollChunks.shift();
+          var preRollMax = Math.max(6, Math.round((sr * 0.22) / Math.max(256, chunk.length)));
+          if (preRollChunks.length > preRollMax) preRollChunks.shift();
         } else {
           hotDurSec = Math.max(0, hotDurSec - chunkDur * 0.5);
           if (hotDurSec <= 0) preRollChunks = [];

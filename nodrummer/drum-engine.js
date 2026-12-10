@@ -1436,7 +1436,7 @@
       var volScale = this.userVolume || 0.78;
       var lowE = (vKick * 1.0 + vTom * 0.35) * volScale;
       var midE = (vSnare * 1.0 + vTom * 0.65 + vRim * 0.55 + vCrash * 0.35) * volScale;
-      var hiE = (vHat * 0.60 + vSnare * 0.45 + vCrash * 0.85 + vRim * 0.25) * volScale;
+      var hiE = (vHat * 0.70 + vCrash * 0.90) * volScale;
       var totalE = lowE + midE + hiE;
       if (totalE > 0.02) {
         this.onHitCallback(time, totalE, {

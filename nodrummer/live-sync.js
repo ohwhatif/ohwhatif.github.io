@@ -63,7 +63,13 @@
     this._pcmCarry = new Float32Array(0);
     this._carrySr = 0;
     this.lpLow = 0;
+    this.lpLow2 = 0;
+    this.hpLow1 = 0;
+    this.hpLow2 = 0;
     this.lpMid = 0;
+    this.lpMid2 = 0;
+    this.hpHi1 = 0;
+    this.hpHi2 = 0;
     this.prevLowRms = 0;
     this.prevMidRms = 0;
     this.prevHiRms = 0;
@@ -75,10 +81,14 @@
     this.echoCorr = 0;
     this.mode = "warming"; /* warming | clean | speaker-aec | holding */
 
-    /* Minimum-statistics conservative echo gain per band (prevents delta=0 notch!) */
+    /* Minimum-statistics conservative echo gain per band + cross-band leakage (prevents self-lock & delta=0 notch!) */
     this.echoGainLow = 0;
     this.echoGainMid = 0;
     this.echoGainHigh = 0;
+    this.echoGainMidL = 0;
+    this.echoGainMidH = 0;
+    this.echoGainLowM = 0;
+    this.echoGainHiM = 0;
     this.echoGainInit = false;
 
     /* P0-6: Persistent user manual phase trim (e.g. ±15ms buttons) */
@@ -129,6 +139,10 @@
       this.echoGainLow = 0;
       this.echoGainMid = 0;
       this.echoGainHigh = 0;
+      this.echoGainMidL = 0;
+      this.echoGainMidH = 0;
+      this.echoGainLowM = 0;
+      this.echoGainHiM = 0;
     }
   };
 
@@ -231,11 +245,20 @@
       this._nextMicFrame = Math.max(0, expectedFirstFrame);
     }
 
-    /* 1-pole crossover coefficients: Low (<220Hz), Mid (220..1800Hz), High (>1800Hz) */
+    /* True 2nd-order (12dB/oct) 3-band filterbank without phase-comb bleed:
+     * Low: 2-pole LPF (<220Hz), Mid: 2-pole HPF (250Hz) -> 2-pole LPF (1800Hz), High: 2-pole HPF (>1900Hz) */
     var aLow = (2.0 * Math.PI * 220.0) / (sampleRate + 2.0 * Math.PI * 220.0);
-    var aMid = (2.0 * Math.PI * 1800.0) / (sampleRate + 2.0 * Math.PI * 1800.0);
+    var aMidHp = (2.0 * Math.PI * 250.0) / (sampleRate + 2.0 * Math.PI * 250.0);
+    var aMidLp = (2.0 * Math.PI * 1800.0) / (sampleRate + 2.0 * Math.PI * 1800.0);
+    var aHiHp = (2.0 * Math.PI * 1900.0) / (sampleRate + 2.0 * Math.PI * 1900.0);
     var lpLow = this.lpLow;
+    var lpLow2 = this.lpLow2;
+    var hpLow1 = this.hpLow1;
+    var hpLow2 = this.hpLow2;
     var lpMid = this.lpMid;
+    var lpMid2 = this.lpMid2;
+    var hpHi1 = this.hpHi1;
+    var hpHi2 = this.hpHi2;
 
     for (var fi = 0; fi < nFrames; fi += 1) {
       var s0 = fi * hop;
@@ -244,11 +267,23 @@
       for (var i = s0; i < s1; i += 1) {
         var x = buf[i];
         sqAll += x * x;
+        /* Low: 2-pole LPF */
         lpLow += aLow * (x - lpLow);
-        lpMid += aMid * (x - lpMid);
-        var lowS = lpLow;
-        var midS = lpMid - lpLow;
-        var hiS = x - lpMid;
+        lpLow2 += aLow * (lpLow - lpLow2);
+        var lowS = lpLow2;
+        /* Mid: true 2-pole HPF (250Hz) -> 2-pole LPF (1800Hz) */
+        hpLow1 += aMidHp * (x - hpLow1);
+        var mh1 = x - hpLow1;
+        hpLow2 += aMidHp * (mh1 - hpLow2);
+        var mh2 = mh1 - hpLow2;
+        lpMid += aMidLp * (mh2 - lpMid);
+        lpMid2 += aMidLp * (lpMid - lpMid2);
+        var midS = lpMid2;
+        /* High: true 2-pole HPF (1900Hz) */
+        hpHi1 += aHiHp * (x - hpHi1);
+        var hh1 = x - hpHi1;
+        hpHi2 += aHiHp * (hh1 - hpHi2);
+        var hiS = hh1 - hpHi2;
         sqLow += lowS * lowS;
         sqMid += midS * midS;
         sqHi += hiS * hiS;
@@ -285,7 +320,13 @@
     }
 
     this.lpLow = lpLow;
+    this.lpLow2 = lpLow2;
+    this.hpLow1 = hpLow1;
+    this.hpLow2 = hpLow2;
     this.lpMid = lpMid;
+    this.lpMid2 = lpMid2;
+    this.hpHi1 = hpHi1;
+    this.hpHi2 = hpHi2;
   };
 
   PocketLiveSync.prototype._readAlignedWindow = function (endFrame, len) {
@@ -321,7 +362,7 @@
    *   (eliminates 100% of straddle echo leak at +10ms during pull-in & Bluetooth 320ms!).
    * - Tracks lower-envelope (22nd percentile) echo gain across windows; when already locked at delta=0,
    *   caps FIR total gain by the tracked physical echo gain so it CANNOT swallow collinear on-beat song energy! */
-  function subtractBandEcho(target, drm, tauFrames, startIdx, endIdx, prevGain, isLocked) {
+  function subtractBandEcho(target, drm, tauFrames, startIdx, endIdx, prevGain, isLocked, maxCapGain, noVarCap) {
     var TAPS = 9; /* [tau-1 .. tau+7] -> covers full 80ms direct hit + studio room reverb tail! */
     var h = new Float32Array(TAPS);
     var res = new Float32Array(target.length);
@@ -371,8 +412,8 @@
       ratios.sort(function (a, b) { return a - b; });
       var q20 = ratios[Math.max(0, Math.min(ratios.length - 1, Math.floor(ratios.length * 0.18)))];
       var q80 = ratios[Math.max(0, Math.min(ratios.length - 1, Math.floor(ratios.length * 0.82)))];
-      /* Constant-gain echo-only room has q80/q20 ~ 1.05..1.25; real locked music has beat dynamics q80/q20 > 1.42! */
-      hasMusicVariance = (q80 / (q20 + 1e-6)) > 1.42;
+      /* Constant-gain echo-only room has q80/q20 ~ 1.05..1.35; real locked music has beat dynamics q80/q20 > 1.55! */
+      hasMusicVariance = !noVarCap && (q80 / (q20 + 1e-6)) > 1.55;
       var obsGain = Math.min(hSum, q20);
       if (!prevGain || prevGain <= 1e-6) {
         trackedGain = obsGain;
@@ -384,10 +425,13 @@
       }
     }
 
-    /* 3) Apply lower-envelope cap ONLY when music dynamics are present (full 1.04x FIR in echo-only silence!) */
+    /* 3) Apply lower-envelope cap + optional physical cross-band ceiling */
     var scaleCap = 1.04;
     if (hasMusicVariance && hSum > 1e-6 && trackedGain > 1e-6 && hSum > trackedGain * 1.06) {
       scaleCap = (trackedGain * 1.02) / hSum;
+    }
+    if (typeof maxCapGain === "number" && maxCapGain > 0 && hSum > maxCapGain) {
+      scaleCap = Math.min(scaleCap, maxCapGain / hSum);
     }
 
     var clean = new Float32Array(target.length);
@@ -544,30 +588,48 @@
     var micMean = micTotSum / activeLen;
 
     var cLow = w.mLow, cMid = w.mMid, cHi = w.mHi;
+    var sLow = null, sMid = null, sHi = null;
     var isCurrentlyLocked = this.lockedStreak >= 1 && Math.abs(this.lastPhaseErrMs) <= 24;
     if (this.mode === "speaker-aec") {
-      var rLow = subtractBandEcho(w.mLow, w.dLow, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainLow : 0, isCurrentlyLocked);
-      var rMid = subtractBandEcho(w.mMid, w.dMid, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainMid : 0, isCurrentlyLocked);
-      var rHi = subtractBandEcho(w.mHi, w.dHi, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainHigh : 0, isCurrentlyLocked);
-      /* Full cross-band cancellation for echo-only silence detector, while keeping cMid
-       * pure snare-only subtraction so Beat 1 & Beat 3 song chords are NEVER notched! */
-      var rMidL = subtractBandEcho(rMid.clean, w.dLow, tauFrames, startK, winLen, 0, isCurrentlyLocked);
-      var rMidLH = subtractBandEcho(rMidL.clean, w.dHi, tauFrames, startK, winLen, 0, isCurrentlyLocked);
-      var rLowM = subtractBandEcho(rLow.clean, w.dMid, tauFrames, startK, winLen, 0, isCurrentlyLocked);
-      var rHiM = subtractBandEcho(rHi.clean, w.dMid, tauFrames, startK, winLen, 0, isCurrentlyLocked);
-      cLow = rLow.clean;
-      cMid = rMid.clean;
-      cHi = rHi.clean;
-      var sLow = rLowM.clean, sMid = rMidLH.clean, sHi = rHiM.clean;
+      var rLow = subtractBandEcho(w.mLow, w.dLow, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainLow : 0, isCurrentlyLocked, 0, !isCurrentlyLocked);
+      var rMid = subtractBandEcho(w.mMid, w.dMid, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainMid : 0, isCurrentlyLocked, 0, false);
+      /* High band (>1900Hz) carries hi-hat/cymbal echo (not downbeat melody) -> cancel without music-variance cap */
+      var rHi = subtractBandEcho(w.mHi, w.dHi, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainHigh : 0, isCurrentlyLocked, 0, true);
+      /* Uncapped cross-band pass strictly for silence/echo-only energy ratio (Scenario #8) */
+      var rMidL_u = subtractBandEcho(rMid.clean, w.dLow, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainMidL : 0, isCurrentlyLocked, 0, true);
+      var rMidLH_u = subtractBandEcho(rMidL_u.clean, w.dHi, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainMidH : 0, isCurrentlyLocked, 0, true);
+      var rLowM_u = subtractBandEcho(rLow.clean, w.dMid, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainLowM : 0, isCurrentlyLocked, 0, true);
+      var rHiM_u = subtractBandEcho(rHi.clean, w.dMid, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainHiM : 0, isCurrentlyLocked, 0, true);
+      sLow = rLowM_u.clean;
+      sMid = rMidLH_u.clean;
+      sHi = rHiM_u.clean;
+      /* Physically capped cross-band pass for beat-tracking residual:
+       * True 2nd-order HPF (250Hz) already cuts 95Hz Kick->Mid bleed to ~12%, so a tight ceiling cancels
+       * Kick beater click & crossover bleed under -17dB SER WITHOUT chewing Beat-1/3 chords when locked! */
+      var capMidL = Math.max(rLow.gain * 0.30, rMid.gain * 0.07);
+      var capMidH = Math.max(rHi.gain * 0.24, rMid.gain * 0.06);
+      var capLowM = Math.max(rMid.gain * 0.20, rLow.gain * 0.08);
+      var capHiM = Math.max(rMid.gain * 0.30, rHi.gain * 0.12);
+      var rMidL_c = subtractBandEcho(rMid.clean, w.dLow, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainMidL : 0, isCurrentlyLocked, capMidL, true);
+      var rMidLH_c = subtractBandEcho(rMidL_c.clean, w.dHi, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainMidH : 0, isCurrentlyLocked, capMidH, true);
+      var rLowM_c = subtractBandEcho(rLow.clean, w.dMid, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainLowM : 0, isCurrentlyLocked, capLowM, true);
+      var rHiM_c = subtractBandEcho(rHi.clean, w.dMid, tauFrames, startK, winLen, this.echoGainInit ? this.echoGainHiM : 0, isCurrentlyLocked, capHiM, true);
+      cLow = rLowM_c.clean;
+      cMid = rMidLH_c.clean;
+      cHi = rHiM_c.clean;
       this.echoGainLow = rLow.gain;
       this.echoGainMid = rMid.gain;
       this.echoGainHigh = rHi.gain;
+      this.echoGainMidL = rMidL_c.gain;
+      this.echoGainMidH = rMidLH_c.gain;
+      this.echoGainLowM = rLowM_c.gain;
+      this.echoGainHiM = rHiM_c.gain;
       this.echoGainInit = true;
     }
 
-    var scaleLow = lowSum > 1e-6 ? (micTotSum / lowSum) * 0.25 : 0;
-    var scaleMid = midSum > 1e-6 ? (micTotSum / midSum) * 0.55 : 0;
-    var scaleHi = hiSum > 1e-6 ? (micTotSum / hiSum) * 0.20 : 0;
+    var scaleLow = lowSum > 1e-6 ? (micTotSum / lowSum) * 0.22 : 0;
+    var scaleMid = midSum > 1e-6 ? (micTotSum / midSum) * 0.64 : 0;
+    var scaleHi = hiSum > 1e-6 ? (micTotSum / hiSum) * 0.14 : 0;
     var res = new Float32Array(winLen);
     var resSum = 0, cLowSum = 0, cMidSum = 0, cHiSum = 0;
     for (var k = startK; k < winLen; k += 1) {
@@ -584,12 +646,16 @@
     var bandEnergyRatio = (cLowSum + cMidSum + cHiSum) / (lowSum + midSum + hiSum + 1e-7);
     var midResidualRatio = cMidSum / (midSum + 1e-7);
 
-    /* 3) Strict Silence / Echo-Only Freeze Guard (3-band per-voice residual check!) */
-    var echoOnlySilent = this.mode === "speaker-aec" && bestR >= 0.45 && (
-      (residualRatio < 0.25 && midResidualRatio < 0.25) ||
-      (bestR >= 0.65 && bandEnergyRatio < 0.24)
+    /* 3) Strict Hard-Silence Guard (lets -17dB SER distant music reach beat-peak verification!) */
+    var hardEchoSilent = this.mode === "speaker-aec" && bestR >= 0.55 && (
+      (residualRatio < 0.065 && midResidualRatio < 0.065) ||
+      (bestR >= 0.72 && bandEnergyRatio < 0.055 && midResidualRatio < 0.075)
     );
-    if (rmsMean < 0.0016 || resMean < 0.00025 || echoOnlySilent) {
+    var maybeEchoSilent = this.mode === "speaker-aec" && bestR >= 0.45 && (
+      (residualRatio < 0.25 && midResidualRatio < 0.25) ||
+      (bestR >= 0.65 && bandEnergyRatio < 0.22)
+    );
+    if (rmsMean < 0.0011 || resMean < 0.00016 || hardEchoSilent) {
       this.mode = "holding";
       this.lastConf = 0;
       this.driftStreak = 0;
@@ -657,12 +723,31 @@
     var zeroConf = zeroPeakScore / (meanScore + 1e-9);
     this.lastConf = conf;
 
-    /* P0-3 Off-Beat Upstroke / Reggae Skank Ambush Guard:
-     * When significant song beat energy ALREADY sits cleanly within ±30ms of delta=0
-     * (zeroConf >= 1.55 AND zeroPeakScore >= 0.42 * bestScore), a peak near ±halfBeat
-     * (|bestDelta| > 0.32 * beatSec) is off-beat guitar upstrokes / open hi-hat / skank!
-     * Preserve on-beat lock using zeroPeakDelta instead of jumping off-beat! */
-    if (Math.abs(bestDelta) > beatSec * 0.40 && zeroConf >= 1.55 && zeroPeakScore >= bestScore * 0.42) {
+    /* Low-SER Echo-Only Confirmation:
+     * When residual is small (maybeEchoSilent), freeze in "holding" if the peak sits on our own drum grid
+     * (delta ~ 0 quarter-note or |delta| > 0.44*beatSec 8th-note hi-hat residual) OR lacks strong beat periodicity.
+     * When real distant room music IS playing off-grid (conf >= 2.15 & off-grid delta), UNFREEZE & SYNC! */
+    var onOwnGrid = (bestDelta >= -0.015 && bestDelta <= 0.032) || (Math.abs(bestDelta) >= beatSec * 0.44);
+    if (maybeEchoSilent && (conf < 2.15 || onOwnGrid || midResidualRatio < 0.06)) {
+      this.mode = "holding";
+      this.lastConf = 0;
+      this.driftStreak = 0;
+      this.pendingJumpCount = 0;
+      this.lastErrAfterNudge = null;
+      return {
+        mode: this.mode,
+        tauMs: Math.round(this.tauSec * 1000),
+        echoCorr: Number(bestR.toFixed(2)),
+        phaseErrMs: 0,
+        conf: 0,
+        nudgedMs: 0,
+        bpmAdjusted: false,
+        exactBpm: engine.exactBpm || engine.bpm
+      };
+    }
+
+    /* P0-3 Off-Beat Upstroke / Reggae Skank Ambush Guard */
+    if (Math.abs(bestDelta) > beatSec * 0.40 && zeroConf >= 1.55 && zeroPeakScore >= bestScore * 0.30) {
       bestDelta = zeroPeakDelta;
       conf = zeroConf;
       this.pendingJumpCount = 0;
@@ -687,7 +772,7 @@
     }
 
     this.lastPhaseErrMs = Math.round(bestDelta * 1000);
-    if (Math.abs(bestDelta) <= 0.022 && conf >= 1.32) {
+    if (Math.abs(bestDelta) <= 0.022 && conf >= 1.30) {
       this.lockedStreak = Math.min(10, this.lockedStreak + 1);
     } else if (Math.abs(bestDelta) > 0.045) {
       this.lockedStreak = 0;
@@ -697,7 +782,8 @@
     var bpmAdjusted = false;
 
     /* 5) True Phase-Frequency Detector (PFD) */
-    if (conf >= 1.38) {
+    var reqConf = (this.mode === "speaker-aec" && !maybeEchoSilent) ? 1.32 : 1.38;
+    if (conf >= reqConf) {
       if (this.lastErrAfterNudge !== null && this.lastErrMeasureTime > 0) {
         var dtMeas = Math.max(1.2, nowAudioTimeSec - this.lastErrMeasureTime);
         var unexplainedDrift = bestDelta - this.lastErrAfterNudge;

@@ -127,8 +127,18 @@
       autoFillBtn: "自動過門",
       countInBtn: "預備拍",
       syncOneBtn: "對齊 1",
-      tuneDrawerBtn: "延遲與反拍微調",
-      tuneTrayLabel: "藍牙延遲 / 重拍救援：",
+      tuneDrawerBtn: "延遲校準",
+      tuneOutLabel: "輸出：",
+      outSpeaker: "喇叭",
+      outWired: "有線",
+      outBluetooth: "藍牙",
+      pingCalBtn: "自動測延遲",
+      pingCalRunning: "量測中…",
+      tuneTrayLabel: "微調：",
+      micLow: "收音偏小，請靠近喇叭",
+      micGood: "收音正常",
+      micHot: "音量偏大",
+      micDetect: "收音檢測中…",
       flipPhaseBtn: "1↔3",
       flipPhaseTriple: "移重拍",
       padVerse: "主歌・收斂",
@@ -220,8 +230,18 @@
       autoFillBtn: "Auto-Fill",
       countInBtn: "Count-in",
       syncOneBtn: "Sync 1",
-      tuneDrawerBtn: "Timing & Phase",
-      tuneTrayLabel: "Bluetooth / Downbeat rescue:",
+      tuneDrawerBtn: "Latency Cal",
+      tuneOutLabel: "Output:",
+      outSpeaker: "Speaker",
+      outWired: "Wired",
+      outBluetooth: "Bluetooth",
+      pingCalBtn: "Auto-Cal",
+      pingCalRunning: "Pinging…",
+      tuneTrayLabel: "Trim:",
+      micLow: "Quiet mic — move closer",
+      micGood: "Mic level good",
+      micHot: "Mic hot",
+      micDetect: "Checking mic…",
       flipPhaseBtn: "1↔3",
       flipPhaseTriple: "Shift 1",
       padVerse: "Verse · Restrained",
@@ -253,12 +273,34 @@
   var wakeLockSentinel = null;
   var lastEngineSnap = null;
 
+  /* Persistent Hardware Latency Calibration + Output Presets */
+  var OUTPUT_PRESETS = { speaker: 85, wired: 45, bluetooth: 215 };
+  var outputMode = "speaker";
+  var calibratedLatencyMs = null;
+  var sessionMeasuredTauSec = null;
+  var isPingCalibrating = false;
+  (function loadSavedCalibration() {
+    try {
+      var savedMode = window.localStorage.getItem("pd_output_mode");
+      if (savedMode && OUTPUT_PRESETS[savedMode]) outputMode = savedMode;
+      var savedMs = window.localStorage.getItem("pd_latency_ms");
+      if (savedMs !== null && savedMs !== "") {
+        var n = Number(savedMs);
+        if (isFinite(n) && n >= 15 && n <= 420) calibratedLatencyMs = Math.round(n);
+      }
+    } catch (_) {}
+  })();
+
   /* Adaptive streaming capture state */
   var isListening = false;
   var isStartingMic = false;
   var isRefining = false;
   var micStream = null;
   var micSource = null;
+  var micPreampNode = null;
+  var micPreampGain = 2.6;
+  var micSmoothPeak = 0;
+  var lastAgcPerfMs = 0;
   var micProcessor = null;
   var micSilentGain = null;
   var micWorkletCtx = null;
@@ -472,6 +514,112 @@
     var clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
     if (fill) fill.style.width = clamped + "%";
     if (track) track.setAttribute("aria-valuenow", String(clamped));
+  }
+
+  function updateMicMeter(peak, gain) {
+    var row = document.getElementById("mic-level-row");
+    var lbl = document.getElementById("mic-level-label");
+    var fill = document.getElementById("mic-level-fill");
+    var badge = document.getElementById("mic-gain-badge");
+    if (!row) return;
+    row.classList.remove("is-low", "is-good", "is-hot");
+    var pk = isFinite(peak) ? peak : 0;
+    var pct = Math.max(3, Math.min(100, Math.round(Math.pow(Math.min(1, pk / 0.45), 0.55) * 100)));
+    if (fill) fill.style.width = pct + "%";
+    if (badge) badge.textContent = (isFinite(gain) ? gain : micPreampGain).toFixed(1) + "×";
+    if (pk < 0.015) {
+      row.classList.add("is-low");
+      if (lbl) lbl.textContent = t("micLow");
+    } else if (pk > 0.72) {
+      row.classList.add("is-hot");
+      if (lbl) lbl.textContent = t("micHot");
+    } else {
+      row.classList.add("is-good");
+      if (lbl) lbl.textContent = t("micGood");
+    }
+  }
+
+  function getEffectiveLatencyMs() {
+    if (typeof calibratedLatencyMs === "number" && isFinite(calibratedLatencyMs)) {
+      return Math.max(15, Math.min(420, Math.round(calibratedLatencyMs)));
+    }
+    if (outputMode === "speaker" && typeof sessionMeasuredTauSec === "number" && isFinite(sessionMeasuredTauSec)) {
+      return Math.max(25, Math.min(260, Math.round(sessionMeasuredTauSec * 1000)));
+    }
+    var presetMs = OUTPUT_PRESETS[outputMode] || 85;
+    var outLat = (engine && engine.ctx && typeof engine.ctx.outputLatency === "number" && isFinite(engine.ctx.outputLatency))
+      ? engine.ctx.outputLatency
+      : 0;
+    var baseLat = (engine && engine.ctx && typeof engine.ctx.baseLatency === "number" && isFinite(engine.ctx.baseLatency))
+      ? engine.ctx.baseLatency
+      : 0.012;
+    var micBufSec = usingAudioWorklet ? (512 / Math.max(16000, captureSampleRate || 44100)) : (4096 / Math.max(16000, captureSampleRate || 44100));
+    if (outLat > 0.015) {
+      var hwMs = Math.round((outLat + baseLat + micBufSec) * 1000);
+      var floorMs = outputMode === "bluetooth" ? 185 : (outputMode === "wired" ? 30 : 65);
+      return Math.max(floorMs, Math.min(420, hwMs));
+    }
+    return presetMs;
+  }
+
+  function persistCalibratedLatencyMs(ms) {
+    if (ms === null) {
+      calibratedLatencyMs = null;
+      try { window.localStorage.removeItem("pd_latency_ms"); } catch (_) {}
+    } else {
+      calibratedLatencyMs = Math.max(15, Math.min(420, Math.round(ms)));
+      try { window.localStorage.setItem("pd_latency_ms", String(calibratedLatencyMs)); } catch (_) {}
+    }
+    updateCalibrationUI();
+  }
+
+  function updateCalibrationUI() {
+    var ms = getEffectiveLatencyMs();
+    var pill = document.getElementById("tune-ms-pill");
+    if (pill) pill.textContent = ms + "ms";
+    var readout = document.getElementById("tune-latency-readout");
+    if (readout) {
+      readout.textContent = currentLang === "en" ? ("Offset " + ms + "ms") : ("補償 " + ms + "ms");
+    }
+    var btns = document.querySelectorAll(".out-mode-btn[data-outmode]");
+    for (var i = 0; i < btns.length; i += 1) {
+      var active = btns[i].getAttribute("data-outmode") === outputMode;
+      btns[i].classList.toggle("is-active", active);
+      btns[i].setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    var pingBtn = document.getElementById("btn-ping-cal");
+    if (pingBtn) {
+      pingBtn.classList.toggle("is-calibrating", isPingCalibrating);
+      pingBtn.textContent = isPingCalibrating ? t("pingCalRunning") : t("pingCalBtn");
+    }
+  }
+
+  function setOutputMode(mode, applyLive) {
+    if (!OUTPUT_PRESETS[mode]) return;
+    var oldMs = getEffectiveLatencyMs();
+    outputMode = mode;
+    calibratedLatencyMs = null;
+    sessionMeasuredTauSec = null;
+    try {
+      window.localStorage.setItem("pd_output_mode", mode);
+      window.localStorage.removeItem("pd_latency_ms");
+    } catch (_) {}
+    var newMs = getEffectiveLatencyMs();
+    updateCalibrationUI();
+    if (applyLive && engine.isPlaying && Math.abs(newMs - oldMs) >= 5) {
+      var deltaSec = -(newMs - oldMs) / 1000;
+      engine.nudgePhase(deltaSec);
+      if (isLiveFollowing && liveSync && engine.ctx) {
+        liveSync.notifyExternalReset(engine.ctx.currentTime, { clearUserOffset: true });
+      }
+    }
+    if (applyLive) {
+      var nameZh = mode === "bluetooth" ? "藍牙" : (mode === "wired" ? "有線耳機" : "內建喇叭");
+      var nameEn = mode === "bluetooth" ? "Bluetooth" : (mode === "wired" ? "Wired" : "Speaker");
+      setStatus(currentLang === "en"
+        ? ("Output set to " + nameEn + " (" + newMs + "ms latency offset saved).")
+        : ("已切換為「" + nameZh + "」模式（延遲補償 " + newMs + "ms，已記憶）。"));
+    }
   }
 
   function updateSyncPill(snap) {
@@ -922,19 +1070,22 @@
         var av = liveWaveData[p] < 0 ? -liveWaveData[p] : liveWaveData[p];
         if (av > peakAbs) peakAbs = av;
       }
-      var visGain = peakAbs > 0.0022 ? Math.min(7.5, 0.72 / Math.max(0.05, peakAbs)) : 1.0;
+      var visGain = peakAbs > 0.0008 ? Math.min(28.0, 0.80 / Math.max(0.012, peakAbs)) : 1.0;
+
+      var cy = h * 0.36;
+      var ampH = h * 0.23;
 
       /* Subtle horizon center line */
       ctx.strokeStyle = "rgba(244, 236, 224, 0.08)";
       ctx.lineWidth = dpr;
       ctx.beginPath();
-      ctx.moveTo(0, h * 0.5);
-      ctx.lineTo(w, h * 0.5);
+      ctx.moveTo(0, cy);
+      ctx.lineTo(w, cy);
       ctx.stroke();
 
       /* Soft ambient bloom proportional to mic energy */
-      var glowGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, 4, w * 0.5, h * 0.5, w * 0.45);
-      glowGrad.addColorStop(0, "rgba(238, 116, 89, " + Math.min(0.28, peakAbs * visGain * 0.34).toFixed(3) + ")");
+      var glowGrad = ctx.createRadialGradient(w * 0.5, cy, 4, w * 0.5, cy, w * 0.45);
+      glowGrad.addColorStop(0, "rgba(238, 116, 89, " + Math.min(0.32, Math.tanh(peakAbs * visGain * 1.15) * 0.36).toFixed(3) + ")");
       glowGrad.addColorStop(1, "rgba(238, 116, 89, 0)");
       ctx.fillStyle = glowGrad;
       ctx.fillRect(0, 0, w, h);
@@ -942,19 +1093,17 @@
       /* Smooth quadratic ribbon waveform + translucent mirrored fill */
       var padX = 18 * dpr;
       var spanW = w - padX * 2;
-      var cy = h * 0.48;
-      var ampH = h * 0.32;
 
       ctx.beginPath();
       for (var i = 0; i < liveWaveData.length; i += 1) {
         var x = padX + (i / (liveWaveData.length - 1)) * spanW;
-        var sVal = Math.max(-0.96, Math.min(0.96, liveWaveData[i] * visGain));
+        var sVal = Math.tanh(liveWaveData[i] * visGain * 1.15) * 0.96;
         var y = cy + sVal * ampH;
         if (i === 0) {
           ctx.moveTo(x, y);
         } else {
           var prevX = padX + ((i - 1) / (liveWaveData.length - 1)) * spanW;
-          var prevS = Math.max(-0.96, Math.min(0.96, liveWaveData[i - 1] * visGain));
+          var prevS = Math.tanh(liveWaveData[i - 1] * visGain * 1.15) * 0.96;
           var prevY = cy + prevS * ampH;
           ctx.quadraticCurveTo(prevX, prevY, (prevX + x) * 0.5, (prevY + y) * 0.5);
         }
@@ -1147,7 +1296,7 @@
       var baseY = h - 8 * dpr;
       for (var mi = 0; mi < liveWaveData.length; mi += 2) {
         var mx = padLeft + (mi / (liveWaveData.length - 1)) * innerW;
-        var my = baseY + Math.max(-1, Math.min(1, liveWaveData[mi] * 4.5)) * (5.5 * dpr);
+        var my = baseY + Math.tanh(liveWaveData[mi] * 7.5) * (5.5 * dpr);
         if (mi === 0) ctx.moveTo(mx, my);
         else ctx.lineTo(mx, my);
       }
@@ -1171,6 +1320,10 @@
       try { micProcessor.disconnect(); } catch (_) {}
       micProcessor = null;
     }
+    if (micPreampNode) {
+      try { micPreampNode.disconnect(); } catch (_) {}
+      micPreampNode = null;
+    }
     if (micSource) {
       try { micSource.disconnect(); } catch (_) {}
       micSource = null;
@@ -1188,6 +1341,7 @@
     isStartingMic = false;
     isRefining = false;
     isLiveFollowing = false;
+    micSmoothPeak = 0;
     streamSession = null;
     document.body.classList.remove("is-listening");
     if (liveSync) liveSync.reset();
@@ -1203,6 +1357,13 @@
   }
 
   function transitionMicToLiveFollow(ioLatSec) {
+    /* Freeze linear digital preamp gain before LiveSync AEC begins so acoustic echo channel stays 100% LTI */
+    if (micPreampNode && engine.ctx) {
+      try {
+        micPreampNode.gain.cancelScheduledValues(engine.ctx.currentTime);
+        micPreampNode.gain.setValueAtTime(micPreampGain, engine.ctx.currentTime);
+      } catch (_) {}
+    }
     isListening = false;
     isStartingMic = false;
     isRefining = false;
@@ -1242,15 +1403,8 @@
   }
 
   function estimateIoLatencySec() {
-    var outLat = (engine && engine.ctx && typeof engine.ctx.outputLatency === "number" && isFinite(engine.ctx.outputLatency))
-      ? engine.ctx.outputLatency
-      : 0;
-    var baseLat = (engine && engine.ctx && typeof engine.ctx.baseLatency === "number" && isFinite(engine.ctx.baseLatency))
-      ? engine.ctx.baseLatency
-      : 0.012;
-    var micBufSec = usingAudioWorklet ? 0.008 : (2048 / Math.max(16000, captureSampleRate || 44100));
-    var total = outLat + baseLat + micBufSec;
-    return Math.max(0.012, Math.min(0.16, total));
+    var ms = getEffectiveLatencyMs();
+    return Math.max(0.015, Math.min(0.42, ms / 1000));
   }
 
   function scheduleLiveTrinityRefinement(tailBuf, sr, myGen, tailCapturedPerfMs) {
@@ -1505,7 +1659,7 @@
     var ctxWorkletPromise = engine.ensureContext().then(function () {
       if (engine.ctx && engine.ctx.audioWorklet && typeof AudioWorkletNode === "function") {
         if (micWorkletCtx === engine.ctx) return true;
-        return engine.ctx.audioWorklet.addModule("./mic-worklet.js").then(function () {
+        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=25.1").then(function () {
           micWorkletCtx = engine.ctx;
           return true;
         }).catch(function () {
@@ -1524,11 +1678,22 @@
       lastChunkPerfMs = performance.now();
       streamSession = window.PocketAnalyzer.createStreamSession(captureSampleRate, grooves);
 
+      micPreampGain = 2.6;
+      micSmoothPeak = 0;
+      lastAgcPerfMs = performance.now();
+
       function handleMicChunk(chunk, hwEndTimeSec) {
         var step = Math.max(1, Math.floor(chunk.length / liveWaveData.length));
+        var chunkPeak = 0;
+        for (var c = 0; c < chunk.length; c += 1) {
+          var av = chunk[c] < 0 ? -chunk[c] : chunk[c];
+          if (av > chunkPeak) chunkPeak = av;
+        }
         for (var i = 0; i < liveWaveData.length; i += 1) {
           liveWaveData[i] = chunk[i * step] || 0;
         }
+        micSmoothPeak = micSmoothPeak * 0.78 + chunkPeak * 0.22;
+
         if (isLiveFollowing && liveSync && engine.isPlaying && engine.ctx) {
           var nowAudio = (typeof hwEndTimeSec === "number" && isFinite(hwEndTimeSec))
             ? hwEndTimeSec
@@ -1538,11 +1703,32 @@
           if (snap) {
             updateSyncPill(snap);
             if (snap.bpmAdjusted) updateBpmDisplay();
+            if (snap.mode === "speaker-aec" && snap.echoCorr >= 0.48 && snap.tauMs >= 20 && snap.tauMs <= 420) {
+              sessionMeasuredTauSec = snap.tauMs / 1000;
+              if (calibratedLatencyMs === null && outputMode === "speaker") updateCalibrationUI();
+            }
           }
           return;
         }
         if (!isListening || !streamSession) return;
         lastChunkPerfMs = performance.now();
+
+        /* Gentle linear preamp auto-lift while listening (strictly frozen once LiveSync starts!) */
+        if (micPreampNode && engine.ctx && (lastChunkPerfMs - lastAgcPerfMs) >= 160) {
+          lastAgcPerfMs = lastChunkPerfMs;
+          var nextG = micPreampGain;
+          if (micSmoothPeak > 0.0012 && micSmoothPeak < 0.05 && micPreampGain < 6.0) {
+            nextG = Math.min(6.0, micPreampGain * 1.18);
+          } else if (chunkPeak > 0.72 && micPreampGain > 1.0) {
+            nextG = Math.max(1.0, micPreampGain * 0.78);
+          }
+          if (Math.abs(nextG - micPreampGain) > 0.04) {
+            micPreampGain = nextG;
+            try { micPreampNode.gain.setTargetAtTime(micPreampGain, engine.ctx.currentTime, 0.04); } catch (_) {}
+          }
+          updateMicMeter(micSmoothPeak, micPreampGain);
+        }
+
         if (isRefining) {
           streamSession.pushChunk(chunk, { bufferOnly: true });
           return;
@@ -1588,6 +1774,8 @@
       }
 
       micSource = engine.ctx.createMediaStreamSource(stream);
+      micPreampNode = engine.ctx.createGain();
+      micPreampNode.gain.value = micPreampGain;
       micSilentGain = engine.ctx.createGain();
       micSilentGain.gain.value = 0;
 
@@ -1610,7 +1798,8 @@
         };
       }
 
-      micSource.connect(micProcessor);
+      micSource.connect(micPreampNode);
+      micPreampNode.connect(micProcessor);
       micProcessor.connect(micSilentGain);
       micSilentGain.connect(engine.ctx.destination);
 
@@ -1625,10 +1814,216 @@
       var initWait = t("statusWaiting");
       setStatus(initWait);
       updateLockMeter(true, initWait, "-- BPM · 0%", 0);
+      updateMicMeter(0.02, micPreampGain);
       ensureStageLoop();
       syncWakeLock();
     }).catch(function () {
       cleanupMic();
+      setStatus(t("statusMicError"));
+    });
+  }
+
+  function runAcousticPingCalibration() {
+    if (isPingCalibrating || isStartingMic) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus(t("statusMicError"));
+      return;
+    }
+    if (engine.isPlaying) {
+      engine.stop();
+      setPlayUI(false);
+    }
+    cleanupMic();
+    isPingCalibrating = true;
+    updateCalibrationUI();
+    setStatus(currentLang === "en"
+      ? "Measuring speaker-to-mic latency (3 crisp woodblock pings, ~1.4s)…"
+      : "正在發出 3 聲清脆木魚聲實測本機喇叭延遲（約 1.4 秒，請保持安靜）…");
+
+    var streamP = navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    }).catch(function (err) {
+      if (err && (err.name === "NotAllowedError" || err.name === "SecurityError" || err.name === "NotFoundError")) throw err;
+      return navigator.mediaDevices.getUserMedia({ audio: true });
+    });
+
+    var ctxP = engine.ensureContext().then(function () {
+      if (engine.ctx && engine.ctx.audioWorklet && typeof AudioWorkletNode === "function") {
+        if (micWorkletCtx === engine.ctx) return true;
+        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=25.1").then(function () {
+          micWorkletCtx = engine.ctx;
+          return true;
+        }).catch(function () { return false; });
+      }
+      return false;
+    });
+
+    Promise.all([ctxP, streamP]).then(function (pair) {
+      var useWorklet = pair[0];
+      var stream = pair[1];
+      var ctx = engine.ctx;
+      var sr = ctx.sampleRate || 44100;
+      var chunks = [];
+      var totalSamp = 0;
+      var firstStartSec = null;
+
+      var src = ctx.createMediaStreamSource(stream);
+      var silent = ctx.createGain();
+      silent.gain.value = 0;
+      var proc;
+
+      function pushRec(pcm, endTime) {
+        if (firstStartSec === null) {
+          var tEnd = (typeof endTime === "number" && isFinite(endTime)) ? endTime : ctx.currentTime;
+          firstStartSec = tEnd - pcm.length / sr;
+        }
+        chunks.push(new Float32Array(pcm));
+        totalSamp += pcm.length;
+      }
+
+      if (useWorklet) {
+        proc = new AudioWorkletNode(ctx, "nodrummer-mic-capture", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
+        proc.port.onmessage = function (ev) {
+          var d = ev && ev.data;
+          if (!d) return;
+          if (d.pcm) pushRec(d.pcm, d.endTime);
+          else pushRec(d, null);
+        };
+      } else {
+        proc = ctx.createScriptProcessor(2048, 1, 1);
+        proc.onaudioprocess = function (ev) {
+          pushRec(new Float32Array(ev.inputBuffer.getChannelData(0)), ctx.currentTime);
+        };
+      }
+
+      src.connect(proc);
+      proc.connect(silent);
+      silent.connect(ctx.destination);
+
+      /* Schedule 3 short crisp woodblock pings spaced 420ms apart (zero overlap up to 400ms Bluetooth!) */
+      var t0 = ctx.currentTime + 0.14;
+      var pingTimes = [t0, t0 + 0.42, t0 + 0.84];
+      for (var pi = 0; pi < pingTimes.length; pi += 1) {
+        var tp = pingTimes[pi];
+        var osc = ctx.createOscillator();
+        var g = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(2200, tp);
+        osc.frequency.exponentialRampToValueAtTime(1250, tp + 0.006);
+        g.gain.setValueAtTime(0.0001, tp);
+        g.gain.linearRampToValueAtTime(0.55, tp + 0.001);
+        g.gain.exponentialRampToValueAtTime(0.0001, tp + 0.012);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(tp);
+        osc.stop(tp + 0.018);
+      }
+
+      window.setTimeout(function () {
+        try { if (proc.port) proc.port.onmessage = null; } catch (_) {}
+        try { proc.disconnect(); } catch (_) {}
+        try { src.disconnect(); } catch (_) {}
+        try { silent.disconnect(); } catch (_) {}
+        var tracks = stream.getTracks();
+        for (var ti = 0; ti < tracks.length; ti += 1) tracks[ti].stop();
+
+        isPingCalibrating = false;
+
+        if (firstStartSec === null || totalSamp < sr * 0.8) {
+          updateCalibrationUI();
+          setStatus(t("statusMicError"));
+          return;
+        }
+
+        var rec = new Float32Array(totalSamp);
+        var pos = 0;
+        for (var ci = 0; ci < chunks.length; ci += 1) {
+          rec.set(chunks[ci], pos);
+          pos += chunks[ci].length;
+        }
+
+        /* 2ms high-pass onset envelope (500Hz = 2ms precision) */
+        var hop = Math.max(32, Math.round(sr * 0.002));
+        var nEnv = Math.floor((totalSamp - 1) / hop);
+        var env = new Float32Array(nEnv);
+        for (var f = 0; f < nEnv; f += 1) {
+          var s0 = f * hop + 1;
+          var sq = 0;
+          for (var j = 0; j < hop; j += 1) {
+            var d = rec[s0 + j] - rec[s0 + j - 1];
+            sq += d * d;
+          }
+          env[f] = Math.sqrt(sq / hop);
+        }
+
+        var minLagF = Math.round(0.015 / (hop / sr));
+        var maxLagF = Math.round(0.400 / (hop / sr));
+        var span = maxLagF - minLagF + 1;
+        var stack = new Float32Array(span);
+        var validPings = 0;
+        for (var p2 = 0; p2 < pingTimes.length; p2 += 1) {
+          var fBase = Math.round((pingTimes[p2] - firstStartSec) / (hop / sr));
+          if (fBase < 0 || fBase + maxLagF >= nEnv) continue;
+          validPings += 1;
+          for (var li = 0; li < span; li += 1) {
+            stack[li] += env[fBase + minLagF + li];
+          }
+        }
+
+        var bestIdx = 0;
+        var bestVal = -1;
+        var sorted = Array.prototype.slice.call(stack).sort(function (a, b) { return a - b; });
+        var med = sorted[Math.floor(sorted.length * 0.5)] || 1e-6;
+        for (var si = 0; si < span; si += 1) {
+          if (stack[si] > bestVal) {
+            bestVal = stack[si];
+            bestIdx = si;
+          }
+        }
+        /* Walk back to the sharp leading edge of the click (first frame >= 45% of peak within -8ms) */
+        var onsetIdx = bestIdx;
+        for (var bk = Math.max(0, bestIdx - 4); bk <= bestIdx; bk += 1) {
+          if (stack[bk] >= bestVal * 0.45) {
+            onsetIdx = bk;
+            break;
+          }
+        }
+
+        var snr = bestVal / (med + 1e-7);
+        var consistentHits = 0;
+        for (var p3 = 0; p3 < pingTimes.length; p3 += 1) {
+          var fB = Math.round((pingTimes[p3] - firstStartSec) / (hop / sr));
+          if (fB < 0 || fB + maxLagF >= nEnv) continue;
+          var pSlice = [];
+          for (var l3 = 0; l3 < span; l3 += 1) pSlice.push(env[fB + minLagF + l3]);
+          pSlice.sort(function (a, b) { return a - b; });
+          var pMed = pSlice[Math.floor(pSlice.length * 0.5)] || 1e-6;
+          var localMax = 0;
+          for (var w = Math.max(0, bestIdx - 4); w <= Math.min(span - 1, bestIdx + 4); w += 1) {
+            var v = env[fB + minLagF + w];
+            if (v > localMax) localMax = v;
+          }
+          if (localMax >= pMed * 3.0) consistentHits += 1;
+        }
+
+        if (validPings >= 2 && snr >= 4.2 && consistentHits >= 2) {
+          var measuredMs = Math.max(15, Math.min(420, Math.round((minLagF + onsetIdx) * (hop / sr) * 1000)));
+          outputMode = measuredMs >= 155 ? "bluetooth" : "speaker";
+          try { window.localStorage.setItem("pd_output_mode", outputMode); } catch (_) {}
+          persistCalibratedLatencyMs(measuredMs);
+          setStatus(currentLang === "en"
+            ? ("Calibrated true round-trip latency: " + measuredMs + "ms (saved for all future songs!).")
+            : ("實測完成！本機真實延遲為 " + measuredMs + "ms（已記憶，之後每首歌開打直接對準拍點！）"));
+        } else {
+          updateCalibrationUI();
+          setStatus(currentLang === "en"
+            ? "Mic couldn't hear the pings (wearing headphones or quiet speaker?). Pick Wired/Bluetooth above or trim with ±15ms while playing."
+            : "麥克風聽不到測試音（可能正戴著耳機，或喇叭偏小聲）。請直接選上方「有線 / 藍牙」，或播鼓時用 ±15ms 微調（會自動記憶）。");
+        }
+      }, 1420);
+    }).catch(function () {
+      isPingCalibrating = false;
+      updateCalibrationUI();
       setStatus(t("statusMicError"));
     });
   }
@@ -1717,6 +2112,7 @@
     renderCrateGrid();
     updateBpmDisplay();
     updateEngineStatusUI();
+    updateCalibrationUI();
     if (pendingAbstainResult) {
       showAbstainCard(pendingAbstainResult);
     }
@@ -2232,14 +2628,31 @@
       });
     }
 
+    var outModeBtns = document.querySelectorAll(".out-mode-btn[data-outmode]");
+    for (var om = 0; om < outModeBtns.length; om += 1) {
+      outModeBtns[om].addEventListener("click", function (ev) {
+        setOutputMode(ev.currentTarget.getAttribute("data-outmode"), true);
+      });
+    }
+
+    var pingCalBtn = document.getElementById("btn-ping-cal");
+    if (pingCalBtn) {
+      pingCalBtn.addEventListener("click", runAcousticPingCalibration);
+    }
+
     var nudgeEarlyBtn = document.getElementById("btn-nudge-early");
     if (nudgeEarlyBtn) {
       nudgeEarlyBtn.addEventListener("click", function () {
         engine.nudgePhase(-0.015);
         if (isLiveFollowing && liveSync && engine.ctx) liveSync.notifyManualPhaseOffset(-0.015, engine.ctx.currentTime);
+        /* Moving drum 15ms earlier = hardware latency is +15ms larger -> persist for next songs! */
+        persistCalibratedLatencyMs(getEffectiveLatencyMs() + 15);
         nudgeEarlyBtn.classList.add("is-active");
         window.setTimeout(function () { nudgeEarlyBtn.classList.remove("is-active"); }, 180);
-        setStatus(currentLang === "en" ? "Nudged drums 15 ms earlier." : "已將鼓聲微調提前 15ms。");
+        var curMs = getEffectiveLatencyMs();
+        setStatus(currentLang === "en"
+          ? ("Nudged drums 15ms earlier (saved " + curMs + "ms latency offset).")
+          : ("已將鼓聲提前 15ms（延遲補償 " + curMs + "ms，已記憶）。"));
       });
     }
     var nudgeLateBtn = document.getElementById("btn-nudge-late");
@@ -2247,9 +2660,14 @@
       nudgeLateBtn.addEventListener("click", function () {
         engine.nudgePhase(0.015);
         if (isLiveFollowing && liveSync && engine.ctx) liveSync.notifyManualPhaseOffset(0.015, engine.ctx.currentTime);
+        /* Moving drum 15ms later = hardware latency is 15ms smaller -> persist for next songs! */
+        persistCalibratedLatencyMs(getEffectiveLatencyMs() - 15);
         nudgeLateBtn.classList.add("is-active");
         window.setTimeout(function () { nudgeLateBtn.classList.remove("is-active"); }, 180);
-        setStatus(currentLang === "en" ? "Nudged drums 15 ms later." : "已將鼓聲微調延後 15ms。");
+        var curMs2 = getEffectiveLatencyMs();
+        setStatus(currentLang === "en"
+          ? ("Nudged drums 15ms later (saved " + curMs2 + "ms latency offset).")
+          : ("已將鼓聲延後 15ms（延遲補償 " + curMs2 + "ms，已記憶）。"));
       });
     }
 

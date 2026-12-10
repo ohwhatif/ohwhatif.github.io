@@ -17,15 +17,15 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#100f0e">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=25.1">
   <script src="./grooves.js" defer></script>
   <script src="./vendor/ort.wasm.min.js" defer></script>
   <script src="./neural-beatthis.js" defer></script>
   <script src="./neural-beatnet.js" defer></script>
-  <script src="./audio-analyzer.js" defer></script>
-  <script src="./drum-engine.js" defer></script>
-  <script src="./live-sync.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./audio-analyzer.js?v=25.1" defer></script>
+  <script src="./drum-engine.js?v=25.1" defer></script>
+  <script src="./live-sync.js?v=25.1" defer></script>
+  <script src="./app.js?v=25.1" defer></script>
 </head>
 <body data-theme-kit="cajon">
   <div class="ambient-stage-bg" aria-hidden="true"></div>
@@ -101,6 +101,14 @@
             </div>
             <div class="lock-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="lock-track">
               <div class="lock-fill" id="lock-fill"></div>
+            </div>
+            <div class="mic-level-row" id="mic-level-row">
+              <span class="mic-level-dot" id="mic-level-dot" aria-hidden="true"></span>
+              <span class="mic-level-label" id="mic-level-label">收音檢測中…</span>
+              <div class="mic-level-track" aria-hidden="true">
+                <div class="mic-level-fill" id="mic-level-fill"></div>
+              </div>
+              <span class="mic-gain-badge" id="mic-gain-badge">2.6×</span>
             </div>
           </div>
         </div>
@@ -280,16 +288,29 @@
           </div>
 
           <button type="button" class="btn-tune-toggle" id="btn-tune-drawer" aria-expanded="false" aria-controls="tune-tray">
-            <span data-i18n="tuneDrawerBtn">延遲與反拍微調</span>
+            <span data-i18n="tuneDrawerBtn">延遲校準</span>
+            <span class="tune-ms-pill" id="tune-ms-pill">85ms</span>
             <span class="caret" aria-hidden="true">▾</span>
           </button>
         </div>
 
         <div class="tune-tray" id="tune-tray" hidden>
-          <span class="tune-label" data-i18n="tuneTrayLabel">藍牙延遲 / 重拍救援：</span>
-          <button type="button" class="tune-btn" id="btn-flip-phase" data-i18n="flipPhaseBtn" title="重拍反了？一鍵對調第一拍與第三拍（快捷鍵 P）">1↔3</button>
-          <button type="button" class="tune-btn" id="btn-nudge-early" aria-label="鼓聲提前 15ms" title="鼓聲慢了一點？往前提早 15ms（快捷鍵 [）">−15ms</button>
-          <button type="button" class="tune-btn" id="btn-nudge-late" aria-label="鼓聲延後 15ms" title="鼓聲快了一點？往後延遲 15ms（快捷鍵 ]）">+15ms</button>
+          <div class="tune-group">
+            <span class="tune-label" data-i18n="tuneOutLabel">輸出：</span>
+            <div class="out-mode-group" role="group" aria-label="聲音輸出裝置">
+              <button type="button" class="tune-btn out-mode-btn is-active" data-outmode="speaker" aria-pressed="true" data-i18n="outSpeaker">喇叭</button>
+              <button type="button" class="tune-btn out-mode-btn" data-outmode="wired" aria-pressed="false" data-i18n="outWired">有線</button>
+              <button type="button" class="tune-btn out-mode-btn" data-outmode="bluetooth" aria-pressed="false" data-i18n="outBluetooth">藍牙</button>
+            </div>
+            <button type="button" class="tune-btn tune-btn-ping" id="btn-ping-cal" data-i18n="pingCalBtn" title="發出 3 聲輕脆木魚聲，0.8 秒自動實測喇叭到麥克風的真實延遲">自動測延遲</button>
+          </div>
+          <div class="tune-group">
+            <span class="tune-label" data-i18n="tuneTrayLabel">微調：</span>
+            <button type="button" class="tune-btn" id="btn-flip-phase" data-i18n="flipPhaseBtn" title="重拍反了？一鍵對調第一拍與第三拍（快捷鍵 P）">1↔3</button>
+            <button type="button" class="tune-btn" id="btn-nudge-early" aria-label="鼓聲提前 15ms" title="鼓聲慢了一點？往前提早 15ms（快捷鍵 [）">−15ms</button>
+            <button type="button" class="tune-btn" id="btn-nudge-late" aria-label="鼓聲延後 15ms" title="鼓聲快了一點？往後延遲 15ms（快捷鍵 ]）">+15ms</button>
+            <span class="tune-readout" id="tune-latency-readout">補償 85ms</span>
+          </div>
         </div>
 
         <!-- Sculpted MPC-Style Rubberized Performance Pads -->
