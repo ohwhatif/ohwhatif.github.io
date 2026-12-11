@@ -17,15 +17,15 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#100f0e">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css?v=26.0">
+  <link rel="stylesheet" href="./styles.css?v=26.1">
   <script src="./grooves.js" defer></script>
   <script src="./vendor/ort.wasm.min.js" defer></script>
   <script src="./neural-beatthis.js" defer></script>
-  <script src="./neural-beatnet.js?v=26.0" defer></script>
-  <script src="./audio-analyzer.js?v=26.0" defer></script>
-  <script src="./drum-engine.js?v=26.0" defer></script>
-  <script src="./live-sync.js?v=26.0" defer></script>
-  <script src="./app.js?v=26.0" defer></script>
+  <script src="./neural-beatnet.js?v=26.1" defer></script>
+  <script src="./audio-analyzer.js?v=26.1" defer></script>
+  <script src="./drum-engine.js?v=26.1" defer></script>
+  <script src="./live-sync.js?v=26.1" defer></script>
+  <script src="./app.js?v=26.1" defer></script>
 </head>
 <body data-theme-kit="cajon">
   <div class="ambient-stage-bg" aria-hidden="true"></div>
@@ -92,6 +92,29 @@
             aria-label="即時節奏舞台，點擊任一格可即時增減鼓點並試聽"
           ></canvas>
 
+          <div class="sync-scope" id="sync-scope" hidden>
+            <div class="sync-pulses" aria-hidden="true">
+              <span class="sync-pulse-item">
+                <span class="pulse-led pulse-drum" id="pulse-drum"></span>
+                <span data-i18n="pulseDrum">鼓</span>
+              </span>
+              <span class="sync-pulse-item">
+                <span class="pulse-led pulse-music" id="pulse-music"></span>
+                <span data-i18n="pulseMusic">曲</span>
+              </span>
+            </div>
+            <div class="sync-meter-wrap" aria-hidden="true">
+              <span class="sync-edge" data-i18n="syncEarly">早</span>
+              <div class="sync-meter-track">
+                <span class="sync-meter-zone"></span>
+                <span class="sync-meter-zero"></span>
+                <span class="sync-meter-dot" id="sync-meter-dot"></span>
+              </div>
+              <span class="sync-edge" data-i18n="syncLate">慢</span>
+            </div>
+            <span class="sync-scope-label" id="sync-scope-label">消回音校準中…</span>
+          </div>
+
           <div class="stage-tap-hint" id="stage-tap-hint" data-i18n="stageTapHint">點擊舞台任一格，即可即時編修並試敲鼓點</div>
 
           <div class="lock-meter" id="lock-meter" hidden>
@@ -108,7 +131,7 @@
               <div class="mic-level-track" aria-hidden="true">
                 <div class="mic-level-fill" id="mic-level-fill"></div>
               </div>
-              <span class="mic-gain-badge" id="mic-gain-badge">2.6×</span>
+              <span class="mic-gain-badge" id="mic-gain-badge">4.0×</span>
             </div>
           </div>
         </div>

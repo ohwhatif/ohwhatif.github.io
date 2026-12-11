@@ -3428,8 +3428,8 @@
     var minActiveSec = cfg.minActiveSec || 2.5;
     var maxActiveSec = cfg.maxActiveSec || 11.5;
     var evalIntervalSec = cfg.evalIntervalSec || 0.50;
-    var gateRms = cfg.gateRms || 0.0026;
-    var gatePeak = cfg.gatePeak || 0.0085;
+    var gateRms = cfg.gateRms || 0.0016;
+    var gatePeak = cfg.gatePeak || 0.0052;
     var useNeuralReferee = cfg.useNeural !== false;
 
     var ringCap = Math.ceil(sr * maxBufferSec);
@@ -3683,13 +3683,13 @@
          *   after 1.2s whenever any non-silent audio (>=0.0018 RMS) is present. */
         var elapsedWaitSec = totalFedSamples / sr;
         var hasWarmNoise = elapsedWaitSec >= 0.12 && waitChunks >= 3;
-        var effGateRms = hasWarmNoise ? Math.max(gateRms, Math.min(0.0082, ambientRms * 1.95)) : gateRms;
-        var effGatePeak = hasWarmNoise ? Math.max(gatePeak, Math.min(0.024, ambientRms * 4.5)) : gatePeak;
-        var adaptiveFloor = Math.max(0.0018, ambientRms * 1.45);
-        var hasDynamicCrest = pk >= chunkRms * 2.15;
+        var effGateRms = hasWarmNoise ? Math.max(gateRms, Math.min(0.0072, ambientRms * 1.90)) : gateRms;
+        var effGatePeak = hasWarmNoise ? Math.max(gatePeak, Math.min(0.020, ambientRms * 4.2)) : gatePeak;
+        var adaptiveFloor = Math.max(0.0010, ambientRms * 1.40);
+        var hasDynamicCrest = pk >= chunkRms * 2.05;
         var isSustainedRms = chunkRms >= effGateRms
-          || (pk >= effGatePeak * 1.35 && chunkRms >= 0.0018)
-          || (elapsedWaitSec >= 1.2 && chunkRms >= adaptiveFloor && pk >= 0.0065 && hasDynamicCrest);
+          || (pk >= effGatePeak * 1.30 && chunkRms >= 0.0010)
+          || (elapsedWaitSec >= 1.1 && chunkRms >= adaptiveFloor && pk >= 0.0040 && hasDynamicCrest);
         var isLoudMusicBurst = chunkRms >= effGateRms * 2.0 && pk >= effGatePeak * 1.4;
 
         if (isSustainedRms) {

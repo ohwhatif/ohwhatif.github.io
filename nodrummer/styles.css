@@ -1990,6 +1990,176 @@ body.is-listening .stage-tap-hint {
   }
 }
 
+/* ========================================================
+ * LIVE DUAL-BEAT PHASE-SYNC SCOPE (VISUAL ALIGNMENT RADAR)
+ * ======================================================== */
+.sync-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 14px;
+  border-top: 1px solid rgba(244, 236, 224, 0.065);
+  background: rgba(10, 9, 8, 0.56);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.sync-scope[hidden] {
+  display: none;
+}
+
+.sync-pulses {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.sync-pulse-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.pulse-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(244, 236, 224, 0.14);
+  border: 1px solid rgba(244, 236, 224, 0.18);
+  transition: transform 80ms ease-out, background-color 80ms ease-out, box-shadow 80ms ease-out;
+}
+
+.pulse-led.pulse-drum.is-lit {
+  background: var(--accent);
+  border-color: rgba(255, 214, 153, 0.9);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.9);
+  transform: scale(1.26);
+}
+
+.pulse-led.pulse-music.is-lit {
+  background: #4cd9c0;
+  border-color: rgba(180, 255, 240, 0.92);
+  box-shadow: 0 0 10px rgba(76, 217, 192, 0.9);
+  transform: scale(1.26);
+}
+
+.sync-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 140px;
+  max-width: 260px;
+  min-width: 90px;
+}
+
+.sync-edge {
+  font-size: 0.68rem;
+  color: var(--ink-faint);
+  flex-shrink: 0;
+}
+
+.sync-meter-track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(244, 236, 224, 0.08);
+  border: 1px solid rgba(244, 236, 224, 0.09);
+  overflow: visible;
+}
+
+.sync-meter-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 41.5%;
+  width: 17%;
+  border-radius: 999px;
+  background: rgba(87, 203, 152, 0.22);
+}
+
+.sync-meter-zero {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 50%;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: rgba(244, 236, 224, 0.45);
+}
+
+.sync-meter-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  margin-left: -5.5px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  border: 1.5px solid rgba(16, 15, 14, 0.85);
+  transition: left 220ms var(--ease), background-color 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+
+.sync-scope.is-locked .sync-meter-dot {
+  background: var(--emerald);
+  box-shadow: 0 0 10px rgba(87, 203, 152, 0.85);
+}
+
+.sync-scope.is-locked .sync-scope-label {
+  color: #9be8c2;
+}
+
+.sync-scope.is-nudging .sync-meter-dot {
+  background: var(--accent);
+  box-shadow: 0 0 9px rgba(var(--accent-rgb), 0.78);
+}
+
+.sync-scope.is-nudging .sync-scope-label {
+  color: #f3c894;
+}
+
+.sync-scope.is-off .sync-meter-dot {
+  background: #ee7459;
+  box-shadow: 0 0 9px rgba(238, 116, 89, 0.8);
+}
+
+.sync-scope.is-off .sync-scope-label {
+  color: #f6a593;
+}
+
+.sync-scope-label {
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 46%;
+  text-align: right;
+  font-size: 0.73rem;
+}
+
+@media (max-width: 540px) {
+  .sync-scope {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .sync-pulses {
+    gap: 7px;
+  }
+
+  .sync-scope-label {
+    font-size: 0.70rem;
+    max-width: 40%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

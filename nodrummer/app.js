@@ -138,9 +138,13 @@
       tapCalRunning: "跟著拍敲 ({n}/8)",
       tuneTrayLabel: "微調：",
       micLow: "收音偏小，請靠近喇叭",
-      micGood: "收音正常",
+      micGood: "收音良好",
       micHot: "音量偏大",
       micDetect: "收音檢測中…",
+      pulseDrum: "鼓",
+      pulseMusic: "曲",
+      syncEarly: "早",
+      syncLate: "慢",
       statusMicEndedPlaying: "麥克風連線中斷（耳機切換或來電），已自動切為穩定定速繼續伴奏。",
       statusMicEndedListening: "麥克風連線中斷，請再按一次「聽歌配鼓」重新開始。",
       flipPhaseBtn: "1↔3",
@@ -248,6 +252,10 @@
       micGood: "Mic level good",
       micHot: "Mic hot",
       micDetect: "Checking mic…",
+      pulseDrum: "DRUM",
+      pulseMusic: "SONG",
+      syncEarly: "Early",
+      syncLate: "Late",
       statusMicEndedPlaying: "Microphone disconnected (headset switch or call) — drums kept playing steadily.",
       statusMicEndedListening: "Microphone disconnected — tap Listen & Lock to try again.",
       flipPhaseBtn: "1↔3",
@@ -309,9 +317,11 @@
   var micStream = null;
   var micSource = null;
   var micPreampNode = null;
-  var micPreampGain = 2.6;
+  var micPreampGain = 4.0;
   var micSmoothPeak = 0;
   var lastAgcPerfMs = 0;
+  var liveClipStreak = 0;
+  var drumPulseTimer = 0;
   var micProcessor = null;
   var micRefConnected = false;
   var micSilentGain = null;
@@ -559,13 +569,16 @@
     if (!row) return;
     row.classList.remove("is-low", "is-good", "is-hot");
     var pk = isFinite(peak) ? peak : 0;
-    var pct = Math.max(3, Math.min(100, Math.round(Math.pow(Math.min(1, pk / 0.45), 0.55) * 100)));
+    var gNow = isFinite(gain) ? gain : micPreampGain;
+    var pct = Math.max(4, Math.min(100, Math.round(Math.pow(Math.min(1, pk / 0.28), 0.46) * 100)));
     if (fill) fill.style.width = pct + "%";
-    if (badge) badge.textContent = (isFinite(gain) ? gain : micPreampGain).toFixed(1) + "×";
-    if (pk < 0.015) {
+    if (badge) badge.textContent = gNow.toFixed(1) + "×";
+    /* Only warn 'quiet mic' when truly near-silent (<0.0016) OR still <0.0045 even after +22dB preamp boost! */
+    var isTrulyQuiet = pk < 0.0016 || (pk < 0.0045 && gNow >= 12.0);
+    if (isTrulyQuiet) {
       row.classList.add("is-low");
       if (lbl) lbl.textContent = t("micLow");
-    } else if (pk > 0.72) {
+    } else if (pk > 0.78) {
       row.classList.add("is-hot");
       if (lbl) lbl.textContent = t("micHot");
     } else {
@@ -597,6 +610,16 @@
     return presetMs;
   }
 
+  function syncVisualLatency() {
+    if (!engine || typeof engine.setVisualLatencySec !== "function") return;
+    var totalMs = getEffectiveLatencyMs();
+    /* Round-trip latency = tau_in + tau_out; visuals only need to wait for output-side speaker/Bluetooth delay
+     * minus ~14ms screen refresh so LEDs & playhead hit at the exact audible instant! */
+    var outFrac = outputMode === "bluetooth" ? 0.88 : (outputMode === "wired" ? 0.45 : 0.65);
+    var visSec = Math.max(0, (totalMs * outFrac - 14) / 1000);
+    engine.setVisualLatencySec(visSec);
+  }
+
   function persistCalibratedLatencyMs(ms) {
     if (ms === null) {
       calibratedLatencyMs = null;
@@ -610,6 +633,7 @@
 
   function updateCalibrationUI() {
     var ms = getEffectiveLatencyMs();
+    syncVisualLatency();
     var pill = document.getElementById("tune-ms-pill");
     if (pill) pill.textContent = ms + "ms";
     var readout = document.getElementById("tune-latency-readout");
@@ -666,8 +690,59 @@
     }
   }
 
+  function updateSyncScope(snap) {
+    var scope = document.getElementById("sync-scope");
+    var dot = document.getElementById("sync-meter-dot");
+    var lbl = document.getElementById("sync-scope-label");
+    if (!scope) return;
+    if (!isLiveFollowing || !engine.isPlaying) {
+      scope.hidden = true;
+      scope.classList.remove("is-locked", "is-nudging", "is-off");
+      return;
+    }
+    scope.hidden = false;
+    scope.classList.remove("is-locked", "is-nudging", "is-off");
+
+    var isEn = currentLang === "en";
+    if (!snap || snap.mode === "warming") {
+      if (dot) dot.style.left = "50%";
+      if (lbl) lbl.textContent = isEn ? "Calibrating echo…" : "消回音校準中…";
+      return;
+    }
+    if (snap.mode === "holding") {
+      if (dot) dot.style.left = "50%";
+      if (lbl) lbl.textContent = isEn ? "Waiting for song beat…" : "聽不到原曲拍點（請靠近音樂）";
+      return;
+    }
+
+    /* Sign physics: phaseErrMs = t_song - t_drum, so drumErrMs = -phaseErrMs (+ = drum LATE / right, - = drum EARLY / left) */
+    var drumErrMs = -(typeof snap.phaseErrMs === "number" ? snap.phaseErrMs : 0);
+    var absMs = Math.abs(drumErrMs);
+    var clamped = Math.max(-120, Math.min(120, drumErrMs));
+    var pct = 50 + (clamped / 120) * 44; /* 6% .. 94% track span */
+    if (dot) dot.style.left = pct.toFixed(1) + "%";
+
+    if (absMs <= 20) {
+      scope.classList.add("is-locked");
+      if (lbl) lbl.textContent = isEn ? ("Locked ±" + absMs + "ms") : ("已貼齊 ±" + absMs + "ms");
+    } else if (absMs <= 50) {
+      scope.classList.add("is-nudging");
+      if (lbl) {
+        if (drumErrMs > 0) lbl.textContent = isEn ? ("Drum +" + absMs + "ms late · pulling") : ("鼓偏慢 +" + absMs + "ms · 自動拉齊中");
+        else lbl.textContent = isEn ? ("Drum -" + absMs + "ms early · pulling") : ("鼓偏快 −" + absMs + "ms · 自動拉齊中");
+      }
+    } else {
+      scope.classList.add("is-off");
+      if (lbl) {
+        if (drumErrMs > 0) lbl.textContent = isEn ? ("Late +" + absMs + "ms (tap -15ms)") : ("鼓偏慢 +" + absMs + "ms（可點 −15ms）");
+        else lbl.textContent = isEn ? ("Early -" + absMs + "ms (tap +15ms)") : ("鼓偏快 −" + absMs + "ms（可點 +15ms）");
+      }
+    }
+  }
+
   function updateSyncPill(snap) {
     var pill = document.getElementById("sync-pill");
+    updateSyncScope(snap);
     if (!pill) return;
     if (!isLiveFollowing || !engine.isPlaying) {
       pill.hidden = true;
@@ -683,18 +758,13 @@
     if (snap.mode === "holding") {
       pill.classList.add("is-holding");
       pill.textContent = currentLang === "en" ? "Live Sync · Hold" : "動態跟拍 · 待機";
-    } else if (snap.mode === "speaker-aec") {
-      pill.classList.remove("is-holding");
-      var sign = snap.phaseErrMs >= 0 ? "+" : "";
-      pill.textContent = currentLang === "en"
-        ? ("Live Sync · " + sign + snap.phaseErrMs + "ms")
-        : ("動態跟拍 · " + sign + snap.phaseErrMs + "ms");
     } else {
       pill.classList.remove("is-holding");
-      var signC = snap.phaseErrMs >= 0 ? "+" : "";
+      var drumErr = -(typeof snap.phaseErrMs === "number" ? snap.phaseErrMs : 0);
+      var sign = drumErr >= 0 ? "+" : "";
       pill.textContent = currentLang === "en"
-        ? ("Live Sync · " + signC + snap.phaseErrMs + "ms")
-        : ("動態跟拍 · " + signC + snap.phaseErrMs + "ms");
+        ? ("Live Sync · " + sign + drumErr + "ms")
+        : ("動態跟拍 · " + sign + drumErr + "ms");
     }
   }
 
@@ -762,6 +832,18 @@
 
     for (var i = 0; i < leds.length; i += 1) {
       leds[i].classList.toggle("is-lit", isOnBeat && i === curBeat);
+    }
+
+    /* Live Phase-Sync Scope: flash amber DRUM LED strictly on audible drum beats! */
+    if (isOnBeat && !(meta && meta.isCountIn)) {
+      var drumLed = document.getElementById("pulse-drum");
+      if (drumLed) {
+        drumLed.classList.add("is-lit");
+        if (drumPulseTimer) window.clearTimeout(drumPulseTimer);
+        drumPulseTimer = window.setTimeout(function () {
+          if (drumLed) drumLed.classList.remove("is-lit");
+        }, 105);
+      }
     }
 
     var fillPad = document.getElementById("pad-fill");
@@ -927,6 +1009,11 @@
       for (var i = 0; i < leds.length; i += 1) leds[i].classList.remove("is-lit");
       var fillPad = document.getElementById("pad-fill");
       if (fillPad) fillPad.classList.remove("is-armed");
+      var pD = document.getElementById("pulse-drum");
+      var pM = document.getElementById("pulse-music");
+      if (pD) pD.classList.remove("is-lit");
+      if (pM) pM.classList.remove("is-lit");
+      updateSyncPill(null);
     }
     updateStageHud();
     ensureStageLoop();
@@ -1333,19 +1420,30 @@
       ctx.stroke();
     }
 
-    /* LiveSync Full-Duplex Mic Whisper along bottom edge */
+    /* LiveSync Full-Duplex Mic Whisper + Real-Time Live Music Beat LED */
     if (isLiveFollowing && engine.isPlaying) {
-      ctx.strokeStyle = "rgba(87, 203, 152, 0.36)";
-      ctx.lineWidth = 1.3 * dpr;
+      var tel = (liveSync && typeof liveSync.getVisualTelemetry === "function")
+        ? liveSync.getVisualTelemetry()
+        : null;
+      var musicLed = document.getElementById("pulse-music");
+      if (musicLed) {
+        musicLed.classList.toggle("is-lit", Boolean(tel && tel.mode !== "holding" && tel.musicPulse >= 0.25));
+      }
+      var mBoost = tel && tel.musicPulse > 0.2 ? (0.36 + tel.musicPulse * 0.48) : 0.36;
+      ctx.strokeStyle = "rgba(76, 217, 192, " + Math.min(0.85, mBoost).toFixed(2) + ")";
+      ctx.lineWidth = (tel && tel.musicPulse > 0.25 ? 2.0 : 1.3) * dpr;
       ctx.beginPath();
       var baseY = h - 8 * dpr;
       for (var mi = 0; mi < liveWaveData.length; mi += 2) {
         var mx = padLeft + (mi / (liveWaveData.length - 1)) * innerW;
-        var my = baseY + Math.tanh(liveWaveData[mi] * 7.5) * (5.5 * dpr);
+        var my = baseY + Math.tanh(liveWaveData[mi] * 9.0) * (5.5 * dpr);
         if (mi === 0) ctx.moveTo(mx, my);
         else ctx.lineTo(mx, my);
       }
       ctx.stroke();
+    } else {
+      var musicLedOff = document.getElementById("pulse-music");
+      if (musicLedOff) musicLedOff.classList.remove("is-lit");
     }
 
     var stillAlive = isListening || engine.isPlaying || stageState.ripples.length > 0 ||
@@ -1394,6 +1492,7 @@
     isRefining = false;
     isLiveFollowing = false;
     micSmoothPeak = 0;
+    liveClipStreak = 0;
     autoTauSamples = [];
     streamSession = null;
     document.body.classList.remove("is-listening");
@@ -1413,10 +1512,12 @@
   }
 
   function transitionMicToLiveFollow(ioLatSec) {
-    /* Smoothly clamp linear preamp to non-clipping <=1.35x then freeze so close-range phone speaker echo
-     * NEVER hard-clips ±1.0 (preserving 13-19 dB linear PBFDAF ERLE!) */
-    var safeLiveGain = Math.min(micPreampGain, 1.35);
+    /* Preserve quiet-room sensitivity (4.5x speaker / 10x headphones) instead of slashing to 1.35x;
+     * live anti-clipping step-down in handleMicChunk protects PBFDAF if a loud speaker clips >0.88! */
+    var liveCap = outputMode === "speaker" ? 4.5 : 10.0;
+    var safeLiveGain = Math.max(1.0, Math.min(micPreampGain, liveCap));
     micPreampGain = safeLiveGain;
+    liveClipStreak = 0;
     if (micPreampNode && engine.ctx) {
       try {
         var nowT = engine.ctx.currentTime;
@@ -1724,7 +1825,7 @@
       bindAudioContextResilience();
       if (engine.ctx && engine.ctx.audioWorklet && typeof AudioWorkletNode === "function") {
         if (micWorkletCtx === engine.ctx) return true;
-        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=26.0").then(function () {
+        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=26.1").then(function () {
           micWorkletCtx = engine.ctx;
           return true;
         }).catch(function () {
@@ -1754,8 +1855,9 @@
         };
       }
 
-      micPreampGain = 2.6;
+      micPreampGain = 4.0;
       micSmoothPeak = 0;
+      liveClipStreak = 0;
       lastAgcPerfMs = performance.now();
 
       function handleMicChunk(chunk, refChunk, hwEndTimeSec) {
@@ -1768,12 +1870,39 @@
         for (var i = 0; i < liveWaveData.length; i += 1) {
           liveWaveData[i] = chunk[i * step] || 0;
         }
-        micSmoothPeak = micSmoothPeak * 0.78 + chunkPeak * 0.22;
+        /* Sample-rate & chunk-size-invariant fast-attack / 1.4s musical slow-release peak envelope:
+         * prevents 512-sample (11.6ms) AudioWorklet chunks from collapsing to 0 between beats and
+         * falsely triggering '收音偏小' or pumping micPreampGain! */
+        var chunkDurSec = chunk.length / Math.max(8000, captureSampleRate || 44100);
+        if (chunkPeak > micSmoothPeak) {
+          micSmoothPeak = micSmoothPeak * 0.45 + chunkPeak * 0.55;
+        } else {
+          var relA = Math.exp(-chunkDurSec / 1.40);
+          micSmoothPeak = micSmoothPeak * relA + chunkPeak * (1.0 - relA);
+        }
 
         if (isLiveFollowing && liveSync && engine.isPlaying && engine.ctx) {
           var nowAudio = (typeof hwEndTimeSec === "number" && isFinite(hwEndTimeSec))
             ? hwEndTimeSec
             : engine.ctx.currentTime;
+          /* Automatic anti-clipping step-down: protects PBFDAF ERLE if loud speaker bursts clip >0.88,
+           * while keeping full quiet-room sensitivity whenever the mic is NOT clipping! */
+          if (chunkPeak > 0.88 && micPreampNode && micPreampGain > 1.05) {
+            liveClipStreak += 1;
+            if (liveClipStreak >= 2) {
+              liveClipStreak = 0;
+              micPreampGain = Math.max(1.0, micPreampGain * 0.62);
+              try {
+                var tc = engine.ctx.currentTime;
+                micPreampNode.gain.cancelScheduledValues(tc);
+                micPreampNode.gain.setValueAtTime(micPreampNode.gain.value, tc);
+                micPreampNode.gain.linearRampToValueAtTime(micPreampGain, tc + 0.035);
+              } catch (_) {}
+              liveSync.notifyExternalReset(nowAudio, { clearAecWeights: true });
+            }
+          } else {
+            liveClipStreak = 0;
+          }
           if (refChunk && typeof liveSync.pushStereoChunk === "function") {
             liveSync.pushStereoChunk(chunk, refChunk, captureSampleRate, nowAudio);
           } else {
@@ -1807,18 +1936,18 @@
         if (!isListening || !streamSession) return;
         lastChunkPerfMs = performance.now();
 
-        /* Gentle linear preamp auto-lift while listening (strictly clamped & frozen once LiveSync starts!) */
-        if (micPreampNode && engine.ctx && (lastChunkPerfMs - lastAgcPerfMs) >= 160) {
+        /* Responsive quiet-room linear preamp auto-lift while listening (4.0x..18.0x -> +25dB for raw OS mics!) */
+        if (micPreampNode && engine.ctx && (lastChunkPerfMs - lastAgcPerfMs) >= 120) {
           lastAgcPerfMs = lastChunkPerfMs;
           var nextG = micPreampGain;
-          if (micSmoothPeak > 0.0012 && micSmoothPeak < 0.05 && micPreampGain < 6.0) {
-            nextG = Math.min(6.0, micPreampGain * 1.18);
-          } else if (chunkPeak > 0.72 && micPreampGain > 1.0) {
-            nextG = Math.max(1.0, micPreampGain * 0.78);
+          if (micSmoothPeak > 0.00018 && micSmoothPeak < 0.11 && micPreampGain < 18.0) {
+            nextG = Math.min(18.0, micPreampGain * 1.28);
+          } else if (chunkPeak > 0.68 && micPreampGain > 1.0) {
+            nextG = Math.max(1.0, micPreampGain * 0.72);
           }
           if (Math.abs(nextG - micPreampGain) > 0.04) {
             micPreampGain = nextG;
-            try { micPreampNode.gain.setTargetAtTime(micPreampGain, engine.ctx.currentTime, 0.04); } catch (_) {}
+            try { micPreampNode.gain.setTargetAtTime(micPreampGain, engine.ctx.currentTime, 0.035); } catch (_) {}
           }
           updateMicMeter(micSmoothPeak, micPreampGain);
         }
@@ -1957,7 +2086,7 @@
       bindAudioContextResilience();
       if (engine.ctx && engine.ctx.audioWorklet && typeof AudioWorkletNode === "function") {
         if (micWorkletCtx === engine.ctx) return true;
-        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=26.0").then(function () {
+        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=26.1").then(function () {
           micWorkletCtx = engine.ctx;
           return true;
         }).catch(function () { return false; });

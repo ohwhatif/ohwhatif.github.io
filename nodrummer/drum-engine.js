@@ -319,6 +319,7 @@
     this.activeOpenHatGain = null;
     this.onStepCallback = null;
     this.onHitCallback = null;
+    this.visualLatencySec = 0;
 
     /* Auto-descending 3-tom cascade state */
     this.tomCascadeIdx = 0;
@@ -1468,7 +1469,8 @@
     }
 
     if (typeof this.onStepCallback === "function") {
-      var delayMs = Math.max(0, (time - now) * 1000);
+      var visLag = (typeof this.visualLatencySec === "number" && isFinite(this.visualLatencySec)) ? this.visualLatencySec : 0;
+      var delayMs = Math.max(0, (time - now + visLag) * 1000);
       var fillState = this.fillActive;
       var cb = this.onStepCallback;
       var energyMeta = {
@@ -1702,6 +1704,10 @@
 
   PocketDrumEngine.prototype.setAutoFill = function (enabled) {
     this.autoFillEnabled = Boolean(enabled);
+  };
+
+  PocketDrumEngine.prototype.setVisualLatencySec = function (sec) {
+    this.visualLatencySec = (typeof sec === "number" && isFinite(sec)) ? clamp(sec, 0, 0.40) : 0;
   };
 
   /* Interactive stage audition tap: lets users physically play any voice of the active kit! */

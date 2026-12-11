@@ -275,6 +275,24 @@
     this.lastConf = 0;
     this.totalNudges = 0;
     this.totalBpmUpdates = 0;
+    this.liveMusicBeatPulse = 0;
+    this.liveMicRms = 0;
+  };
+
+  PocketLiveSync.prototype.getVisualTelemetry = function () {
+    var p = this.liveMusicBeatPulse;
+    this.liveMusicBeatPulse *= 0.84;
+    if (this.liveMusicBeatPulse < 0.01) this.liveMusicBeatPulse = 0;
+    return {
+      mode: this.mode,
+      phaseErrMs: this.lastPhaseErrMs,
+      drumErrMs: -this.lastPhaseErrMs,
+      conf: this.lastConf,
+      tauMs: Math.round(this.tauSec * 1000),
+      erleDb: Number((this.erleDb || 0).toFixed(1)),
+      musicPulse: p,
+      micRms: this.liveMicRms
+    };
   };
 
   /* Preserve user's manual ±15ms phase trim so LiveSync NEVER fights it! */
@@ -565,20 +583,35 @@
         fft.ifft(re, im);
         pcmOut = re.subarray(B, N);
       } else if (this.mode === "clean") {
-        pcmOut = micAcc;
+        if (this.liveMicRms > 0.00025 && this.liveMicRms < 0.010) {
+          var cLift = Math.min(8.0, 0.025 / (this.liveMicRms + 1e-6));
+          for (var kc = 0; kc < B; kc += 1) {
+            var sv = micAcc[kc] * cLift;
+            re[B + kc] = sv > 0.98 ? 0.98 : (sv < -0.98 ? -0.98 : sv);
+          }
+          pcmOut = re.subarray(B, N);
+        } else {
+          pcmOut = micAcc;
+        }
       }
       var self = this;
       this._wfBnStream.pushBlock(pcmOut, blockEndSec, function (pBeat, pDown, centerSec) {
         self._wfBnWarmupFrames += 1;
         var sl = self._wfBnWrite % self._wfBnCap;
         var comb = pBeat + pDown * 1.15;
-        self._wfBnAct[sl] = comb > 1.0 ? 1.0 : comb;
+        var actVal = comb > 1.0 ? 1.0 : comb;
+        self._wfBnAct[sl] = actVal;
         self._wfBnTime[sl] = centerSec;
         self._wfBnWrite += 1;
         if (self._wfBnCount < self._wfBnCap) self._wfBnCount += 1;
+        if (self.mode !== "holding" && actVal >= 0.24) {
+          var boost = Math.min(1.0, actVal * 1.45);
+          if (boost > self.liveMusicBeatPulse) self.liveMusicBeatPulse = boost;
+        }
       }, this._wfAecSr);
     }
 
+    this.liveMicRms = this.liveMicRms * 0.80 + micRms * 0.20;
     if (this.tauCalibrated && refRms > 0.015 && micRms > 0.002) {
       this._wfMicEnergySum = this._wfMicEnergySum * 0.98 + micSq * 0.02;
       this._wfErrEnergySum = this._wfErrEnergySum * 0.98 + errSq * 0.02;
@@ -739,9 +772,16 @@
     var activeCleanFrac = activeCleanBlocks / winN;
     var gapErrMean = gapCnt >= 10 ? (gapErrSum / gapCnt) : errMean;
 
-    /* Silent-room / Music-paused physical gate (post-convergence ONLY!) */
-    if (micMean < 0.0012 || clnMean < 5.0 ||
-        (this.mode === "speaker-aec" && clnMean < 13.5 && activeCleanFrac < 0.42 && gapErrMean < 0.004)) {
+    /* Silent-room / Music-paused physical gate (post-convergence ONLY!)
+     * - Clean/headphone mode (no drum echo): allow quiet rooms down to 0.00035 RMS because streaming BeatNet
+     *   has its own 24x slow AGC.
+     * - Speaker-AEC mode: preserve strict nonlinear echo freeze (20/20 verified!). */
+    var isCleanSilent = this.mode === "clean" && (micMean < 0.00035 || (clnMean < 1.2 && (!this._wfBnStream || this._wfBnCount < 55)));
+    var isSpkSilent = this.mode === "speaker-aec" && (
+      micMean < 0.0012 || clnMean < 5.0 ||
+      (clnMean < 13.5 && activeCleanFrac < 0.42 && gapErrMean < 0.004)
+    );
+    if (isCleanSilent || isSpkSilent) {
       this.mode = "holding";
       this.lastConf = 0;
       this.driftStreak = 0;
