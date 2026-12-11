@@ -17,15 +17,15 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#100f0e">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css?v=25.1">
+  <link rel="stylesheet" href="./styles.css?v=26.0">
   <script src="./grooves.js" defer></script>
   <script src="./vendor/ort.wasm.min.js" defer></script>
   <script src="./neural-beatthis.js" defer></script>
-  <script src="./neural-beatnet.js" defer></script>
-  <script src="./audio-analyzer.js?v=25.1" defer></script>
-  <script src="./drum-engine.js?v=25.1" defer></script>
-  <script src="./live-sync.js?v=25.1" defer></script>
-  <script src="./app.js?v=25.1" defer></script>
+  <script src="./neural-beatnet.js?v=26.0" defer></script>
+  <script src="./audio-analyzer.js?v=26.0" defer></script>
+  <script src="./drum-engine.js?v=26.0" defer></script>
+  <script src="./live-sync.js?v=26.0" defer></script>
+  <script src="./app.js?v=26.0" defer></script>
 </head>
 <body data-theme-kit="cajon">
   <div class="ambient-stage-bg" aria-hidden="true"></div>
@@ -302,7 +302,8 @@
               <button type="button" class="tune-btn out-mode-btn" data-outmode="wired" aria-pressed="false" data-i18n="outWired">有線</button>
               <button type="button" class="tune-btn out-mode-btn" data-outmode="bluetooth" aria-pressed="false" data-i18n="outBluetooth">藍牙</button>
             </div>
-            <button type="button" class="tune-btn tune-btn-ping" id="btn-ping-cal" data-i18n="pingCalBtn" title="發出 3 聲輕脆木魚聲，0.8 秒自動實測喇叭到麥克風的真實延遲">自動測延遲</button>
+            <button type="button" class="tune-btn tune-btn-ping" id="btn-ping-cal" data-i18n="pingCalBtn" title="發出 3 聲輕脆木魚聲，1.4 秒自動實測喇叭到麥克風的真實延遲">自動測延遲</button>
+            <button type="button" class="tune-btn tune-btn-tapcal" id="btn-tap-cal" data-i18n="tapCalBtn" title="戴藍牙或有線耳機？跟著節拍連敲 8 下，5 秒精準校準耳機延遲">聽拍敲 8 下</button>
           </div>
           <div class="tune-group">
             <span class="tune-label" data-i18n="tuneTrayLabel">微調：</span>

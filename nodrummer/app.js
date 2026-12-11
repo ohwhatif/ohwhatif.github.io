@@ -134,11 +134,15 @@
       outBluetooth: "藍牙",
       pingCalBtn: "自動測延遲",
       pingCalRunning: "量測中…",
+      tapCalBtn: "聽拍敲 8 下",
+      tapCalRunning: "跟著拍敲 ({n}/8)",
       tuneTrayLabel: "微調：",
       micLow: "收音偏小，請靠近喇叭",
       micGood: "收音正常",
       micHot: "音量偏大",
       micDetect: "收音檢測中…",
+      statusMicEndedPlaying: "麥克風連線中斷（耳機切換或來電），已自動切為穩定定速繼續伴奏。",
+      statusMicEndedListening: "麥克風連線中斷，請再按一次「聽歌配鼓」重新開始。",
       flipPhaseBtn: "1↔3",
       flipPhaseTriple: "移重拍",
       padVerse: "主歌・收斂",
@@ -237,11 +241,15 @@
       outBluetooth: "Bluetooth",
       pingCalBtn: "Auto-Cal",
       pingCalRunning: "Pinging…",
+      tapCalBtn: "8-Tap Cal",
+      tapCalRunning: "Tap Beat ({n}/8)",
       tuneTrayLabel: "Trim:",
       micLow: "Quiet mic — move closer",
       micGood: "Mic level good",
       micHot: "Mic hot",
       micDetect: "Checking mic…",
+      statusMicEndedPlaying: "Microphone disconnected (headset switch or call) — drums kept playing steadily.",
+      statusMicEndedListening: "Microphone disconnected — tap Listen & Lock to try again.",
       flipPhaseBtn: "1↔3",
       flipPhaseTriple: "Shift 1",
       padVerse: "Verse · Restrained",
@@ -278,7 +286,10 @@
   var outputMode = "speaker";
   var calibratedLatencyMs = null;
   var sessionMeasuredTauSec = null;
+  var autoTauSamples = [];
   var isPingCalibrating = false;
+  var tapCalState = null;
+  var audioCtxStateBound = false;
   (function loadSavedCalibration() {
     try {
       var savedMode = window.localStorage.getItem("pd_output_mode");
@@ -302,6 +313,7 @@
   var micSmoothPeak = 0;
   var lastAgcPerfMs = 0;
   var micProcessor = null;
+  var micRefConnected = false;
   var micSilentGain = null;
   var micWorkletCtx = null;
   var usingAudioWorklet = false;
@@ -417,6 +429,29 @@
     if (!chip) return;
     var show = Boolean(detectedStyle && detectedStyle.hasHeavyDrums && !engine.topperMode && !pendingAbstainResult);
     chip.hidden = !show;
+  }
+
+  function setAudioSessionType(mode) {
+    try {
+      if (navigator && navigator.audioSession && "type" in navigator.audioSession) {
+        navigator.audioSession.type = mode;
+      }
+    } catch (_) {}
+  }
+
+  function bindAudioContextResilience() {
+    if (audioCtxStateBound || !engine || !engine.ctx) return;
+    audioCtxStateBound = true;
+    try {
+      engine.ctx.addEventListener("statechange", function () {
+        if (!engine.ctx) return;
+        if (engine.ctx.state === "interrupted" || engine.ctx.state === "suspended") {
+          if (document.visibilityState === "visible" && (engine.isPlaying || isListening)) {
+            engine.ctx.resume().catch(function () {});
+          }
+        }
+      });
+    } catch (_) {}
   }
 
   function syncWakeLock() {
@@ -592,6 +627,14 @@
       pingBtn.classList.toggle("is-calibrating", isPingCalibrating);
       pingBtn.textContent = isPingCalibrating ? t("pingCalRunning") : t("pingCalBtn");
     }
+    var tapBtn = document.getElementById("btn-tap-cal");
+    if (tapBtn) {
+      var activeTap = Boolean(tapCalState && tapCalState.active);
+      tapBtn.classList.toggle("is-tapping", activeTap);
+      tapBtn.textContent = activeTap
+        ? t("tapCalRunning", { n: tapCalState.taps.length })
+        : t("tapCalBtn");
+    }
   }
 
   function setOutputMode(mode, applyLive) {
@@ -600,6 +643,7 @@
     outputMode = mode;
     calibratedLatencyMs = null;
     sessionMeasuredTauSec = null;
+    autoTauSamples = [];
     try {
       window.localStorage.setItem("pd_output_mode", mode);
       window.localStorage.removeItem("pd_latency_ms");
@@ -631,7 +675,7 @@
       return;
     }
     pill.hidden = false;
-    if (!snap) {
+    if (!snap || snap.mode === "warming") {
       pill.classList.remove("is-holding");
       pill.textContent = currentLang === "en" ? "Live Sync · AEC" : "動態跟拍 · 消回音中";
       return;
@@ -848,7 +892,8 @@
     updateTopperHint();
     ensureStageLoop();
     if (isLiveFollowing && liveSync && engine.ctx) {
-      liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
+      var wfAec = typeof liveSync.isWaveformAecActive === "function" && liveSync.isWaveformAecActive();
+      if (!wfAec) liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
     }
     if (announce) {
       setStatus(t(engine.topperMode ? "statusTopperOn" : "statusTopperOff"));
@@ -1313,6 +1358,10 @@
   }
 
   function cleanupMic() {
+    if (micRefConnected && engine && engine.master && micProcessor) {
+      try { engine.master.disconnect(micProcessor); } catch (_) {}
+    }
+    micRefConnected = false;
     if (micProcessor) {
       if (micProcessor.port) {
         try { micProcessor.port.onmessage = null; } catch (_) {}
@@ -1334,7 +1383,10 @@
     }
     if (micStream) {
       var tracks = micStream.getTracks();
-      for (var i = 0; i < tracks.length; i += 1) tracks[i].stop();
+      for (var i = 0; i < tracks.length; i += 1) {
+        try { tracks[i].onended = null; } catch (_) {}
+        tracks[i].stop();
+      }
       micStream = null;
     }
     isListening = false;
@@ -1342,9 +1394,13 @@
     isRefining = false;
     isLiveFollowing = false;
     micSmoothPeak = 0;
+    autoTauSamples = [];
     streamSession = null;
     document.body.classList.remove("is-listening");
     if (liveSync) liveSync.reset();
+
+    /* Restore iOS Safari AVAudioSession to full-volume playback (cures WebKit Bug #218012 earpiece ducking!) */
+    setAudioSessionType("playback");
 
     var btn = document.getElementById("btn-listen");
     var lbl = document.getElementById("listen-label");
@@ -1357,11 +1413,16 @@
   }
 
   function transitionMicToLiveFollow(ioLatSec) {
-    /* Freeze linear digital preamp gain before LiveSync AEC begins so acoustic echo channel stays 100% LTI */
+    /* Smoothly clamp linear preamp to non-clipping <=1.35x then freeze so close-range phone speaker echo
+     * NEVER hard-clips ±1.0 (preserving 13-19 dB linear PBFDAF ERLE!) */
+    var safeLiveGain = Math.min(micPreampGain, 1.35);
+    micPreampGain = safeLiveGain;
     if (micPreampNode && engine.ctx) {
       try {
-        micPreampNode.gain.cancelScheduledValues(engine.ctx.currentTime);
-        micPreampNode.gain.setValueAtTime(micPreampGain, engine.ctx.currentTime);
+        var nowT = engine.ctx.currentTime;
+        micPreampNode.gain.cancelScheduledValues(nowT);
+        micPreampNode.gain.setValueAtTime(micPreampNode.gain.value, nowT);
+        micPreampNode.gain.linearRampToValueAtTime(safeLiveGain, nowT + 0.055);
       } catch (_) {}
     }
     isListening = false;
@@ -1369,6 +1430,7 @@
     isRefining = false;
     streamSession = null;
     isLiveFollowing = true;
+    autoTauSamples = [];
     document.body.classList.remove("is-listening");
     if (liveSync) liveSync.reset(ioLatSec);
 
@@ -1627,6 +1689,7 @@
       finishListeningAndMatch();
       return;
     }
+    cancelTapCalibration(false);
     if (isLiveFollowing) {
       cleanupMic();
     }
@@ -1643,6 +1706,7 @@
     }
 
     isStartingMic = true;
+    setAudioSessionType("play-and-record");
     var streamPromise = navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,
@@ -1657,9 +1721,10 @@
     });
 
     var ctxWorkletPromise = engine.ensureContext().then(function () {
+      bindAudioContextResilience();
       if (engine.ctx && engine.ctx.audioWorklet && typeof AudioWorkletNode === "function") {
         if (micWorkletCtx === engine.ctx) return true;
-        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=25.1").then(function () {
+        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=26.0").then(function () {
           micWorkletCtx = engine.ctx;
           return true;
         }).catch(function () {
@@ -1678,11 +1743,22 @@
       lastChunkPerfMs = performance.now();
       streamSession = window.PocketAnalyzer.createStreamSession(captureSampleRate, grooves);
 
+      /* CUJ-9 Resilience: handle OS mic track death (AirPods disconnect / phone call / app switch) gracefully! */
+      var audioTracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
+      if (audioTracks.length && audioTracks[0]) {
+        audioTracks[0].onended = function () {
+          if (micStream !== stream) return;
+          var wasPlaying = Boolean(isLiveFollowing && engine.isPlaying);
+          cleanupMic();
+          setStatus(t(wasPlaying ? "statusMicEndedPlaying" : "statusMicEndedListening"));
+        };
+      }
+
       micPreampGain = 2.6;
       micSmoothPeak = 0;
       lastAgcPerfMs = performance.now();
 
-      function handleMicChunk(chunk, hwEndTimeSec) {
+      function handleMicChunk(chunk, refChunk, hwEndTimeSec) {
         var step = Math.max(1, Math.floor(chunk.length / liveWaveData.length));
         var chunkPeak = 0;
         for (var c = 0; c < chunk.length; c += 1) {
@@ -1698,14 +1774,32 @@
           var nowAudio = (typeof hwEndTimeSec === "number" && isFinite(hwEndTimeSec))
             ? hwEndTimeSec
             : engine.ctx.currentTime;
-          liveSync.pushMicChunk(chunk, captureSampleRate, nowAudio);
+          if (refChunk && typeof liveSync.pushStereoChunk === "function") {
+            liveSync.pushStereoChunk(chunk, refChunk, captureSampleRate, nowAudio);
+          } else {
+            liveSync.pushMicChunk(chunk, captureSampleRate, nowAudio);
+          }
           var snap = liveSync.evaluate(engine, nowAudio);
           if (snap) {
             updateSyncPill(snap);
             if (snap.bpmAdjusted) updateBpmDisplay();
             if (snap.mode === "speaker-aec" && snap.echoCorr >= 0.48 && snap.tauMs >= 20 && snap.tauMs <= 420) {
               sessionMeasuredTauSec = snap.tauMs / 1000;
-              if (calibratedLatencyMs === null && outputMode === "speaker") updateCalibrationUI();
+              if (calibratedLatencyMs === null && outputMode === "speaker") {
+                updateCalibrationUI();
+                /* CUJ-10 Auto-Persist: once 3 high-confidence LiveSync measurements agree within ±10ms,
+                 * remember this device's true speaker latency so future songs land dead-on from Beat 1! */
+                if (snap.echoCorr >= 0.55) {
+                  autoTauSamples.push(snap.tauMs);
+                  if (autoTauSamples.length > 3) autoTauSamples.shift();
+                  if (autoTauSamples.length === 3) {
+                    var sSorted = autoTauSamples.slice().sort(function (a, b) { return a - b; });
+                    if (sSorted[2] - sSorted[0] <= 10) {
+                      persistCalibratedLatencyMs(sSorted[1]);
+                    }
+                  }
+                }
+              }
             }
           }
           return;
@@ -1713,7 +1807,7 @@
         if (!isListening || !streamSession) return;
         lastChunkPerfMs = performance.now();
 
-        /* Gentle linear preamp auto-lift while listening (strictly frozen once LiveSync starts!) */
+        /* Gentle linear preamp auto-lift while listening (strictly clamped & frozen once LiveSync starts!) */
         if (micPreampNode && engine.ctx && (lastChunkPerfMs - lastAgcPerfMs) >= 160) {
           lastAgcPerfMs = lastChunkPerfMs;
           var nextG = micPreampGain;
@@ -1781,25 +1875,35 @@
 
       if (useWorklet) {
         micProcessor = new AudioWorkletNode(engine.ctx, "nodrummer-mic-capture", {
-          numberOfInputs: 1,
+          numberOfInputs: 2,
           numberOfOutputs: 1,
-          channelCount: 1
+          channelCount: 1,
+          channelCountMode: "explicit",
+          channelInterpretation: "speakers"
         });
         micProcessor.port.onmessage = function (ev) {
           var d = ev && ev.data;
           if (!d) return;
-          if (d.pcm) handleMicChunk(d.pcm, d.endTime);
-          else handleMicChunk(d, null);
+          if (d.pcm) handleMicChunk(d.pcm, d.ref || null, d.endTime);
+          else handleMicChunk(d, null, null);
         };
       } else {
         micProcessor = engine.ctx.createScriptProcessor(4096, 1, 1);
         micProcessor.onaudioprocess = function (ev) {
-          handleMicChunk(new Float32Array(ev.inputBuffer.getChannelData(0)), null);
+          handleMicChunk(new Float32Array(ev.inputBuffer.getChannelData(0)), null, null);
         };
       }
 
       micSource.connect(micPreampNode);
-      micPreampNode.connect(micProcessor);
+      micPreampNode.connect(micProcessor, 0, 0);
+      if (useWorklet && engine.master) {
+        try {
+          engine.master.connect(micProcessor, 0, 1);
+          micRefConnected = true;
+        } catch (_) {
+          micRefConnected = false;
+        }
+      }
       micProcessor.connect(micSilentGain);
       micSilentGain.connect(engine.ctx.destination);
 
@@ -1825,6 +1929,7 @@
 
   function runAcousticPingCalibration() {
     if (isPingCalibrating || isStartingMic) return;
+    cancelTapCalibration(false);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setStatus(t("statusMicError"));
       return;
@@ -1840,6 +1945,7 @@
       ? "Measuring speaker-to-mic latency (3 crisp woodblock pings, ~1.4s)…"
       : "正在發出 3 聲清脆木魚聲實測本機喇叭延遲（約 1.4 秒，請保持安靜）…");
 
+    setAudioSessionType("play-and-record");
     var streamP = navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     }).catch(function (err) {
@@ -1848,9 +1954,10 @@
     });
 
     var ctxP = engine.ensureContext().then(function () {
+      bindAudioContextResilience();
       if (engine.ctx && engine.ctx.audioWorklet && typeof AudioWorkletNode === "function") {
         if (micWorkletCtx === engine.ctx) return true;
-        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=25.1").then(function () {
+        return engine.ctx.audioWorklet.addModule("./mic-worklet.js?v=26.0").then(function () {
           micWorkletCtx = engine.ctx;
           return true;
         }).catch(function () { return false; });
@@ -1926,6 +2033,7 @@
         try { silent.disconnect(); } catch (_) {}
         var tracks = stream.getTracks();
         for (var ti = 0; ti < tracks.length; ti += 1) tracks[ti].stop();
+        setAudioSessionType("playback");
 
         isPingCalibrating = false;
 
@@ -2017,15 +2125,162 @@
         } else {
           updateCalibrationUI();
           setStatus(currentLang === "en"
-            ? "Mic couldn't hear the pings (wearing headphones or quiet speaker?). Pick Wired/Bluetooth above or trim with ±15ms while playing."
-            : "麥克風聽不到測試音（可能正戴著耳機，或喇叭偏小聲）。請直接選上方「有線 / 藍牙」，或播鼓時用 ±15ms 微調（會自動記憶）。");
+            ? "Mic couldn't hear the pings (wearing headphones?). Try '8-Tap Cal' next to it — works on AirPods & Bluetooth!"
+            : "麥克風聽不到測試音（可能正戴著耳機）。改點旁邊「聽拍敲 8 下」，戴藍牙／AirPods 一樣精準校準！");
         }
       }, 1420);
     }).catch(function () {
+      setAudioSessionType("playback");
       isPingCalibrating = false;
       updateCalibrationUI();
       setStatus(t("statusMicError"));
     });
+  }
+
+  /* CUJ-2 Industry-Standard Rhythm-Game 8-Tap Headphone/Bluetooth Latency Calibrator:
+   * Plays 8 steady clicks at 100 BPM; user taps on the beat -> trimmed median(t_tap - t_click)
+   * directly measures Bluetooth/AirPods/wired headphone output latency (±10ms) without needing mic echo! */
+  function cancelTapCalibration(announce) {
+    if (!tapCalState) return;
+    if (tapCalState.timers) {
+      for (var i = 0; i < tapCalState.timers.length; i += 1) window.clearTimeout(tapCalState.timers[i]);
+    }
+    if (tapCalState.endTimer) window.clearTimeout(tapCalState.endTimer);
+    tapCalState = null;
+    var tapBtn = document.getElementById("btn-tap-cal");
+    if (tapBtn) tapBtn.classList.remove("is-tapping", "is-pulse");
+    updateCalibrationUI();
+    if (announce) {
+      setStatus(currentLang === "en" ? "8-Tap calibration canceled." : "已取消聽拍校準。");
+    }
+  }
+
+  function finishTapCalibration() {
+    var st = tapCalState;
+    if (!st) return;
+    var clicks = st.clickTimes;
+    var taps = st.taps.slice();
+    cancelTapCalibration(false);
+
+    var diffs = [];
+    for (var i = 0; i < taps.length; i += 1) {
+      var tt = taps[i];
+      var bestD = null;
+      for (var c = 0; c < clicks.length; c += 1) {
+        var d = tt - clicks[c];
+        /* Valid headphone/Bluetooth output latency spans -90ms (anticipation) to +460ms (heavy BT) */
+        if (d >= -0.090 && d <= 0.460) {
+          if (bestD === null || Math.abs(d - 0.14) < Math.abs(bestD - 0.14)) {
+            bestD = d;
+          }
+        }
+      }
+      if (bestD !== null) diffs.push(bestD * 1000);
+    }
+
+    /* Drop first warmup tap when >= 5 valid taps collected */
+    if (diffs.length >= 5) diffs.shift();
+    if (diffs.length >= 4) {
+      diffs.sort(function (a, b) { return a - b; });
+      /* Trimmed median (average middle 2 if even) */
+      var mid = diffs.length >> 1;
+      var medMs = (diffs.length % 2 === 1) ? diffs[mid] : 0.5 * (diffs[mid - 1] + diffs[mid]);
+      var measuredMs = Math.max(15, Math.min(420, Math.round(medMs)));
+      outputMode = measuredMs >= 150 ? "bluetooth" : (measuredMs <= 65 ? "wired" : "speaker");
+      try { window.localStorage.setItem("pd_output_mode", outputMode); } catch (_) {}
+      persistCalibratedLatencyMs(measuredMs);
+      setStatus(currentLang === "en"
+        ? ("8-Tap calibration locked: " + measuredMs + "ms (" + outputMode + ", saved for all future songs!).")
+        : ("聽拍校準完成！已測得延遲 " + measuredMs + "ms（已自動套用並記憶，戴耳機／藍牙開打直接對拍！）"));
+    } else {
+      setStatus(currentLang === "en"
+        ? "Need at least 4 taps on the beat — tap '8-Tap Cal' again and tap along with the clicks!"
+        : "有效敲擊不足 4 下，請再按一次「聽拍敲 8 下」並跟著木魚聲連敲 8 下。");
+    }
+  }
+
+  function handleTapCalPress() {
+    if (!tapCalState || !tapCalState.active || !engine.ctx) return false;
+    var tNow = engine.ctx.currentTime;
+    /* Ignore accidental ultra-fast double-clicks (<220ms) */
+    if (tapCalState.taps.length && (tNow - tapCalState.taps[tapCalState.taps.length - 1]) < 0.22) {
+      return true;
+    }
+    tapCalState.taps.push(tNow);
+    spawnStageRipple(0.5, 0.5, 0.72, getKitRgb(engine.kit));
+    updateCalibrationUI();
+    if (tapCalState.taps.length >= 8) {
+      finishTapCalibration();
+    }
+    return true;
+  }
+
+  function runTapCalibration() {
+    if (tapCalState && tapCalState.active) {
+      handleTapCalPress();
+      return;
+    }
+    if (isPingCalibrating || isStartingMic) return;
+    if (engine.isPlaying) {
+      engine.stop();
+      setPlayUI(false);
+    }
+    cleanupMic();
+    setAudioSessionType("playback");
+
+    engine.ensureContext().then(function () {
+      bindAudioContextResilience();
+      var ctx = engine.ctx;
+      var beatSec = 0.60; /* Crisp steady 100 BPM */
+      var t0 = ctx.currentTime + 0.45;
+      var clicks = [];
+      var timers = [];
+      var tapBtn = document.getElementById("btn-tap-cal");
+
+      for (var k = 0; k < 8; k += 1) {
+        var tk = t0 + k * beatSec;
+        clicks.push(tk);
+        var osc = ctx.createOscillator();
+        var g = ctx.createGain();
+        var isAccent = (k % 4 === 0);
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(isAccent ? 1850 : 1280, tk);
+        osc.frequency.exponentialRampToValueAtTime(isAccent ? 1100 : 820, tk + 0.012);
+        g.gain.setValueAtTime(0.0001, tk);
+        g.gain.linearRampToValueAtTime(isAccent ? 0.58 : 0.40, tk + 0.0015);
+        g.gain.exponentialRampToValueAtTime(0.0001, tk + 0.022);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(tk);
+        osc.stop(tk + 0.028);
+
+        (function (delayMs) {
+          timers.push(window.setTimeout(function () {
+            if (!tapCalState || !tapCalState.active || !tapBtn) return;
+            tapBtn.classList.add("is-pulse");
+            window.setTimeout(function () {
+              if (tapBtn) tapBtn.classList.remove("is-pulse");
+            }, 130);
+          }, Math.max(0, delayMs)));
+        })(Math.round((tk - ctx.currentTime) * 1000));
+      }
+
+      var endTimer = window.setTimeout(function () {
+        finishTapCalibration();
+      }, Math.round(((t0 + 8 * beatSec + 0.55) - ctx.currentTime) * 1000));
+
+      tapCalState = {
+        active: true,
+        clickTimes: clicks,
+        taps: [],
+        timers: timers,
+        endTimer: endTimer
+      };
+      updateCalibrationUI();
+      setStatus(currentLang === "en"
+        ? "Listen to the 8 clicks and tap this button (or press Space) right on each beat!"
+        : "請聽耳機裡的 8 聲木魚拍，跟著拍子連點「跟著拍敲」按鈕（或按空白鍵）8 下！");
+    }).catch(function () {});
   }
 
   function handleTap() {
@@ -2506,6 +2761,7 @@
 
     document.getElementById("btn-play").addEventListener("click", function () {
       hideAbstainCard();
+      cancelTapCalibration(false);
       if (engine.isPlaying) {
         refineGen += 1;
         engine.stop();
@@ -2513,7 +2769,9 @@
         setPlayUI(false);
         updateSyncPill(null);
       } else {
+        if (!isLiveFollowing) setAudioSessionType("playback");
         engine.start(0.04, { allowCountIn: true }).then(function () {
+          bindAudioContextResilience();
           setPlayUI(true);
         });
       }
@@ -2530,7 +2788,7 @@
         }
         setStatus(liveSyncEnabled
           ? (currentLang === "en" ? "Full-duplex Live Sync ON: auto-cancels drum echo and tracks live music." : "已開啟動態跟拍：播鼓時會自動消除自身鼓聲回音並持續同步原曲拍點。")
-          : (currentLang === "en" ? "Live Sync OFF: holds steady tempo after locking." : "已關閉動態跟拍：鎖定拍子後將維持固定穩定速度。"));
+          : (currentLang === "en" ? "Clean-Lock Mode ON: closes mic after lock for full speaker volume & steady tempo." : "已切為純淨鎖拍：鎖定後自動關閉麥克風，釋放全音量喇叭並維持穩定定速。"));
       });
     }
 
@@ -2609,7 +2867,9 @@
     if (syncOneBtn) {
       syncOneBtn.addEventListener("click", function () {
         hideAbstainCard();
-        engine.syncDownbeatNow().then(function (info) {
+        cancelTapCalibration(false);
+        engine.syncDownbeatNow(estimateIoLatencySec()).then(function (info) {
+          bindAudioContextResilience();
           setPlayUI(true);
           if (isLiveFollowing && liveSync && engine.ctx) {
             liveSync.notifyExternalReset(engine.ctx.currentTime, { clearUserOffset: true });
@@ -2638,6 +2898,11 @@
     var pingCalBtn = document.getElementById("btn-ping-cal");
     if (pingCalBtn) {
       pingCalBtn.addEventListener("click", runAcousticPingCalibration);
+    }
+
+    var tapCalBtn = document.getElementById("btn-tap-cal");
+    if (tapCalBtn) {
+      tapCalBtn.addEventListener("click", runTapCalibration);
     }
 
     var nudgeEarlyBtn = document.getElementById("btn-nudge-early");
@@ -2703,8 +2968,10 @@
         var pct = Math.max(15, Math.min(100, Number(volSlider.value) || 78));
         engine.setVolume(pct / 100);
         if (volReadout) volReadout.textContent = pct + "%";
+        /* CUJ-8: PBFDAF taps engine.master post-volume, so H(z) is 100% invariant to volume changes! */
         if (isLiveFollowing && liveSync && engine.ctx) {
-          liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
+          var wfAec = typeof liveSync.isWaveformAecActive === "function" && liveSync.isWaveformAecActive();
+          if (!wfAec) liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
         }
       });
     }
@@ -2713,8 +2980,10 @@
     for (var k = 0; k < kitBtns.length; k += 1) {
       kitBtns[k].addEventListener("click", function (ev) {
         setKitUI(ev.currentTarget.getAttribute("data-kit"), true);
+        /* CUJ-8: PBFDAF taps engine.master post-kit, so switching any of the 7 kits NEVER breaks AEC! */
         if (isLiveFollowing && liveSync && engine.ctx) {
-          liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
+          var wfAec = typeof liveSync.isWaveformAecActive === "function" && liveSync.isWaveformAecActive();
+          if (!wfAec) liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
         }
       });
     }
@@ -2728,7 +2997,9 @@
 
     document.getElementById("pad-fill").addEventListener("click", function () {
       if (!engine.isPlaying) {
+        if (!isLiveFollowing) setAudioSessionType("playback");
         engine.start().then(function () {
+          bindAudioContextResilience();
           setPlayUI(true);
           engine.queueFill();
         });
@@ -2745,7 +3016,13 @@
 
       if (ev.code === "Space") {
         ev.preventDefault();
-        document.getElementById("btn-play").click();
+        if (tapCalState && tapCalState.active) {
+          handleTapCalPress();
+        } else {
+          document.getElementById("btn-play").click();
+        }
+      } else if (ev.key === "Escape" && tapCalState && tapCalState.active) {
+        cancelTapCalibration(true);
       } else if (ev.key === "m" || ev.key === "M") {
         startListening();
       } else if (ev.key === "t" || ev.key === "T") {

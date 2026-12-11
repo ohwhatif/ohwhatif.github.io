@@ -223,13 +223,34 @@
       }
       sumSq += chL[i] * chL[i] + chR[i] * chR[i];
     }
-    var rms = Math.sqrt(sumSq / (2 * len));
-    var gain = rms > 1e-5 ? 0.18 / rms : 1.0;
+    var l2Norm = Math.sqrt(sumSq / 2);
+    var gain = l2Norm > 1e-5 ? 1.15 / l2Norm : 1.0;
     for (var j = 0; j < len; j += 1) {
       chL[j] = clamp(chL[j] * gain, -0.95, 0.95);
       chR[j] = clamp(chR[j] * gain, -0.95, 0.95);
     }
     return buf;
+  }
+
+  /* Zero-latency soft-brickwall bus limiter (linear <=0.62, smooth tanh knee ceiling at 0.90 -> 0ms lookahead!) */
+  function createLimiterCurve() {
+    var N = 2048;
+    var curve = new Float32Array(N);
+    var knee = 0.62;
+    var ceil = 0.90;
+    var room = ceil - knee;
+    for (var i = 0; i < N; i += 1) {
+      var x = (i * 2) / (N - 1) - 1;
+      var ax = x < 0 ? -x : x;
+      if (ax <= knee) {
+        curve[i] = x;
+      } else {
+        var over = (ax - knee) / room;
+        var y = knee + room * Math.tanh(over);
+        curve[i] = x < 0 ? -y : y;
+      }
+    }
+    return curve;
   }
 
   /* Warm asymmetric analog tape saturation curve (2nd + 3rd harmonics) */
@@ -307,7 +328,12 @@
   PocketDrumEngine.prototype.ensureContext = function () {
     if (!this.ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
-      var ctx = new AC();
+      var ctx;
+      try {
+        ctx = new AC({ latencyHint: "interactive" });
+      } catch (_) {
+        ctx = new AC();
+      }
       this.ctx = ctx;
 
       /* Pre-bake procedural acoustic buffers once (~350 KB total) */
@@ -346,7 +372,7 @@
       roomConv.connect(roomLPF);
       roomLPF.connect(roomReturn);
 
-      /* Console Master EQ + Analog Tape Saturation + Bus Glue + Brickwall Safety Limiter */
+      /* Console Master EQ + Analog Tape Saturation + Zero-Latency Brickwall Soft Limiter (0ms lookahead!) */
       var subHPF = ctx.createBiquadFilter();
       subHPF.type = "highpass";
       subHPF.frequency.value = 32;
@@ -373,28 +399,18 @@
 
       var tapeShaper = ctx.createWaveShaper();
       tapeShaper.curve = createTapeCurve();
-      tapeShaper.oversample = "2x";
+      tapeShaper.oversample = "none";
 
       var tapeMakeup = ctx.createGain();
       tapeMakeup.gain.value = 1 / Math.tanh(1.05);
 
-      var busComp = ctx.createDynamicsCompressor();
-      busComp.threshold.value = -15;
-      busComp.knee.value = 16;
-      busComp.ratio.value = 2.5;
-      busComp.attack.value = 0.016;
-      busComp.release.value = 0.11;
-
-      /* Fast brickwall safety limiter prevents Beat-1 Kick+Crash clipping (Red Team P2-1) */
-      var limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -1.5;
-      limiter.knee.value = 2.0;
-      limiter.ratio.value = 20;
-      limiter.attack.value = 0.001;
-      limiter.release.value = 0.045;
+      /* Zero-latency analog soft-brickwall limiter (eliminates 12ms dual-DynamicsCompressor lookahead delay!) */
+      var limiter = ctx.createWaveShaper();
+      limiter.curve = createLimiterCurve();
+      limiter.oversample = "none";
 
       var masterOut = ctx.createGain();
-      masterOut.gain.value = 0.90 * this.userVolume;
+      masterOut.gain.value = 0.96 * this.userVolume;
 
       dryBus.connect(subHPF);
       roomReturn.connect(subHPF);
@@ -404,8 +420,7 @@
       airRoll.connect(tapeDrive);
       tapeDrive.connect(tapeShaper);
       tapeShaper.connect(tapeMakeup);
-      tapeMakeup.connect(busComp);
-      busComp.connect(limiter);
+      tapeMakeup.connect(limiter);
       limiter.connect(masterOut);
       masterOut.connect(ctx.destination);
 
@@ -1781,10 +1796,11 @@
     return shift;
   };
 
-  /* DJ-grade Beat-1 Sync:
-   * - 1st tap: snaps Beat 1 cleanly to NOW immediately.
-   * - 2nd tap (1..4 bars later): snaps Beat 1 AND fine-tunes exactBpm to lock drifting live recordings! */
-  PocketDrumEngine.prototype.syncDownbeatNow = function () {
+  /* DJ-grade Beat-1 Sync (latency-aware for Bluetooth/Speakers!):
+   * - 1st tap: snaps Beat-1 grid cleanly to NOW (advancing k beats by -ioLatSec on Bluetooth/speakers so
+   *   every audible beat lands at 0ms error in the user's ears!).
+   * - 2nd tap (1..4 bars later): snaps Beat-1 grid AND fine-tunes exactBpm to lock drifting live recordings! */
+  PocketDrumEngine.prototype.syncDownbeatNow = function (ioLatSec) {
     var nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     if (!this.isPlaying || !this.ctx || !this.groove) {
       this.lastSyncOnePerfMs = nowMs;
@@ -1794,7 +1810,9 @@
     }
     var bpmAdjusted = false;
     var bpb = this.groove.beatsPerBar || (this.groove.steps === 12 ? 3 : 4);
-    var curBarSec = (60.0 / clamp(this.exactBpm || this.bpm, 40, 220)) * bpb;
+    var spb = Math.max(1, Math.round(this.groove.steps / bpb));
+    var curBeatSec = 60.0 / clamp(this.exactBpm || this.bpm, 40, 220);
+    var curBarSec = curBeatSec * bpb;
     if (this.lastSyncOnePerfMs > 0) {
       var dtSec = (nowMs - this.lastSyncOnePerfMs) / 1000;
       var estBars = Math.round(dtSec / Math.max(0.5, curBarSec));
@@ -1804,17 +1822,26 @@
         if (relErr <= 0.08) {
           var newBpm = (60.0 * bpb) / measuredBarSec;
           this.setBpm(newBpm, { foldOctave: false });
+          curBeatSec = 60.0 / clamp(this.exactBpm || this.bpm, 40, 220);
           bpmAdjusted = true;
         }
       }
     }
     this.lastSyncOnePerfMs = nowMs;
-    this.currentStep = 0;
     this.countInRemaining = 0;
     this.fillActive = false;
     this.fillPending = false;
     this.fillAtHalfBar = false;
-    this.nextNoteTime = this.ctx.currentTime + 0.015;
+
+    var lat = (typeof ioLatSec === "number" && isFinite(ioLatSec)) ? clamp(ioLatSec, 0, 0.42) : 0;
+    if (lat > 0.055) {
+      var kBeats = Math.max(1, Math.ceil((lat + 0.022) / curBeatSec));
+      this.currentStep = (kBeats * spb) % this.groove.steps;
+      this.nextNoteTime = this.ctx.currentTime + (kBeats * curBeatSec - lat);
+    } else {
+      this.currentStep = 0;
+      this.nextNoteTime = this.ctx.currentTime + 0.015;
+    }
     this.lastBeatAudioSec = this.nextNoteTime;
     this.scheduler();
     return Promise.resolve({ bpmAdjusted: bpmAdjusted, exactBpm: this.exactBpm });

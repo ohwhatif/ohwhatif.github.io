@@ -1663,6 +1663,31 @@ body.is-listening .stage-tap-hint {
   pointer-events: none;
 }
 
+.tune-btn-tapcal {
+  border-color: rgba(var(--accent-rgb), 0.42);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--ink);
+}
+
+.tune-btn-tapcal:hover {
+  background: rgba(var(--accent-rgb), 0.2);
+  border-color: rgba(var(--accent-rgb), 0.7);
+}
+
+.tune-btn-tapcal.is-tapping {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.26);
+  color: #fff6e8;
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
+  transition: transform 60ms ease, background-color 80ms ease, box-shadow 80ms ease;
+}
+
+.tune-btn-tapcal.is-tapping.is-pulse {
+  transform: scale(1.06);
+  background: rgba(var(--accent-rgb), 0.44);
+  box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.28);
+}
+
 .tune-readout {
   font-family: var(--font-mono);
   font-size: 0.72rem;
