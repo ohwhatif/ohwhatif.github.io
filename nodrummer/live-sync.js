@@ -919,6 +919,7 @@
           echoCorr: Number(bestR.toFixed(2)),
           erleDb: Number(erleDb.toFixed(1)),
           phaseErrMs: this.lastPhaseErrMs,
+          drumErrMs: -this.lastPhaseErrMs,
           conf: Number(conf.toFixed(2)),
           nudgedMs: 0,
           bpmAdjusted: false,
@@ -937,6 +938,7 @@
           echoCorr: Number(bestR.toFixed(2)),
           erleDb: Number(erleDb.toFixed(1)),
           phaseErrMs: this.lastPhaseErrMs,
+          drumErrMs: -this.lastPhaseErrMs,
           conf: Number(conf.toFixed(2)),
           nudgedMs: 0,
           bpmAdjusted: false,
@@ -947,6 +949,10 @@
       this.pendingJumpCount = 0;
     }
 
+    /* Sign contract:
+     *   bestDelta = t_song - t_drum  (nudgePhase(+bestDelta) pulls drum onto song)
+     *   phaseErrMs = round(bestDelta * 1000)  (+ means drum is early; kept for legacy tests)
+     *   drumErrMs  = -phaseErrMs              (+ means drum is LATE / right; - means EARLY / left) */
     this.lastPhaseErrMs = Math.round(bestDelta * 1000);
     if (Math.abs(bestDelta) <= 0.025 && conf >= (usedNeural ? 1.65 : 1.28)) {
       this.lockedStreak = Math.min(10, this.lockedStreak + 1);
@@ -1009,6 +1015,7 @@
       echoCorr: Number(bestR.toFixed(2)),
       erleDb: Number(erleDb.toFixed(1)),
       phaseErrMs: this.lastPhaseErrMs,
+      drumErrMs: -this.lastPhaseErrMs,
       conf: Number(conf.toFixed(2)),
       nudgedMs: nudgedMs,
       bpmAdjusted: bpmAdjusted,
@@ -1599,6 +1606,7 @@
       tauMs: Math.round(this.tauSec * 1000),
       echoCorr: Number(bestR.toFixed(2)),
       phaseErrMs: this.lastPhaseErrMs,
+      drumErrMs: -this.lastPhaseErrMs,
       conf: Number(conf.toFixed(2)),
       nudgedMs: nudgedMs,
       bpmAdjusted: bpmAdjusted,

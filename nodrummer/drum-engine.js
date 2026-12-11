@@ -1624,6 +1624,15 @@
     });
   };
 
+  PocketDrumEngine.prototype.clearStepTimers = function () {
+    if (this.stepTimerIds && this.stepTimerIds.length) {
+      for (var i = 0; i < this.stepTimerIds.length; i += 1) {
+        window.clearTimeout(this.stepTimerIds[i]);
+      }
+      this.stepTimerIds = [];
+    }
+  };
+
   PocketDrumEngine.prototype.stop = function () {
     this.isPlaying = false;
     this.fillActive = false;
@@ -1640,12 +1649,7 @@
       this.timerId = 0;
     }
     /* Cancel any pending UI beat-LED callbacks so LEDs never flash after Stop (Red Team P2-2) */
-    if (this.stepTimerIds && this.stepTimerIds.length) {
-      for (var i = 0; i < this.stepTimerIds.length; i += 1) {
-        window.clearTimeout(this.stepTimerIds[i]);
-      }
-      this.stepTimerIds = [];
-    }
+    this.clearStepTimers();
   };
 
   /* Responsive 2-beat tail fill: hits cleanly at half-bar, immediate pickup in 3rd quarter, or next bar if past 75% */
@@ -1838,6 +1842,7 @@
     this.fillActive = false;
     this.fillPending = false;
     this.fillAtHalfBar = false;
+    this.clearStepTimers();
 
     var lat = (typeof ioLatSec === "number" && isFinite(ioLatSec)) ? clamp(ioLatSec, 0, 0.42) : 0;
     if (lat > 0.055) {
