@@ -19,258 +19,20 @@
    *    responsive 2-beat tail fills, and optional 1-bar cross-stick count-in.
    */
 
-  var GENTLE_GROOVES = {
-    "quiet-ballad": true,
-    "bossa-breeze": true,
-    "waltz-34": true,
-    "slow-68": true,
-    "zen-minimal-pulse": true,
-    "jazz-ride-swing": true
-  };
-
-  var PUSH_HAT_GROOVES = {
-    "indie-drive": true,
-    "fast-jrock-punk": true,
-    "city-pop-funk": true,
-    "classic-rock": true,
-    "latin-samba-groove": true,
-    "kpop-house-2step": true,
-    "power-68": true,
-    "pop-waltz-34": true
-  };
-
-  var LAZY_POCKET_GROOVES = {
-    "lofi-boombap": true,
-    "warm-rnb-pocket": true,
-    "reggae-onedrop": true,
-    "modern-trap-808": true,
-    "reggaeton-dembow": true
-  };
-
-  var KIT_MASTER = {
-    cajon: { roomLPF: 4600, roomGain: 0.40, warmDb: 1.6, airType: "highshelf", airHz: 9500, airDb: -2.6, drive: 1.05 },
-    brush: { roomLPF: 5400, roomGain: 0.48, warmDb: 1.4, airType: "highshelf", airHz: 9800, airDb: -2.2, drive: 0.95 },
-    folk:  { roomLPF: 5000, roomGain: 0.42, warmDb: 1.7, airType: "highshelf", airHz: 9600, airDb: -2.4, drive: 1.15 },
-    tape:  { roomLPF: 3200, roomGain: 0.30, warmDb: 2.8, airType: "lowpass",   airHz: 6800, airDb:  0.0, drive: 1.52 },
-    "808": { roomLPF: 5200, roomGain: 0.24, warmDb: 2.8, airType: "highshelf", airHz: 9500, airDb:  1.4, drive: 1.28 },
-    arena: { roomLPF: 6800, roomGain: 0.56, warmDb: 2.2, airType: "highshelf", airHz: 8500, airDb:  1.2, drive: 1.32 },
-    zen:   { roomLPF: 4400, roomGain: 0.54, warmDb: 2.0, airType: "highshelf", airHz: 9000, airDb: -1.8, drive: 0.96 }
-  };
-
-  var ROOM_SENDS = {
-    kick:  { cajon: 0.10, brush: 0.14, folk: 0.09, tape: 0.06, "808": 0.04, arena: 0.14, zen: 0.22 },
-    snare: { cajon: 0.24, brush: 0.32, folk: 0.28, tape: 0.18, "808": 0.16, arena: 0.42, zen: 0.32 },
-    hat:   { cajon: 0.14, brush: 0.26, folk: 0.16, tape: 0.10, "808": 0.10, arena: 0.22, zen: 0.34 },
-    rim:   { cajon: 0.22, brush: 0.28, folk: 0.24, tape: 0.15, "808": 0.14, arena: 0.30, zen: 0.36 },
-    tom:   { cajon: 0.26, brush: 0.32, folk: 0.30, tape: 0.20, "808": 0.16, arena: 0.40, zen: 0.30 },
-    crash: { cajon: 0.36, brush: 0.45, folk: 0.40, tape: 0.28, "808": 0.24, arena: 0.52, zen: 0.52 }
-  };
-
-  function clamp(v, lo, hi) {
-    return v < lo ? lo : (v > hi ? hi : v);
-  }
-
-  /* Deterministic fast PRNG for reproducible studio room IR */
-  function mulberry32(seed) {
-    var a = seed >>> 0;
-    return function () {
-      a = (a + 0x6d2b79f5) >>> 0;
-      var t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function createPinkBuffer(ctx, durationSec) {
-    var len = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
-    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    var d = buf.getChannelData(0);
-    var b0 = 0, b1 = 0, b2 = 0, pk = 0.001;
-    for (var i = 0; i < len; i += 1) {
-      var w = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + w * 0.029;
-      b1 = 0.985 * b1 + w * 0.032;
-      b2 = 0.950 * b2 + w * 0.048;
-      var v = b0 + b1 + b2 + w * 0.18;
-      d[i] = v;
-      var av = v < 0 ? -v : v;
-      if (av > pk) pk = av;
-    }
-    var sc = 0.85 / pk;
-    for (var j = 0; j < len; j += 1) d[j] *= sc;
-    return buf;
-  }
-
-  function createWhiteBuffer(ctx, durationSec) {
-    var len = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
-    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    var d = buf.getChannelData(0);
-    for (var i = 0; i < len; i += 1) d[i] = (Math.random() * 2 - 1) * 0.9;
-    return buf;
-  }
-
-  /* Pre-baked B20 bronze inharmonic partial bed for zero-oscillator hi-hat & brushed ride */
-  function createBronzeHatBuffer(ctx, durationSec) {
-    var sr = ctx.sampleRate;
-    var len = Math.max(1, Math.floor(sr * durationSec));
-    var buf = ctx.createBuffer(1, len, sr);
-    var d = buf.getChannelData(0);
-    var freqs = [3120, 3890, 4610, 5430, 6280, 7190, 8140, 9320, 10680];
-    var phases = [];
-    var weights = [];
-    var rng = mulberry32(20261202);
-    for (var k = 0; k < freqs.length; k += 1) {
-      phases.push(rng() * Math.PI * 2);
-      weights.push(1.0 / (1.0 + 0.14 * k));
-    }
-    var twoPi = Math.PI * 2;
-    var pk = 0.001;
-    for (var i = 0; i < len; i += 1) {
-      var t = i / sr;
-      var shimmer = 1.0 + 0.12 * Math.sin(twoPi * 23 * t);
-      var met = 0;
-      for (var p = 0; p < freqs.length; p += 1) {
-        met += Math.sin(twoPi * freqs[p] * t + phases[p]) * weights[p];
-      }
-      var noise = rng() * 2 - 1;
-      var v = (met / 4.2) * shimmer * 0.72 + noise * 0.28;
-      d[i] = v;
-      var av = v < 0 ? -v : v;
-      if (av > pk) pk = av;
-    }
-    var sc = 0.9 / pk;
-    for (var j = 0; j < len; j += 1) d[j] *= sc;
-    return buf;
-  }
-
-  /* Pre-baked 14-partial B20 bronze crash with realistic frequency-dependent natural damping */
-  function createBronzeCrashBuffer(ctx, durationSec) {
-    var sr = ctx.sampleRate;
-    var len = Math.max(1, Math.floor(sr * durationSec));
-    var buf = ctx.createBuffer(1, len, sr);
-    var d = buf.getChannelData(0);
-    var freqs = [580, 840, 1190, 1680, 2240, 2910, 3680, 4420, 5310, 6190, 7350, 8620, 9940, 11400];
-    var nP = freqs.length;
-    var phases = [];
-    var taus = [];
-    var weights = [];
-    var rng = mulberry32(991731);
-    for (var k = 0; k < nP; k += 1) {
-      phases.push(rng() * Math.PI * 2);
-      var frac = k / (nP - 1);
-      taus.push(1.65 - frac * 1.27); /* 1.65s warm bronze body -> 0.38s upper sizzle */
-      weights.push(1.0 / (1.0 + 0.12 * k));
-    }
-    var twoPi = Math.PI * 2;
-    var pk = 0.001;
-    for (var i = 0; i < len; i += 1) {
-      var t = i / sr;
-      var met = 0;
-      for (var p = 0; p < nP; p += 1) {
-        met += Math.sin(twoPi * freqs[p] * t + phases[p]) * weights[p] * Math.exp(-t / taus[p]);
-      }
-      var wash = (rng() * 2 - 1) * Math.exp(-t / 0.75);
-      var v = (met / 4.8) * 0.78 + wash * 0.22;
-      d[i] = v;
-      var av = v < 0 ? -v : v;
-      if (av > pk) pk = av;
-    }
-    var sc = 0.9 / pk;
-    for (var j = 0; j < len; j += 1) d[j] *= sc;
-    return buf;
-  }
-
-  /* Synthesized 280ms stereo warm hardwood studio room IR (early wood reflections + damped diffuse tail) */
-  function createStudioRoomIR(ctx) {
-    var sr = ctx.sampleRate;
-    var dur = 0.28;
-    var len = Math.max(1, Math.floor(sr * dur));
-    var buf = ctx.createBuffer(2, len, sr);
-    var chL = buf.getChannelData(0);
-    var chR = buf.getChannelData(1);
-
-    var tapsL = [[4.2, 0.42], [9.7, -0.31], [15.1, 0.25], [22.8, -0.18]];
-    var tapsR = [[5.6, 0.40], [11.3, -0.29], [17.9, 0.23], [25.4, -0.17]];
-
-    function placeWoodTap(arr, ms, amp) {
-      var idx = Math.floor((ms / 1000) * sr);
-      if (idx > 0 && idx + 1 < len) {
-        arr[idx - 1] += amp * 0.25;
-        arr[idx]     += amp * 0.50;
-        arr[idx + 1] += amp * 0.25;
-      }
-    }
-    for (var tL = 0; tL < tapsL.length; tL += 1) placeWoodTap(chL, tapsL[tL][0], tapsL[tL][1]);
-    for (var tR = 0; tR < tapsR.length; tR += 1) placeWoodTap(chR, tapsR[tR][0], tapsR[tR][1]);
-
-    var rngL = mulberry32(41101);
-    var rngR = mulberry32(82207);
-    var lpL = 0, lpR = 0;
-    var sumSq = 0;
-    for (var i = 0; i < len; i += 1) {
-      var t = i / sr;
-      if (t >= 0.014) {
-        var env = t < 0.026
-          ? (t - 0.014) / 0.012
-          : Math.exp(-(t - 0.026) / 0.088);
-        var alpha = 0.52 - 0.36 * (t / dur);
-        var rawL = (rngL() * 2 - 1) * env * 0.42;
-        var rawR = (rngR() * 2 - 1) * env * 0.42;
-        lpL += alpha * (rawL - lpL);
-        lpR += alpha * (rawR - lpR);
-        chL[i] += lpL;
-        chR[i] += lpR;
-      }
-      sumSq += chL[i] * chL[i] + chR[i] * chR[i];
-    }
-    var l2Norm = Math.sqrt(sumSq / 2);
-    var gain = l2Norm > 1e-5 ? 1.15 / l2Norm : 1.0;
-    for (var j = 0; j < len; j += 1) {
-      chL[j] = clamp(chL[j] * gain, -0.95, 0.95);
-      chR[j] = clamp(chR[j] * gain, -0.95, 0.95);
-    }
-    return buf;
-  }
-
-  /* Zero-latency soft-brickwall bus limiter (linear <=0.62, smooth tanh knee ceiling at 0.90 -> 0ms lookahead!) */
-  function createLimiterCurve() {
-    var N = 2048;
-    var curve = new Float32Array(N);
-    var knee = 0.62;
-    var ceil = 0.90;
-    var room = ceil - knee;
-    for (var i = 0; i < N; i += 1) {
-      var x = (i * 2) / (N - 1) - 1;
-      var ax = x < 0 ? -x : x;
-      if (ax <= knee) {
-        curve[i] = x;
-      } else {
-        var over = (ax - knee) / room;
-        var y = knee + room * Math.tanh(over);
-        curve[i] = x < 0 ? -y : y;
-      }
-    }
-    return curve;
-  }
-
-  /* Warm asymmetric analog tape saturation curve (2nd + 3rd harmonics) */
-  function createTapeCurve() {
-    var N = 2048;
-    var curve = new Float32Array(N);
-    var k = 1.55;
-    var asym = 0.08;
-    var bias = Math.tanh(k * asym);
-    var maxAbs = 0.001;
-    for (var i = 0; i < N; i += 1) {
-      var x = (i * 2) / (N - 1) - 1;
-      var y = Math.tanh(k * (x + asym)) - bias;
-      curve[i] = y;
-      var ay = y < 0 ? -y : y;
-      if (ay > maxAbs) maxAbs = ay;
-    }
-    for (var j = 0; j < N; j += 1) curve[j] /= maxAbs;
-    return curve;
-  }
+  var _S = global.PocketDrumSamples || {};
+  var GENTLE_GROOVES = _S.GENTLE_GROOVES || {};
+  var PUSH_HAT_GROOVES = _S.PUSH_HAT_GROOVES || {};
+  var LAZY_POCKET_GROOVES = _S.LAZY_POCKET_GROOVES || {};
+  var KIT_MASTER = _S.KIT_MASTER || {};
+  var ROOM_SENDS = _S.ROOM_SENDS || {};
+  var clamp = _S.clamp || function (v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); };
+  var createPinkBuffer = _S.createPinkBuffer;
+  var createWhiteBuffer = _S.createWhiteBuffer;
+  var createBronzeHatBuffer = _S.createBronzeHatBuffer;
+  var createBronzeCrashBuffer = _S.createBronzeCrashBuffer;
+  var createStudioRoomIR = _S.createStudioRoomIR;
+  var createLimiterCurve = _S.createLimiterCurve;
+  var createTapeCurve = _S.createTapeCurve;
 
   function PocketDrumEngine() {
     this.ctx = null;
@@ -319,21 +81,34 @@
     this.activeOpenHatGain = null;
     this.onStepCallback = null;
     this.onHitCallback = null;
+    this.onBarCallback = null;
+    this.onOutroDoneCallback = null;
     this.visualLatencySec = 0;
+
+    /* v29.0 user mixer, feel, break & outro state */
+    this.sampleBank = (_S.createHybridBank) ? _S.createHybridBank() : null;
+    this.userSwing = null;      /* null = use groove default; else 0..0.45 */
+    this.roomScale = 1.0;       /* 0..1.6 multiplier on KIT_MASTER.roomGain */
+    this.voiceGains = { kick: 1.0, snare: 1.0, hat: 1.0, rim: 1.0 };
+    this.voiceMutes = { kick: false, snare: false, hat: false, rim: false };
+    this.outroPending = false;
+    this.breakMuted = false;
 
     /* Auto-descending 3-tom cascade state */
     this.tomCascadeIdx = 0;
     this.lastTomTime = -10;
   }
 
-  PocketDrumEngine.prototype.ensureContext = function () {
+  PocketDrumEngine.prototype.ensureContext = function (externalCtx) {
     if (!this.ctx) {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      var ctx;
-      try {
-        ctx = new AC({ latencyHint: "interactive" });
-      } catch (_) {
-        ctx = new AC();
+      var ctx = externalCtx || null;
+      if (!ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        try {
+          ctx = new AC({ latencyHint: "interactive" });
+        } catch (_) {
+          ctx = new AC();
+        }
       }
       this.ctx = ctx;
 
@@ -461,6 +236,8 @@
       }
 
       this.updateBusColor(false);
+      this.applyVoiceMix(false);
+      if (this.sampleBank) this.sampleBank.preload(ctx);
     }
     if ((this.ctx.state === "suspended" || this.ctx.state === "interrupted") && typeof this.ctx.startRendering !== "function") {
       return this.ctx.resume();
@@ -476,7 +253,7 @@
     var now = this.ctx.currentTime;
     var tau = smooth ? 0.09 : 0.005;
 
-    var targetRoomGain = p.roomGain * (isChorus ? 1.22 : 1.0);
+    var targetRoomGain = p.roomGain * (isChorus ? 1.22 : 1.0) * clamp(this.roomScale, 0, 1.6);
     var targetDrive = p.drive + (isChorus ? 0.12 : 0.0);
     var targetMakeup = 0.92 / Math.tanh(targetDrive);
 
@@ -534,6 +311,7 @@
     var out = ctx.createGain();
     out.gain.value = 1.0;
     this.connectVoice(out, "kick", 0);
+    if (this.sampleBank) this.sampleBank.playOverlay(this.ctx, out, time, this.kit, "kick", v);
 
     var kit = this.kit;
     var startHz, endHz, sweepSec, decaySec, fundGain;
@@ -547,7 +325,7 @@
     } else if (kit === "brush") {
       startHz = 104; endHz = 49; sweepSec = 0.052; decaySec = 0.220; fundGain = 0.72;
       bodyStart = 155; bodyEnd = 84; bodySweep = 0.035; bodyBpHz = 190; bodyBpQ = 1.6; bodyGainAmt = 0.18;
-      trBuf = this.pinkBuf; trHz = 380; trQ = 0.9; trAtk = 0.003; trDec = 0.026; trGainAmt = 0.14;
+      trBuf = this.pinkBuf; trHz = 380; trQ = 0.9; trAtk = 0.0018; trDec = 0.024; trGainAmt = 0.19;
     } else if (kit === "tape") {
       startHz = 118; endHz = 50; sweepSec = 0.038; decaySec = 0.145; fundGain = 0.92;
       bodyStart = 165; bodyEnd = 88; bodySweep = 0.026; bodyBpHz = 200; bodyBpQ = 1.8; bodyGainAmt = 0.24;
@@ -635,6 +413,7 @@
     var out = ctx.createGain();
     out.gain.value = 1.0;
     this.connectVoice(out, "snare", -0.07);
+    if (this.sampleBank) this.sampleBank.playOverlay(this.ctx, out, time, this.kit, "snare", v);
 
     var kit = this.kit;
 
@@ -957,6 +736,7 @@
     var out = ctx.createGain();
     out.gain.value = 1.0;
     this.connectVoice(out, "hat", kit === "brush" || kit === "zen" ? 0.28 : 0.22);
+    if (this.sampleBank) this.sampleBank.playOverlay(this.ctx, out, time, this.kit, "hat", v, { open: isBarEndOpen });
 
     if (kit === "808") {
       /* Ultra-tight crisp Trap / 808 metallic hi-hat with open-hat choke */
@@ -1142,6 +922,7 @@
     var out = ctx.createGain();
     out.gain.value = 1.0;
     this.connectVoice(out, "rim", -0.12);
+    if (this.sampleBank) this.sampleBank.playOverlay(this.ctx, out, time, this.kit, "rim", v);
 
     var f1 = 920, q1 = 11, g1a = 0.38, f2 = 2180, q2 = 8, g2a = 0.28, sinHz = 440, sinDec = 0.026, sinG = 0.15;
     if (kit === "cajon") {
@@ -1261,6 +1042,7 @@
     var out = ctx.createGain();
     out.gain.value = 1.0;
     this.connectVoice(out, "crash", 0.18);
+    if (this.sampleBank) this.sampleBank.playOverlay(this.ctx, out, time, this.kit, "crash", v);
 
     if (kit === "cajon") {
       var csSrc = ctx.createBufferSource();
@@ -1340,12 +1122,17 @@
         var cbC = this.onStepCallback;
         var kitC = this.kit;
         var topC = this.topperMode;
-        window.setTimeout(function () {
+        var selfC = this;
+        var tidC = window.setTimeout(function () {
+          var ci = selfC.stepTimerIds.indexOf(tidC);
+          if (ci >= 0) selfC.stepTimerIds.splice(ci, 1);
+          if (!selfC.isPlaying) return;
           cbC(stepIndex, g.steps, false, {
             kick: 0, snare: 0, hat: 0, rim: (stepIndex % stepsPerBeat === 0) ? 0.8 : 0, tom: 0, crash: 0,
             barCount: 0, kit: kitC, topper: topC, isCountIn: true
           });
         }, delayC);
+        this.stepTimerIds.push(tidC);
       }
       this.countInRemaining -= 1;
       return;
@@ -1353,8 +1140,27 @@
 
     /* Bar boundary, smart half-bar fill transitions, & human 8-bar auto-fill breathing */
     if (stepIndex === 0) {
+      if (this.outroPending && !this.fillPending && this.barCount > 0) {
+        this.outroPending = false;
+        this.fillActive = false;
+        this.fillAtHalfBar = false;
+        this.crashOnNextOne = false;
+        var tEnd = Math.max(this.ctx.currentTime + 0.004, time);
+        this.triggerCrash(tEnd, this.topperMode ? 0.62 : 0.92);
+        if (!this.topperMode) this.triggerKick(tEnd, 0.96);
+        var selfOut = this;
+        var doneDelay = Math.max(30, (tEnd - this.ctx.currentTime + 0.14) * 1000);
+        this.stop();
+        if (typeof this.onOutroDoneCallback === "function") {
+          window.setTimeout(function () { selfOut.onOutroDoneCallback(); }, doneDelay);
+        }
+        return;
+      }
       this.barCount += 1;
       this.tomCascadeIdx = 0;
+      if (typeof this.onBarCallback === "function" && this.barCount > 1) {
+        this.onBarCallback(this.barCount);
+      }
       if (this.fillActive) {
         this.fillActive = false;
         this.crashOnNextOne = true;
@@ -1438,6 +1244,9 @@
       vTom = 0;
     }
 
+    if (this.breakMuted) {
+      vKick = 0; vSnare = 0; vHat = 0; vRim = 0; vTom = 0;
+    }
     if (vKick > 0) this.triggerKick(tKick, vKick * oneAnchor * (0.95 + Math.random() * 0.09));
     if (vSnare > 0) {
       var snHand = (this.fillActive && isWeakHand) ? 0.88 : 1.0;
@@ -1483,7 +1292,8 @@
         barCount: this.barCount,
         kit: this.kit,
         topper: this.topperMode,
-        isCountIn: false
+        isCountIn: false,
+        isBreak: this.breakMuted
       };
       var selfEng = this;
       var tid = window.setTimeout(function () {
@@ -1521,10 +1331,10 @@
     if (!g) return;
     /* Exact meter-aware step duration (fixes 6/8 playing 50% too slow, Red Team P0-5!) */
     var baseStepSec = this.getStepDurationSec();
-    var swing = g.swing || 0;
+    var swing = (typeof this.userSwing === "number" && isFinite(this.userSwing)) ? this.userSwing : (g.swing || 0);
 
     var dur = baseStepSec;
-    if (swing > 0 && g.steps === 16) {
+    if (swing > 0 && (g.steps === 16 || g.steps === 20)) {
       if (g.swingMode === "16th") {
         /* Authentic Neo-Soul / Lo-Fi / Reggae 16th-note swing (delays odd 16ths) */
         dur = (this.currentStep % 2 === 0)
@@ -1597,7 +1407,8 @@
       /* Use background-safe Web Worker ticker when available (immune to 1000ms tab throttling, Red Team P0-7) */
       if (!self.clockWorker && typeof Worker === "function" && window.location && window.location.protocol !== "file:") {
         try {
-          self.clockWorker = new Worker("./clock-worker.js");
+          var cwVer = (global.PocketStorage && global.PocketStorage.APP_VERSION) ? ("?v=" + global.PocketStorage.APP_VERSION) : "";
+          self.clockWorker = new Worker("./clock-worker.js" + cwVer);
           self.clockWorker.onmessage = function () {
             self.scheduler();
           };
@@ -1638,6 +1449,9 @@
     this.fillActive = false;
     this.fillPending = false;
     this.fillAtHalfBar = false;
+    this.outroPending = false;
+    this.breakMuted = false;
+    this.crashOnNextOne = false;
     this.countInRemaining = 0;
     this.lastBeatAudioSec = -1;
     this.lastSyncOnePerfMs = 0;
@@ -1715,16 +1529,17 @@
   };
 
   /* Interactive stage audition tap: lets users physically play any voice of the active kit! */
-  PocketDrumEngine.prototype.previewVoice = function (voice) {
+  PocketDrumEngine.prototype.previewVoice = function (voice, vel) {
     var self = this;
+    var v = (typeof vel === "number" && isFinite(vel)) ? clamp(vel, 0.14, 1.0) : null;
     return this.ensureContext().then(function () {
       var t = self.ctx.currentTime + 0.01;
-      if (voice === "kick") self.triggerKick(t, 0.88);
-      else if (voice === "snare") self.triggerSnare(t, 0.84, false);
-      else if (voice === "hat") self.triggerHat(t, 0.72, 0, 16);
-      else if (voice === "rim") self.triggerRim(t, 0.78, 1.0);
-      else if (voice === "tom") self.triggerTom(t, 0.84);
-      else if (voice === "crash") self.triggerCrash(t, 0.68);
+      if (voice === "kick") self.triggerKick(t, v !== null ? v : 0.88);
+      else if (voice === "snare") self.triggerSnare(t, v !== null ? v : 0.84, false);
+      else if (voice === "hat") self.triggerHat(t, v !== null ? v : 0.72, 0, 16);
+      else if (voice === "rim") self.triggerRim(t, v !== null ? v : 0.78, 1.0);
+      else if (voice === "tom") self.triggerTom(t, v !== null ? v : 0.84);
+      else if (voice === "crash") self.triggerCrash(t, v !== null ? v : 0.68);
     });
   };
 
@@ -1745,12 +1560,12 @@
     if (!g || stepIndex < 0 || stepIndex >= (g.steps || 16)) return 0;
     var secKey = this.section === "chorus" ? "chorus" : "verse";
     var cur = this.getEffectiveStepVel(g, secKey, lane, stepIndex);
-    var defVel = lane === "kick" ? 0.86 : (lane === "snare" ? 0.82 : (lane === "hat" ? 0.62 : 0.68));
-    var next = cur > 0.01 ? 0 : defVel;
+    /* 4-level velocity sculpting: Rest (0) -> Ghost (0.34) -> Normal (0.70) -> Accent (0.98) */
+    var next = cur <= 0.02 ? 0.34 : (cur <= 0.50 ? 0.70 : (cur <= 0.84 ? 0.98 : 0));
     var bank = g[secKey];
     var base = (bank && bank[lane] && bank[lane][stepIndex]) ? bank[lane][stepIndex] : 0;
     var key = g.id + ":" + secKey + ":" + lane + ":" + stepIndex;
-    if ((base > 0.01 && next > 0.01) || (base <= 0.01 && next <= 0.01)) {
+    if (Math.abs(base - next) < 0.025) {
       delete this.stepOverrides[key];
     } else {
       this.stepOverrides[key] = next;
@@ -1858,5 +1673,99 @@
     return Promise.resolve({ bpmAdjusted: bpmAdjusted, exactBpm: this.exactBpm });
   };
 
+
+  /* Musical ending: plays a turnaround fill, strikes final Beat-1 Crash+Kick, then stops cleanly */
+  PocketDrumEngine.prototype.queueOutro = function () {
+    if (!this.isPlaying || !this.groove) return false;
+    this.outroPending = true;
+    this.breakMuted = false;
+    this.queueFill();
+    return true;
+  };
+
+  PocketDrumEngine.prototype.setBreakMute = function (muted) {
+    this.breakMuted = Boolean(muted);
+  };
+
+  PocketDrumEngine.prototype.setSwing = function (val) {
+    if (val === null || val === undefined || val === "") this.userSwing = null;
+    else if (isFinite(Number(val))) this.userSwing = clamp(Number(val), 0, 0.45);
+  };
+
+  PocketDrumEngine.prototype.setRoomAmount = function (scale) {
+    if (!isFinite(Number(scale))) return;
+    this.roomScale = clamp(Number(scale), 0, 1.6);
+    this.updateBusColor(true);
+  };
+
+  PocketDrumEngine.prototype.applyVoiceMix = function (smooth) {
+    if (!this.voiceStrips || !this.ctx) return;
+    var now = this.ctx.currentTime;
+    var tau = smooth ? 0.025 : 0.002;
+    var lanes = ["kick", "snare", "hat", "rim"];
+    for (var i = 0; i < lanes.length; i += 1) {
+      var ln = lanes[i];
+      var strip = this.voiceStrips[ln];
+      if (!strip || !strip.input) continue;
+      var g = this.voiceMutes[ln] ? 0 : clamp(this.voiceGains[ln], 0, 1.5);
+      strip.input.gain.setTargetAtTime(g, now, tau);
+    }
+    if (this.voiceStrips.tom && this.voiceStrips.tom.input) {
+      var tg = this.voiceMutes.snare ? 0 : clamp(this.voiceGains.snare, 0, 1.5);
+      this.voiceStrips.tom.input.gain.setTargetAtTime(tg, now, tau);
+    }
+  };
+
+  PocketDrumEngine.prototype.setVoiceGain = function (lane, val) {
+    if (!Object.prototype.hasOwnProperty.call(this.voiceGains, lane)) return;
+    if (!isFinite(Number(val))) return;
+    this.voiceGains[lane] = clamp(Number(val), 0, 1.5);
+    this.applyVoiceMix(true);
+  };
+
+  PocketDrumEngine.prototype.setVoiceMute = function (lane, muted) {
+    if (!Object.prototype.hasOwnProperty.call(this.voiceMutes, lane)) return;
+    this.voiceMutes[lane] = Boolean(muted);
+    this.applyVoiceMix(true);
+  };
+
+  /* Deterministic stereo offline render (bars + 1.1s reverb tail) for .WAV export */
+  PocketDrumEngine.prototype.renderOfflineLoop = function (bars) {
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    var g = this.groove;
+    if (!OAC || !g) return Promise.resolve(null);
+    var nBars = Math.max(1, Math.min(8, bars || 2));
+    var sr = 44100;
+    var stepSec = this.getStepDurationSec();
+    var barSec = stepSec * (g.steps || 16);
+    var totalSec = nBars * barSec + 1.1;
+    var offCtx = new OAC(2, Math.ceil(totalSec * sr), sr);
+    var temp = new PocketDrumEngine();
+    temp.ensureContext(offCtx);
+    temp.setGroove(g);
+    temp.setBpm(this.exactBpm || this.bpm, { foldOctave: false });
+    temp.setKit(this.kit);
+    temp.setSection(this.section);
+    temp.setTopperMode(this.topperMode);
+    temp.setAutoFill(false);
+    temp.setVolume(this.userVolume);
+    temp.setSwing(this.userSwing);
+    temp.setRoomAmount(this.roomScale);
+    temp.voiceGains = Object.assign({}, this.voiceGains);
+    temp.voiceMutes = Object.assign({}, this.voiceMutes);
+    temp.stepOverrides = Object.assign({}, this.stepOverrides);
+    temp.applyVoiceMix(false);
+    temp.updateBusColor(false);
+    temp.nextNoteTime = 0.02;
+    temp.currentStep = 0;
+    temp.barCount = 0;
+    var totalSteps = nBars * (g.steps || 16);
+    for (var i = 0; i < totalSteps; i += 1) {
+      temp.scheduleStep(temp.currentStep, temp.nextNoteTime);
+      temp.advanceStep();
+    }
+    return offCtx.startRendering();
+  };
+
   global.PocketDrumEngine = PocketDrumEngine;
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

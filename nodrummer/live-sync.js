@@ -33,63 +33,12 @@
     return v < lo ? lo : (v > hi ? hi : v);
   }
 
-  /* Fast Radix-2 in-place Complex FFT (N = 512) for PBFDAF */
-  var fft512Cache = null;
+  /* Radix-2 512-pt Complex FFT provided by sync-aec.js (loaded before live-sync.js) */
   function getFFT512() {
-    if (fft512Cache) return fft512Cache;
-    var N = 512;
-    var bitRev = new Int32Array(N);
-    for (var i = 0; i < N; i += 1) {
-      var r = 0, x = i;
-      for (var b = 0; b < 9; b += 1) {
-        r = (r << 1) | (x & 1);
-        x >>= 1;
-      }
-      bitRev[i] = r;
+    if (global.PocketSyncAec && typeof global.PocketSyncAec.getFFT512 === "function") {
+      return global.PocketSyncAec.getFFT512();
     }
-    var cosT = new Float32Array(N >> 1);
-    var sinT = new Float32Array(N >> 1);
-    for (var k = 0; k < (N >> 1); k += 1) {
-      var a = (-2.0 * Math.PI * k) / N;
-      cosT[k] = Math.cos(a);
-      sinT[k] = Math.sin(a);
-    }
-    fft512Cache = {
-      fft: function (re, im) {
-        for (var i2 = 0; i2 < N; i2 += 1) {
-          var j2 = bitRev[i2];
-          if (j2 > i2) {
-            var tr = re[i2]; re[i2] = re[j2]; re[j2] = tr;
-            var ti = im[i2]; im[i2] = im[j2]; im[j2] = ti;
-          }
-        }
-        for (var len = 2; len <= N; len <<= 1) {
-          var half = len >> 1;
-          var step = N / len;
-          for (var p = 0; p < N; p += len) {
-            for (var kk = 0; kk < half; kk += 1) {
-              var idx = kk * step;
-              var wr = cosT[idx], wi = sinT[idx];
-              var uR = re[p + kk], uI = im[p + kk];
-              var vR = re[p + kk + half] * wr - im[p + kk + half] * wi;
-              var vI = re[p + kk + half] * wi + im[p + kk + half] * wr;
-              re[p + kk] = uR + vR; im[p + kk] = uI + vI;
-              re[p + kk + half] = uR - vR; im[p + kk + half] = uI - vI;
-            }
-          }
-        }
-      },
-      ifft: function (re, im) {
-        for (var i3 = 0; i3 < N; i3 += 1) im[i3] = -im[i3];
-        this.fft(re, im);
-        var inv = 1.0 / N;
-        for (var i4 = 0; i4 < N; i4 += 1) {
-          re[i4] *= inv;
-          im[i4] = -im[i4] * inv;
-        }
-      }
-    };
-    return fft512Cache;
+    throw new Error("PocketSyncAec (sync-aec.js) must be loaded before live-sync.js waveform AEC");
   }
 
   function PocketLiveSync(opts) {
@@ -277,6 +226,11 @@
     this.totalBpmUpdates = 0;
     this.liveMusicBeatPulse = 0;
     this.liveMicRms = 0;
+    /* Smoothed post-AEC dynamics envelope for opt-in auto Verse/Chorus & Break */
+    this.liveMusicRms = 0;
+    this.dynBaselineRms = 0;
+    this.dynSilentSec = 0;
+    this.dynHadMusic = false;
   };
 
   PocketLiveSync.prototype.getVisualTelemetry = function () {
@@ -291,7 +245,11 @@
       tauMs: Math.round(this.tauSec * 1000),
       erleDb: Number((this.erleDb || 0).toFixed(1)),
       musicPulse: p,
-      micRms: this.liveMicRms
+      micRms: this.liveMicRms,
+      musicRms: this.liveMusicRms,
+      baselineRms: this.dynBaselineRms,
+      silentSec: this.dynSilentSec,
+      hadMusic: this.dynHadMusic
     };
   };
 
@@ -612,6 +570,18 @@
     }
 
     this.liveMicRms = this.liveMicRms * 0.80 + micRms * 0.20;
+    var blkSec = B / Math.max(8000, this._wfAecSr);
+    var resRms = this.mode === "speaker-aec" ? errRms : (this.mode === "clean" ? micRms : 0);
+    if (resRms > this.liveMusicRms) this.liveMusicRms = this.liveMusicRms * 0.72 + resRms * 0.28;
+    else this.liveMusicRms = this.liveMusicRms * 0.94 + resRms * 0.06;
+    if (resRms > 0.0022) {
+      this.dynHadMusic = true;
+      this.dynSilentSec = 0;
+      if (this.dynBaselineRms <= 0.0001) this.dynBaselineRms = resRms;
+      else this.dynBaselineRms = this.dynBaselineRms * 0.996 + resRms * 0.004;
+    } else if (this.dynHadMusic) {
+      this.dynSilentSec += blkSec;
+    }
     if (this.tauCalibrated && refRms > 0.015 && micRms > 0.002) {
       this._wfMicEnergySum = this._wfMicEnergySum * 0.98 + micSq * 0.02;
       this._wfErrEnergySum = this._wfErrEnergySum * 0.98 + errSq * 0.02;

@@ -21,6 +21,8 @@
   function create(deps) {
     var engine = deps.engine;
     var liveSync = deps.liveSync;
+    var getTelemetry = deps.getTelemetry;
+    var onStepEdited = deps.onStepEdited;
     var i18n = deps.i18n;
     var getLang = deps.getLang;
     var t = deps.t;
@@ -61,8 +63,13 @@
       if (gEl && groove) gEl.textContent = (groove.name && groove.name[lang]) || groove.id;
       if (kEl) kEl.textContent = i18n.getKitLabel(engine.kit, lang);
       if (mEl) {
-        mEl.hidden = !engine.topperMode;
-        mEl.textContent = t("topperBtn");
+        if (engine.breakMuted && engine.isPlaying) {
+          mEl.hidden = false;
+          mEl.textContent = getLang() === "en" ? "BREAK" : "留白";
+        } else {
+          mEl.hidden = !engine.topperMode;
+          mEl.textContent = t("topperBtn");
+        }
       }
       if (bEl) {
         if (engine.isPlaying && state.barCount > 0) {
@@ -242,6 +249,8 @@
       for (var i = 0; i < leds.length; i += 1) leds[i].classList.remove("is-lit");
       var fillPad = document.getElementById("pad-fill");
       if (fillPad) fillPad.classList.remove("is-armed");
+      var outroPad = document.getElementById("pad-outro");
+      if (outroPad) outroPad.classList.remove("is-armed");
       var pD = document.getElementById("pulse-drum");
       var pM = document.getElementById("pulse-music");
       if (pD) pD.classList.remove("is-lit");
@@ -274,6 +283,10 @@
       var fillPad = document.getElementById("pad-fill");
       if (fillPad) {
         fillPad.classList.toggle("is-armed", Boolean(fillActive || engine.fillPending || engine.fillAtHalfBar));
+      }
+      var outroPad = document.getElementById("pad-outro");
+      if (outroPad) {
+        outroPad.classList.toggle("is-armed", Boolean(engine.outroPending));
       }
 
       if (isOnBeat && curBeat === 0 && !(meta && meta.isCountIn)) {
@@ -470,7 +483,8 @@
         var ld = laneDefs[li];
         var ly = topY + ld.yFrac * innerH;
         var lr = ld.color[0], lg = ld.color[1], lb = ld.color[2];
-        var mutedLane = Boolean(engine.topperMode && ld.dimInTopper);
+        var userMuted = Boolean(engine.voiceMutes && engine.voiceMutes[ld.key]);
+        var mutedLane = Boolean((engine.topperMode && ld.dimInTopper) || userMuted || (engine.breakMuted && engine.isPlaying));
 
         ctx.fillStyle = mutedLane ? "rgba(244, 236, 224, 0.14)" : "rgba(244, 236, 224, 0.34)";
         ctx.fillText(ld.label, padLeft - 10 * dpr, ly + 0.5 * dpr);
@@ -513,11 +527,26 @@
           var radY = (ld.key === "kick" ? (3.2 + vel * 3.8) : (2.2 + vel * 2.8)) * dpr;
           if (isCurStep && !mutedLane) { radX *= 1.24; radY *= 1.28; }
 
-          ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + "," + alpha.toFixed(3) + ")";
+          var isGhost = vel <= 0.42;
+          var isAccent = vel >= 0.90;
           ctx.beginPath();
           if (typeof ctx.roundRect === "function") ctx.roundRect(cx - radX, ly - radY, radX * 2, radY * 2, radY);
           else ctx.rect(cx - radX, ly - radY, radX * 2, radY * 2);
-          ctx.fill();
+          if (isGhost && !mutedLane) {
+            ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.22)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.72)";
+            ctx.lineWidth = 1.2 * dpr;
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + "," + alpha.toFixed(3) + ")";
+            ctx.fill();
+            if (isAccent && !mutedLane) {
+              ctx.strokeStyle = "rgba(255, 250, 240, 0.82)";
+              ctx.lineWidth = 1.3 * dpr;
+              ctx.stroke();
+            }
+          }
 
           if (isCurStep && !mutedLane) {
             ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.24)";
@@ -548,9 +577,9 @@
 
       /* LiveSync Full-Duplex Mic Whisper + Cyan Live Music Beat LED */
       if (isLiveFollowing() && engine.isPlaying) {
-        var tel = (liveSync && typeof liveSync.getVisualTelemetry === "function")
-          ? liveSync.getVisualTelemetry()
-          : null;
+        var tel = (typeof getTelemetry === "function")
+          ? getTelemetry()
+          : ((liveSync && typeof liveSync.getVisualTelemetry === "function") ? liveSync.getVisualTelemetry() : null);
         var musicLed = document.getElementById("pulse-music");
         if (musicLed) {
           musicLed.classList.toggle("is-lit", Boolean(tel && tel.mode !== "holding" && tel.musicPulse >= 0.25));
@@ -620,11 +649,12 @@
         var newVel = engine.toggleStepOverride(bestLane.key, stepIdx);
         var cellNx = (stepIdx + 0.5) / steps;
         if (newVel > 0) {
-          engine.previewVoice(bestLane.key).catch(function () {});
-          spawnRipple(cellNx, bestLane.yFrac, 0.9, bestLane.rgb);
+          engine.previewVoice(bestLane.key, newVel).catch(function () {});
+          spawnRipple(cellNx, bestLane.yFrac, 0.4 + newVel * 0.6, bestLane.rgb);
         } else {
           spawnRipple(cellNx, bestLane.yFrac, 0.32, [166, 159, 149]);
         }
+        if (typeof onStepEdited === "function") onStepEdited(newVel);
         updateHud();
         ensureLoop();
       });

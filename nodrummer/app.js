@@ -13,7 +13,11 @@
 (function () {
   "use strict";
 
-  var WORKLET_URL = "./mic-worklet.js?v=27.0";
+  var STORAGE = window.PocketStorage || {};
+  var APP_VER = STORAGE.APP_VERSION || "29.0";
+  var WORKLET_URL = "./mic-worklet.js?v=" + APP_VER;
+  var SYNC_WORKER_URL = "./sync-worker.js?v=" + APP_VER;
+  var NEURAL_WORKER_URL = "./neural-worker.js?v=" + APP_VER;
 
   var AUDIO_CFG = {
     preampInit: 4.0,          /* Initial Stage-1 linear preamp gain (for raw OS mic) */
@@ -33,11 +37,158 @@
   /* ---- Core Services & Application State ---- */
   var I18N = window.PocketI18n;
   var engine = new window.PocketDrumEngine();
-  var liveSync = (typeof window.PocketLiveSync === "function") ? new window.PocketLiveSync() : null;
   var grooves = window.PocketGrooves || [];
 
   var currentLang = "zh-Hant";
   var liveSyncEnabled = true;
+  var autoDynamicsEnabled = false;
+  var dynLoudSinceMs = 0;
+  var dynQuietSinceMs = 0;
+  var dynManualHoldUntil = 0;
+  var saveStateTimer = 0;
+  var isRestoringState = false;
+  var extraSeedsRequested = false;
+  var ensureExtraSeedsLoaded = null;
+
+  /* Speed Trainer state */
+  var trainerActive = false;
+  var trainerTargetBpm = 120;
+  var trainerEveryBars = 4;
+  var trainerStepBpm = 2;
+  var trainerBarAccum = 0;
+  var updateTrainerUI = function () {};
+
+  /* ---- Off-Main-Thread LiveSync Worker Bridge (with transparent main-thread fallback) ---- */
+  function createLiveSyncBridge() {
+    var fallback = (typeof window.PocketLiveSync === "function") ? new window.PocketLiveSync() : null;
+    var worker = null;
+    var workerReady = false;
+    var wfActiveCache = false;
+    var totalNudgesCache = 0;
+    var cachedTel = null;
+
+    if (typeof Worker === "function" && window.location && window.location.protocol !== "file:") {
+      try {
+        worker = new Worker(SYNC_WORKER_URL);
+        worker.onmessage = function (ev) {
+          var d = ev && ev.data;
+          if (!d) return;
+          if (d.type === "ready") {
+            workerReady = Boolean(d.ok);
+            return;
+          }
+          if (d.type === "result") {
+            if (Array.isArray(d.recycle) && d.recycle.length) recycleWorkletBuffers(d.recycle);
+            if (d.gen !== micSessionGen || !isLiveFollowing || !engine.isPlaying) return;
+            wfActiveCache = Boolean(d.wfActive);
+            if (d.telemetry) {
+              cachedTel = d.telemetry;
+              handleAutoDynamics(cachedTel);
+            }
+            if (d.actions) {
+              if (typeof d.actions.setBpm === "number" && isFinite(d.actions.setBpm)) {
+                engine.setBpm(d.actions.setBpm, { foldOctave: false });
+              }
+              if (typeof d.actions.nudgePhase === "number" && isFinite(d.actions.nudgePhase) && Math.abs(d.actions.nudgePhase) > 1e-5) {
+                engine.nudgePhase(d.actions.nudgePhase);
+                totalNudgesCache += 1;
+              }
+            }
+            if (d.snap) {
+              stageView.updateSyncPill(d.snap);
+              if (d.snap.bpmAdjusted) updateBpmDisplay();
+              if (d.snap.mode === "speaker-aec") calibrator.recordLiveSyncTau(d.snap.tauMs, d.snap.echoCorr);
+            }
+          }
+        };
+        worker.onerror = function () {
+          workerReady = false;
+          try { worker.terminate(); } catch (_) {}
+          worker = null;
+        };
+        worker.postMessage({ type: "init", modelUrl: "./models/beatnet-m1-int8.bin" });
+      } catch (_) {
+        worker = null;
+        workerReady = false;
+      }
+    }
+
+    return {
+      get totalNudges() { return workerReady ? totalNudgesCache : (fallback ? fallback.totalNudges : 0); },
+      isUsingWorker: function () { return workerReady; },
+      isWaveformAecActive: function () { return workerReady ? wfActiveCache : Boolean(fallback && fallback.isWaveformAecActive()); },
+      reset: function (defaultTauSec) {
+        totalNudgesCache = 0;
+        wfActiveCache = false;
+        cachedTel = null;
+        dynLoudSinceMs = 0;
+        dynQuietSinceMs = 0;
+        if (workerReady && worker) worker.postMessage({ type: "reset", defaultTauSec: defaultTauSec });
+        if (fallback) fallback.reset(defaultTauSec);
+      },
+      notifyExternalReset: function (nowAudioSec, opts) {
+        if (workerReady && worker) worker.postMessage({ type: "notifyExternalReset", nowAudioSec: nowAudioSec, opts: opts });
+        else if (fallback) fallback.notifyExternalReset(nowAudioSec, opts);
+      },
+      notifyManualPhaseOffset: function (deltaSec, nowAudioSec) {
+        if (workerReady && worker) worker.postMessage({ type: "notifyManualPhaseOffset", deltaSec: deltaSec, nowAudioSec: nowAudioSec });
+        else if (fallback) fallback.notifyManualPhaseOffset(deltaSec, nowAudioSec);
+      },
+      recordDrumEvent: function (audioTimeSec, energy, meta) {
+        if (workerReady && worker) worker.postMessage({ type: "recordDrumEvent", audioTimeSec: audioTimeSec, energy: energy, meta: meta });
+        else if (fallback) fallback.recordDrumEvent(audioTimeSec, energy, meta);
+      },
+      getVisualTelemetry: function () {
+        if (workerReady) {
+          if (!cachedTel) return null;
+          var p = cachedTel.musicPulse || 0;
+          cachedTel.musicPulse = p * 0.84 < 0.01 ? 0 : p * 0.84;
+          return cachedTel;
+        }
+        return fallback ? fallback.getVisualTelemetry() : null;
+      },
+      /* Returns true if chunk buffers were transferred away to the worker (caller must NOT recycle them). */
+      processChunk: function (chunk, refChunk, sr, nowAudio, myGen) {
+        if (workerReady && worker && chunk && chunk.buffer && chunk.buffer.byteLength > 0) {
+          var transfer = [chunk.buffer];
+          if (refChunk && refChunk.buffer && refChunk.buffer.byteLength > 0) transfer.push(refChunk.buffer);
+          worker.postMessage({
+            type: "chunk",
+            gen: myGen,
+            pcm: chunk,
+            ref: refChunk || null,
+            sampleRate: sr,
+            endTime: nowAudio,
+            engineState: {
+              isPlaying: Boolean(engine.isPlaying),
+              hasGroove: Boolean(engine.groove),
+              grooveId: engine.groove ? engine.groove.id : "",
+              bpm: engine.bpm,
+              exactBpm: engine.exactBpm || engine.bpm,
+              beatAnchorAudioSec: engine.getBeatAnchorSec ? engine.getBeatAnchorSec() : engine.nextNoteTime
+            }
+          }, transfer);
+          return true;
+        }
+        if (!fallback) return false;
+        if (refChunk && typeof fallback.pushStereoChunk === "function") {
+          fallback.pushStereoChunk(chunk, refChunk, sr, nowAudio);
+        } else {
+          fallback.pushMicChunk(chunk, sr, nowAudio);
+        }
+        var snap = fallback.evaluate(engine, nowAudio);
+        if (autoDynamicsEnabled) handleAutoDynamics(fallback.getVisualTelemetry());
+        if (snap) {
+          stageView.updateSyncPill(snap);
+          if (snap.bpmAdjusted) updateBpmDisplay();
+          if (snap.mode === "speaker-aec") calibrator.recordLiveSyncTau(snap.tauMs, snap.echoCorr);
+        }
+        return false;
+      }
+    };
+  }
+
+  var liveSync = createLiveSyncBridge();
   var selectedGroove = grooves[0];
   var currentMatches = [];
   var detectedStyle = null;
@@ -137,10 +288,195 @@
     }
   }
 
-  /* ---- Instantiate Stage View & Hardware Calibrator Modules ---- */
+  function recycleWorkletBuffers(bufs) {
+    if (!usingAudioWorklet || !micProcessor || !micProcessor.port || !bufs || !bufs.length) return;
+    var valid = [];
+    for (var i = 0; i < bufs.length; i += 1) {
+      if (bufs[i] && bufs[i].byteLength === 2048) valid.push(bufs[i]);
+    }
+    if (!valid.length) return;
+    try { micProcessor.port.postMessage({ recycle: valid }, valid); } catch (_) {}
+  }
+
+  /* Opt-in Auto-Dynamics: lifts into Chorus on sustained loud strums, drops to Verse on soft passages, pauses on stops */
+  function handleAutoDynamics(tel) {
+    if (!autoDynamicsEnabled || !tel || !engine.isPlaying || !isLiveFollowing) return;
+    if (tel.mode !== "speaker-aec" && tel.mode !== "clean") return;
+    var nowMs = Date.now();
+    var barSec = engine.getStepDurationSec() * ((selectedGroove && selectedGroove.steps) || 16);
+    var stopThreshSec = Math.max(1.8, barSec * 1.1);
+
+    if (tel.hadMusic && tel.silentSec >= stopThreshSec) {
+      if (!engine.breakMuted) {
+        engine.setBreakMute(true);
+        stageView.updateHud();
+        stageView.ensureLoop();
+      }
+      dynLoudSinceMs = 0;
+      dynQuietSinceMs = 0;
+      return;
+    }
+    if (engine.breakMuted && tel.musicRms >= 0.0038) {
+      engine.setBreakMute(false);
+      stageView.updateHud();
+      stageView.ensureLoop();
+    }
+    if (nowMs < dynManualHoldUntil || !tel.baselineRms || tel.baselineRms < 0.001) return;
+
+    var ratio = tel.musicRms / tel.baselineRms;
+    if (ratio >= 1.65 && tel.musicRms >= 0.006 && engine.section !== "chorus") {
+      if (!dynLoudSinceMs) dynLoudSinceMs = nowMs;
+      if (nowMs - dynLoudSinceMs >= 2200) {
+        dynLoudSinceMs = 0;
+        engine.queueFill();
+        setSectionUI("chorus", false);
+      }
+      dynQuietSinceMs = 0;
+    } else if (ratio <= 0.62 && tel.musicRms >= 0.002 && engine.section !== "verse") {
+      if (!dynQuietSinceMs) dynQuietSinceMs = nowMs;
+      if (nowMs - dynQuietSinceMs >= 2800) {
+        dynQuietSinceMs = 0;
+        setSectionUI("verse", false);
+      }
+      dynLoudSinceMs = 0;
+    } else {
+      dynLoudSinceMs = 0;
+      dynQuietSinceMs = 0;
+    }
+  }
+
+  function captureJamSnapshot() {
+    return {
+      grooveId: selectedGroove ? selectedGroove.id : (grooves[0] && grooves[0].id),
+      bpm: engine.bpm,
+      kit: engine.kit,
+      volume: engine.userVolume,
+      topper: Boolean(engine.topperMode),
+      autoFill: Boolean(engine.autoFillEnabled),
+      countIn: Boolean(engine.countInEnabled),
+      liveSync: Boolean(liveSyncEnabled),
+      autoDynamics: Boolean(autoDynamicsEnabled),
+      section: engine.section === "chorus" ? "chorus" : "verse",
+      lang: currentLang,
+      swing: engine.userSwing,
+      room: engine.roomScale,
+      voiceMix: {
+        gains: Object.assign({}, engine.voiceGains || {}),
+        mutes: Object.assign({}, engine.voiceMutes || {})
+      },
+      stepOverrides: Object.assign({}, engine.stepOverrides || {})
+    };
+  }
+
+  function scheduleSaveState() {
+    if (isRestoringState || !STORAGE.saveLastState) return;
+    if (saveStateTimer) window.clearTimeout(saveStateTimer);
+    saveStateTimer = window.setTimeout(function () {
+      saveStateTimer = 0;
+      STORAGE.saveLastState(captureJamSnapshot());
+    }, 320);
+  }
+
+  function syncStudioTrayUI() {
+    var lanes = ["kick", "snare", "hat", "rim"];
+    for (var i = 0; i < lanes.length; i += 1) {
+      var ln = lanes[i];
+      var sl = document.querySelector('[data-gain-lane="' + ln + '"]');
+      if (sl && engine.voiceGains) sl.value = String(Math.round((engine.voiceGains[ln] !== undefined ? engine.voiceGains[ln] : 1) * 100));
+      var mb = document.querySelector('[data-mute-lane="' + ln + '"]');
+      if (mb && engine.voiceMutes) {
+        var muted = Boolean(engine.voiceMutes[ln]);
+        mb.classList.toggle("is-muted", muted);
+        mb.setAttribute("aria-pressed", muted ? "true" : "false");
+      }
+    }
+    var effSwing = (typeof engine.userSwing === "number" && isFinite(engine.userSwing))
+      ? engine.userSwing
+      : ((selectedGroove && selectedGroove.swing) || 0);
+    var swSl = document.getElementById("mix-swing");
+    var swVal = document.getElementById("mix-swing-val");
+    if (swSl) swSl.value = String(Math.round(effSwing * 100));
+    if (swVal) swVal.textContent = Math.round(effSwing * 100) + "%";
+    var rmSl = document.getElementById("mix-room");
+    var rmVal = document.getElementById("mix-room-val");
+    var rmPct = Math.round((typeof engine.roomScale === "number" ? engine.roomScale : 1) * 100);
+    if (rmSl) rmSl.value = String(rmPct);
+    if (rmVal) rmVal.textContent = rmPct + "%";
+  }
+
+  function applyJamSnapshot(snap) {
+    if (!snap) return;
+    isRestoringState = true;
+    try {
+      if (typeof snap.bpm === "number" && isFinite(snap.bpm)) engine.setBpm(snap.bpm, { foldOctave: false });
+      if (snap.grooveId) {
+        for (var i = 0; i < grooves.length; i += 1) {
+          if (grooves[i].id === snap.grooveId) {
+            selectGroove(grooves[i], false);
+            break;
+          }
+        }
+      }
+      if (snap.kit) setKitUI(snap.kit, false);
+      if (typeof snap.volume === "number" && isFinite(snap.volume)) {
+        engine.setVolume(snap.volume);
+        var vs = document.getElementById("drum-vol");
+        var vr = document.getElementById("vol-readout");
+        var pct = Math.round(snap.volume * 100);
+        if (vs) vs.value = String(pct);
+        if (vr) vr.textContent = pct + "%";
+      }
+      if (typeof snap.topper === "boolean") setTopperUI(snap.topper, false);
+      if (typeof snap.autoFill === "boolean") setAutoFillUI(snap.autoFill, false);
+      if (typeof snap.countIn === "boolean") {
+        engine.setCountIn(snap.countIn);
+        var cb = document.getElementById("btn-countin");
+        if (cb) { cb.classList.toggle("is-active", snap.countIn); cb.setAttribute("aria-pressed", snap.countIn ? "true" : "false"); }
+      }
+      if (typeof snap.liveSync === "boolean") {
+        liveSyncEnabled = snap.liveSync;
+        var lb = document.getElementById("btn-live-sync");
+        if (lb) { lb.classList.toggle("is-active", liveSyncEnabled); lb.setAttribute("aria-pressed", liveSyncEnabled ? "true" : "false"); }
+      }
+      if (typeof snap.autoDynamics === "boolean") {
+        autoDynamicsEnabled = snap.autoDynamics;
+        var ab = document.getElementById("btn-autodym");
+        if (ab) { ab.classList.toggle("is-active", autoDynamicsEnabled); ab.setAttribute("aria-pressed", autoDynamicsEnabled ? "true" : "false"); }
+      }
+      if (snap.section === "chorus" || snap.section === "verse") setSectionUI(snap.section, false);
+      if (snap.swing !== undefined && snap.swing !== null) engine.setSwing(snap.swing);
+      if (typeof snap.room === "number" && isFinite(snap.room)) engine.setRoomAmount(snap.room);
+      if (snap.voiceMix) {
+        var lanes = ["kick", "snare", "hat", "rim"];
+        for (var li = 0; li < lanes.length; li += 1) {
+          var ln = lanes[li];
+          if (snap.voiceMix.gains && typeof snap.voiceMix.gains[ln] === "number") engine.setVoiceGain(ln, snap.voiceMix.gains[ln]);
+          if (snap.voiceMix.mutes && typeof snap.voiceMix.mutes[ln] === "boolean") engine.setVoiceMute(ln, snap.voiceMix.mutes[ln]);
+        }
+      }
+      if (snap.stepOverrides && typeof snap.stepOverrides === "object") {
+        engine.stepOverrides = STORAGE.sanitizeOverrides ? STORAGE.sanitizeOverrides(snap.stepOverrides, grooves) : Object.assign({}, snap.stepOverrides);
+      }
+      syncStudioTrayUI();
+      updateBpmDisplay();
+      stageView.updateHud();
+      stageView.ensureLoop();
+      if (backingTrack) backingTrack.updateBpmSync();
+    } finally {
+      isRestoringState = false;
+    }
+  }
+
+  /* ---- Instantiate Stage View, Calibrator, Backing Track, Setlist & Exporter ---- */
+  var backingTrack = null;
+  var setlist = null;
+  var exporter = null;
+
   var stageView = window.PocketStageView.create({
     engine: engine,
     liveSync: liveSync,
+    getTelemetry: function () { return liveSync ? liveSync.getVisualTelemetry() : null; },
+    onStepEdited: function () { scheduleSaveState(); },
     i18n: I18N,
     getLang: function () { return currentLang; },
     t: t,
@@ -150,6 +486,36 @@
     isLiveFollowing: function () { return isLiveFollowing; },
     liveWaveData: liveWaveData
   });
+
+  if (window.PocketBackingTrack) {
+    backingTrack = window.PocketBackingTrack.create({
+      engine: engine,
+      getLang: function () { return currentLang; },
+      onTrackChanged: function () { stageView.ensureLoop(); }
+    });
+  }
+  if (window.PocketSetlist) {
+    setlist = window.PocketSetlist.create({
+      getSnapshot: captureJamSnapshot,
+      applySnapshot: function (snap) { applyJamSnapshot(snap); scheduleSaveState(); },
+      getGrooves: function () { return grooves; },
+      getLang: function () { return currentLang; },
+      i18n: I18N,
+      t: t,
+      setStatus: setStatus
+    });
+  }
+  if (window.PocketExport) {
+    exporter = window.PocketExport.create({
+      engine: engine,
+      getGroove: function () { return selectedGroove; },
+      getMicNode: function () { return micPreampNode; },
+      getBackingNode: function () { return backingTrack ? backingTrack.getOutputNode() : null; },
+      getLang: function () { return currentLang; },
+      t: t,
+      setStatus: setStatus
+    });
+  }
 
   var calibrator = window.PocketCalibrator.create({
     engine: engine,
@@ -233,6 +599,7 @@
     streamSession = null;
     calibrator.resetSessionSamples();
     document.body.classList.remove("is-listening");
+    if (engine && engine.breakMuted) engine.setBreakMute(false);
     if (liveSync) liveSync.reset();
 
     setAudioSessionType("playback");
@@ -373,6 +740,9 @@
       flipBtn.textContent = selectedGroove.steps === 16 ? t("flipPhaseBtn") : t("flipPhaseTriple");
     }
     stageView.state.stepDurMs = Math.max(45, engine.getStepDurationSec() * 1000);
+    if (backingTrack) backingTrack.updateBpmSync();
+    updateTrainerUI();
+    scheduleSaveState();
   }
 
   function setPlayUI(playing) {
@@ -407,9 +777,11 @@
       engine.previewVoice("snare").catch(function () {});
       stageView.spawnRipple(0.5, 0.64, 0.8, I18N.getKitRgb(engine.kit));
     }
+    scheduleSaveState();
   }
 
-  function setSectionUI(section) {
+  function setSectionUI(section, isUserAction) {
+    if (isUserAction !== false && !isRestoringState) dynManualHoldUntil = Date.now() + 8000;
     engine.setSection(section);
     var pads = document.querySelectorAll("[data-section]");
     for (var i = 0; i < pads.length; i += 1) {
@@ -419,6 +791,7 @@
     }
     stageView.updateHud();
     stageView.ensureLoop();
+    scheduleSaveState();
   }
 
   function setTopperUI(enabled, announce) {
@@ -436,6 +809,7 @@
       if (!wfAec) liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
     }
     if (announce) setStatus(t(engine.topperMode ? "statusTopperOn" : "statusTopperOff"));
+    scheduleSaveState();
   }
 
   function setAutoFillUI(enabled, announce) {
@@ -447,6 +821,7 @@
     }
     stageView.updateHud();
     if (announce) setStatus(t(engine.autoFillEnabled ? "statusAutoFillOn" : "statusAutoFillOff"));
+    scheduleSaveState();
   }
 
   function buildDnaStrip(groove) {
@@ -473,7 +848,12 @@
     stageView.updateHud();
     renderMatchCards();
     renderCrateGrid();
+    if (!isRestoringState) {
+      engine.setSwing(null);
+      syncStudioTrayUI();
+    }
     stageView.ensureLoop();
+    scheduleSaveState();
   }
 
   function renderMatchCards() {
@@ -842,6 +1222,8 @@
     }
     calibrator.cancelTapCalibration(false);
     calibrator.cancelPingCalibration();
+    if (backingTrack) backingTrack.stop(false);
+    if (typeof ensureExtraSeedsLoaded === "function") ensureExtraSeedsLoaded();
     if (isLiveFollowing) cleanupMic();
     speechRetryCount = 0;
     hideAbstainCard();
@@ -941,21 +1323,11 @@
             liveClipStreak = 0;
           }
 
-          if (refChunk && typeof liveSync.pushStereoChunk === "function") {
-            liveSync.pushStereoChunk(chunk, refChunk, captureSampleRate, nowAudio);
-          } else {
-            liveSync.pushMicChunk(chunk, captureSampleRate, nowAudio);
-          }
-          var snap = liveSync.evaluate(engine, nowAudio);
-          if (snap) {
-            stageView.updateSyncPill(snap);
-            if (snap.bpmAdjusted) updateBpmDisplay();
-            if (snap.mode === "speaker-aec") calibrator.recordLiveSyncTau(snap.tauMs, snap.echoCorr);
-          }
-          return;
+          var transferred = liveSync.processChunk(chunk, refChunk, captureSampleRate, nowAudio, myMicGen);
+          return transferred;
         }
 
-        if (!isListening || !streamSession) return;
+        if (!isListening || !streamSession) return false;
         lastChunkPerfMs = performance.now();
 
         if (micPreampNode && engine.ctx && (lastChunkPerfMs - lastAgcPerfMs) >= AUDIO_CFG.preampTickMs) {
@@ -1020,8 +1392,17 @@
         micProcessor.port.onmessage = function (ev) {
           var d = ev && ev.data;
           if (!d) return;
-          if (d.pcm) handleMicChunk(d.pcm, d.ref || null, d.endTime);
-          else handleMicChunk(d, null, null);
+          if (d.pcm) {
+            var transferred = handleMicChunk(d.pcm, d.ref || null, d.endTime);
+            if (!transferred) {
+              var back = [d.pcm.buffer];
+              if (d.ref && d.ref.buffer) back.push(d.ref.buffer);
+              recycleWorkletBuffers(back);
+            }
+          } else {
+            handleMicChunk(d, null, null);
+            if (d.buffer) recycleWorkletBuffers([d.buffer]);
+          }
         };
       } else {
         micProcessor = engine.ctx.createScriptProcessor(4096, 1, 1);
@@ -1094,7 +1475,7 @@
   function shareCurrentJam() {
     var gName = (selectedGroove && selectedGroove.name && selectedGroove.name[currentLang]) || "Groove";
     var kName = I18N.getKitLabel(engine.kit, currentLang);
-    var url = "https://ohwhatif.com/nodrummer/";
+    var url = STORAGE.buildShareUrl ? STORAGE.buildShareUrl(captureJamSnapshot()) : "https://ohwhatif.com/nodrummer/";
     var text = currentLang === "en"
       ? ("Jamming with Pocket Drummer: " + engine.bpm + " BPM · " + gName + " (" + kName + (engine.topperMode ? " · Topper" : "") + ") 🥁 " + url)
       : ("我用《Pocket Drummer》配出這組鼓點：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 加味模式" : "") + "）🥁 " + url);
@@ -1137,7 +1518,13 @@
     updateBpmDisplay();
     updateEngineStatusUI();
     calibrator.updateUI();
+    if (backingTrack) backingTrack.updateUI();
+    if (setlist) setlist.render();
+    if (exporter) exporter.updateRecUI();
+    var slIn = document.getElementById("setlist-name-input");
+    if (slIn) slIn.placeholder = currentLang === "en" ? "Song name (blank = auto)…" : "輸入歌名（留空自動命名）…";
     if (pendingAbstainResult) showAbstainCard(pendingAbstainResult);
+    scheduleSaveState();
   }
 
   /* ---- Local Audio File Import (Zero Upload) ---- */
@@ -1147,6 +1534,8 @@
     hideAbstainCard();
     calibrator.cancelTapCalibration(false);
     calibrator.cancelPingCalibration();
+    if (backingTrack) backingTrack.stop(false);
+    if (typeof ensureExtraSeedsLoaded === "function") ensureExtraSeedsLoaded();
     if (isListening || isLiveFollowing || isStartingMic) cleanupMic();
     if (engine.isPlaying) {
       engine.stop();
@@ -1202,9 +1591,18 @@
           setStatus(t(pass1Tier === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
             name: f.name, bpm: engine.bpm, meter: res.analysis.meter, rel: pass1Rel, ms: elapsedMs
           }));
+          var clipOffsetSec = startIdx / sr;
+          var dbSec = (res.analysis && typeof res.analysis.downbeatSec === "number" && isFinite(res.analysis.downbeatSec))
+            ? res.analysis.downbeatSec
+            : 0;
+          var anchorSec = Math.max(0, clipOffsetSec + dbSec);
+          if (backingTrack) backingTrack.load(audioBuf, f.name, engine.exactBpm || engine.bpm, anchorSec);
           setAudioSessionType("playback");
           engine.start(0.05, { allowCountIn: false }).then(function () {
             bindAudioContextResilience();
+            if (backingTrack && backingTrack.hasTrack()) {
+              backingTrack.startAt(engine.ctx.currentTime + 0.05, anchorSec);
+            }
             setPlayUI(true);
           });
         }
@@ -1234,11 +1632,19 @@
                 setStatus(t(tier28 === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
                   name: f.name + " · " + pass2Tag, bpm: engine.bpm, meter: a28.meter, rel: rel28, ms: Math.round(performance.now() - t0)
                 }));
-                engine.start(0.05, { allowCountIn: false }).then(function () { setPlayUI(true); });
+                var db28 = (typeof a28.downbeatSec === "number" && isFinite(a28.downbeatSec)) ? a28.downbeatSec : 0;
+                if (backingTrack) backingTrack.load(audioBuf, f.name, engine.exactBpm || engine.bpm, db28);
+                engine.start(0.05, { allowCountIn: false }).then(function () {
+                  if (backingTrack && backingTrack.hasTrack()) {
+                    backingTrack.startAt(engine.ctx.currentTime + 0.05, db28);
+                  }
+                  setPlayUI(true);
+                });
                 return;
               }
               if (tier28 === "low") {
                 engine.stop();
+                if (backingTrack) backingTrack.stop(false);
                 setPlayUI(false);
                 showAbstainCard(res28);
                 return;
@@ -1248,6 +1654,7 @@
               detectedStyle = a28.style || detectedStyle;
               updateTopperHint();
               engine.setBpm(a28.rawBpm || a28.bpm, { foldOctave: true });
+              if (backingTrack && backingTrack.hasTrack()) backingTrack.setBaseBpm(engine.exactBpm || engine.bpm);
               var bpmChanged = Math.abs(engine.bpm - prevBpm28) >= 1;
               var meterChanged = selectedGroove && a28.meter !== selectedGroove.meter;
               if (bpmChanged || meterChanged) {
@@ -1279,11 +1686,71 @@
     engine.onHitCallback = function (audioTimeSec, energy, meta) {
       if (isLiveFollowing && liveSync) liveSync.recordDrumEvent(audioTimeSec, energy, meta);
     };
+    engine.onBarCallback = function () {
+      if (!trainerActive || !engine.isPlaying) return;
+      trainerBarAccum += 1;
+      if (trainerBarAccum < trainerEveryBars) return;
+      trainerBarAccum = 0;
+      var cur = engine.bpm;
+      if (cur === trainerTargetBpm) {
+        trainerActive = false;
+        updateTrainerUI();
+        setStatus(t("statusTrainerDone", { bpm: cur }));
+        return;
+      }
+      var dir = trainerTargetBpm > cur ? 1 : -1;
+      var next = cur + dir * trainerStepBpm;
+      if ((dir > 0 && next >= trainerTargetBpm) || (dir < 0 && next <= trainerTargetBpm)) {
+        next = trainerTargetBpm;
+        trainerActive = false;
+      }
+      engine.setBpm(next, { foldOctave: false });
+      updateBpmDisplay();
+      updateTrainerUI();
+      setStatus(trainerActive ? t("statusTrainerStep", { bpm: engine.bpm }) : t("statusTrainerDone", { bpm: engine.bpm }));
+    };
+    engine.onOutroDoneCallback = function () {
+      if (backingTrack) backingTrack.stop(true);
+      if (isLiveFollowing) cleanupMic();
+      setPlayUI(false);
+      stageView.updateSyncPill(null);
+      setStatus(t("statusOutroDone"));
+    };
 
     selectGroove(grooves[0], true);
-    applyLang(I18N.detectLang());
+    var urlLang = "";
+    try { urlLang = (new URLSearchParams(window.location.search).get("lang") || "").toLowerCase(); } catch (_) {}
+    var sharedSnap = STORAGE.parseShareUrl ? STORAGE.parseShareUrl(window.location.search, grooves) : null;
+    var savedSnap = (!sharedSnap && STORAGE.loadLastState) ? STORAGE.loadLastState(grooves) : null;
+    var initLang = urlLang ? I18N.detectLang() : ((savedSnap && savedSnap.lang) ? savedSnap.lang : I18N.detectLang());
+    isRestoringState = true;
+    applyLang(initLang);
+    isRestoringState = false;
+    if (sharedSnap) {
+      applyJamSnapshot(sharedSnap);
+      var sgName = (selectedGroove && selectedGroove.name && selectedGroove.name[currentLang]) || "";
+      setStatus(t("statusShareLoaded", { bpm: engine.bpm, groove: sgName }));
+    } else if (savedSnap) {
+      applyJamSnapshot(savedSnap);
+    } else {
+      syncStudioTrayUI();
+    }
+    if (backingTrack) backingTrack.bindUI();
+    if (setlist) setlist.bindUI();
+    if (exporter) exporter.bindUI();
     stageView.bindCanvasInteraction();
     stageView.ensureLoop();
+
+    /* Register Offline-First Service Worker (delayed 400ms so it never competes with WASM boot) */
+    if ("serviceWorker" in navigator && window.location && (window.location.protocol === "https:" || window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")) {
+      var skipSw = false;
+      try { skipSw = window.location.search.indexOf("nosw=1") !== -1; } catch (_) {}
+      if (!skipSw) {
+        window.setTimeout(function () {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        }, 400);
+      }
+    }
 
     window.addEventListener("resize", stageView.ensureLoop);
     document.addEventListener("visibilitychange", function () {
@@ -1303,6 +1770,7 @@
         engine.clearStepOverrides();
         stageView.updateHud();
         stageView.ensureLoop();
+        scheduleSaveState();
       });
     }
 
@@ -1339,21 +1807,29 @@
     if (window.PocketBeatThis && window.PocketBeatThis.onStatusChange) {
       window.PocketBeatThis.onStatusChange(updateEngineStatusUI);
     }
+    function triggerExtraSeeds() {
+      if (extraSeedsRequested || !window.PocketBeatThis || !window.PocketBeatThis.loadEnsembleUrls) return;
+      extraSeedsRequested = true;
+      var lowMem = (typeof navigator !== "undefined" && navigator.deviceMemory && navigator.deviceMemory <= 4);
+      var extraSeeds = lowMem
+        ? ["./models/beat-this-small1-int8.onnx"]
+        : ["./models/beat-this-small1-int8.onnx", "./models/beat-this-small2-int8.onnx"];
+      window.PocketBeatThis.loadEnsembleUrls(extraSeeds, {
+        shouldPause: function () { return isListening || isStartingMic || isRefining; }
+      });
+    }
+    ensureExtraSeedsLoaded = triggerExtraSeeds;
+
     if (window.PocketBeatThis && window.PocketBeatThis.loadFromUrl) {
       window.PocketBeatThis.loadFromUrl("./models/beat-this-small0-int8.onnx", {
         wasmPaths: "./vendor/",
+        workerUrl: NEURAL_WORKER_URL,
         modelName: "beat-this-small0-int8"
       }).then(function (ok) {
-        if (ok && window.PocketBeatThis.loadEnsembleUrls) {
-          var lowMem = (typeof navigator !== "undefined" && navigator.deviceMemory && navigator.deviceMemory <= 4);
-          var extraSeeds = lowMem
-            ? ["./models/beat-this-small1-int8.onnx"]
-            : ["./models/beat-this-small1-int8.onnx", "./models/beat-this-small2-int8.onnx"];
-          setTimeout(function () {
-            window.PocketBeatThis.loadEnsembleUrls(extraSeeds, {
-              shouldPause: function () { return isListening || isStartingMic || isRefining; }
-            });
-          }, 1200);
+        if (!ok) return;
+        var saveData = Boolean(navigator && navigator.connection && navigator.connection.saveData);
+        if (!saveData) {
+          setTimeout(triggerExtraSeeds, 1200);
         }
       });
     }
@@ -1439,14 +1915,20 @@
       if (engine.isPlaying) {
         refineGen += 1;
         engine.stop();
+        if (backingTrack) backingTrack.stop(false);
         if (isLiveFollowing) cleanupMic();
         setPlayUI(false);
         stageView.updateSyncPill(null);
       } else {
         stopActiveListeningOrCal();
+        trainerBarAccum = 0;
         if (!isLiveFollowing) setAudioSessionType("playback");
-        engine.start(0.04, { allowCountIn: true }).then(function () {
+        var useCountIn = !(backingTrack && backingTrack.hasTrack()) && engine.countInEnabled;
+        engine.start(0.04, { allowCountIn: useCountIn }).then(function () {
           bindAudioContextResilience();
+          if (backingTrack && backingTrack.hasTrack()) {
+            backingTrack.startAt(engine.ctx.currentTime + 0.04);
+          }
           setPlayUI(true);
         });
       }
@@ -1460,6 +1942,7 @@
         liveSyncBtn.classList.toggle("is-active", liveSyncEnabled);
         liveSyncBtn.setAttribute("aria-pressed", liveSyncEnabled ? "true" : "false");
         if (!liveSyncEnabled && isLiveFollowing) cleanupMic();
+        scheduleSaveState();
         setStatus(liveSyncEnabled
           ? (currentLang === "en" ? "Full-duplex Live Sync ON: auto-cancels drum echo and tracks live music." : "已開啟動態跟拍：播鼓時會自動消除自身鼓聲回音並持續同步原曲拍點。")
           : (currentLang === "en" ? "Clean-Lock Mode ON: closes mic after lock for full speaker volume & steady tempo." : "已切為純淨鎖拍：鎖定後自動關閉麥克風，釋放全音量喇叭並維持穩定定速。"));
@@ -1476,20 +1959,22 @@
         engine.setCountIn(next);
         countInBtn.classList.toggle("is-active", next);
         countInBtn.setAttribute("aria-pressed", next ? "true" : "false");
+        scheduleSaveState();
       });
     }
     var meterBtn = document.getElementById("btn-meter");
     if (meterBtn) {
       meterBtn.addEventListener("click", function () {
         refineGen += 1;
-        var wantTriple = !selectedGroove || selectedGroove.meter === "4/4";
-        var targetMeter = wantTriple ? "3/4" : "4/4";
+        var cycle = ["4/4", "3/4", "6/8", "5/4", "7/8"];
+        var curMeter = (selectedGroove && selectedGroove.meter) || "4/4";
+        var nextIdx = (cycle.indexOf(curMeter) + 1) % cycle.length;
+        var targetMeter = cycle[nextIdx];
         var curBpm = engine.bpm;
-        var pool = grooves.filter(function (g) { return wantTriple ? (g.meter === "3/4" || g.meter === "6/8") : g.meter === "4/4"; });
+        var pool = grooves.filter(function (g) { return g.meter === targetMeter; });
         pool.sort(function (a, b) {
           var midA = 0.5 * (a.bpmRange[0] + a.bpmRange[1]), midB = 0.5 * (b.bpmRange[0] + b.bpmRange[1]);
-          var penA = (wantTriple && a.meter === "3/4") ? -12 : 0, penB = (wantTriple && b.meter === "3/4") ? -12 : 0;
-          return (Math.abs(curBpm - midA) + penA) - (Math.abs(curBpm - midB) + penB);
+          return Math.abs(curBpm - midA) - Math.abs(curBpm - midB);
         });
         var top3 = [];
         for (var pi = 0; pi < pool.length && top3.length < 3; pi += 1) top3.push({ groove: pool[pi], score: 1 - pi * 0.08 });
@@ -1596,6 +2081,7 @@
         var pct = Math.max(15, Math.min(100, Number(volSlider.value) || 78));
         engine.setVolume(pct / 100);
         if (volReadout) volReadout.textContent = pct + "%";
+        scheduleSaveState();
         if (isLiveFollowing && liveSync && engine.ctx) {
           var wfAec = typeof liveSync.isWaveformAecActive === "function" && liveSync.isWaveformAecActive();
           if (!wfAec) liveSync.notifyExternalReset(engine.ctx.currentTime, { clearEchoGain: true });
@@ -1613,9 +2099,127 @@
         }
       });
     }
+    /* Auto-Dynamics Toggle */
+    var autoDynBtn = document.getElementById("btn-autodym");
+    if (autoDynBtn) {
+      autoDynBtn.addEventListener("click", function () {
+        autoDynamicsEnabled = !autoDynamicsEnabled;
+        autoDynBtn.classList.toggle("is-active", autoDynamicsEnabled);
+        autoDynBtn.setAttribute("aria-pressed", autoDynamicsEnabled ? "true" : "false");
+        if (!autoDynamicsEnabled && engine.breakMuted) {
+          engine.setBreakMute(false);
+          stageView.updateHud();
+        }
+        setStatus(t(autoDynamicsEnabled ? "statusAutoDynOn" : "statusAutoDynOff"));
+        scheduleSaveState();
+      });
+    }
+
+    /* Studio Mixer, Speed Trainer & Export Drawer */
+    var studioBtn = document.getElementById("btn-studio-drawer");
+    var studioTray = document.getElementById("studio-tray");
+    if (studioBtn && studioTray) {
+      studioBtn.addEventListener("click", function () {
+        var opening = studioTray.hidden;
+        studioTray.hidden = !opening;
+        studioBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+        if (opening) syncStudioTrayUI();
+      });
+    }
+    var gainSliders = document.querySelectorAll("[data-gain-lane]");
+    for (var gs = 0; gs < gainSliders.length; gs += 1) {
+      gainSliders[gs].addEventListener("input", function (ev) {
+        var ln = ev.currentTarget.getAttribute("data-gain-lane");
+        engine.setVoiceGain(ln, (Number(ev.currentTarget.value) || 0) / 100);
+        scheduleSaveState();
+      });
+    }
+    var muteBtns = document.querySelectorAll("[data-mute-lane]");
+    for (var mb = 0; mb < muteBtns.length; mb += 1) {
+      muteBtns[mb].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var ln = btn.getAttribute("data-mute-lane");
+        var next = !(engine.voiceMutes && engine.voiceMutes[ln]);
+        engine.setVoiceMute(ln, next);
+        btn.classList.toggle("is-muted", next);
+        btn.setAttribute("aria-pressed", next ? "true" : "false");
+        stageView.ensureLoop();
+        scheduleSaveState();
+      });
+    }
+    var swSl = document.getElementById("mix-swing");
+    var swVal = document.getElementById("mix-swing-val");
+    if (swSl) {
+      swSl.addEventListener("input", function () {
+        var pct = Math.max(0, Math.min(45, Number(swSl.value) || 0));
+        engine.setSwing(pct / 100);
+        if (swVal) swVal.textContent = pct + "%";
+        scheduleSaveState();
+      });
+    }
+    var rmSl = document.getElementById("mix-room");
+    var rmVal = document.getElementById("mix-room-val");
+    if (rmSl) {
+      rmSl.addEventListener("input", function () {
+        var pct = Math.max(0, Math.min(160, Number(rmSl.value) || 0));
+        engine.setRoomAmount(pct / 100);
+        if (rmVal) rmVal.textContent = pct + "%";
+        scheduleSaveState();
+      });
+    }
+    var mixResetBtn = document.getElementById("btn-mix-reset");
+    if (mixResetBtn) {
+      mixResetBtn.addEventListener("click", function () {
+        var lanes = ["kick", "snare", "hat", "rim"];
+        for (var i = 0; i < lanes.length; i += 1) {
+          engine.setVoiceGain(lanes[i], 1.0);
+          engine.setVoiceMute(lanes[i], false);
+        }
+        engine.setSwing(null);
+        engine.setRoomAmount(1.0);
+        syncStudioTrayUI();
+        stageView.ensureLoop();
+        scheduleSaveState();
+      });
+    }
+
+    updateTrainerUI = function () {
+      var tb = document.getElementById("btn-trainer-toggle");
+      var sl = document.getElementById("studio-drawer-label");
+      if (tb) {
+        tb.classList.toggle("is-active", trainerActive);
+        tb.setAttribute("aria-pressed", trainerActive ? "true" : "false");
+        tb.textContent = trainerActive
+          ? ((currentLang === "en" ? "On → " : "練速 → ") + trainerTargetBpm)
+          : t("trainerToggle");
+      }
+      if (sl) {
+        sl.textContent = trainerActive
+          ? ((currentLang === "en" ? "Train " : "練速 ") + engine.bpm + "→" + trainerTargetBpm)
+          : t("studioDrawerBtn");
+      }
+    }
+    var trToggle = document.getElementById("btn-trainer-toggle");
+    var trTarget = document.getElementById("trainer-target");
+    var trBars = document.getElementById("trainer-bars");
+    var trStep = document.getElementById("trainer-step");
+    if (trTarget) trTarget.addEventListener("change", function () { trainerTargetBpm = Math.max(50, Math.min(200, Number(trTarget.value) || 120)); trTarget.value = String(trainerTargetBpm); updateTrainerUI(); });
+    if (trBars) trBars.addEventListener("change", function () { trainerEveryBars = Math.max(1, Math.min(32, Number(trBars.value) || 4)); });
+    if (trStep) trStep.addEventListener("change", function () { trainerStepBpm = Math.max(1, Math.min(20, Number(trStep.value) || 2)); });
+    if (trToggle) {
+      trToggle.addEventListener("click", function () {
+        trainerActive = !trainerActive;
+        trainerBarAccum = 0;
+        if (trTarget) trainerTargetBpm = Math.max(50, Math.min(200, Number(trTarget.value) || 120));
+        if (trBars) trainerEveryBars = Math.max(1, Math.min(32, Number(trBars.value) || 4));
+        if (trStep) trainerStepBpm = Math.max(1, Math.min(20, Number(trStep.value) || 2));
+        updateTrainerUI();
+      });
+    }
+
     var secPads = document.querySelectorAll("[data-section]");
     for (var s = 0; s < secPads.length; s += 1) {
-      secPads[s].addEventListener("click", function (ev) { setSectionUI(ev.currentTarget.getAttribute("data-section")); });
+      secPads[s].addEventListener("click", function (ev) { setSectionUI(ev.currentTarget.getAttribute("data-section"), true); });
     }
     document.getElementById("pad-fill").addEventListener("click", function () {
       if (!engine.isPlaying) {
@@ -1631,12 +2235,25 @@
         document.getElementById("pad-fill").classList.add("is-armed");
       }
     });
+    var outroPad = document.getElementById("pad-outro");
+    if (outroPad) {
+      outroPad.addEventListener("click", function () {
+        if (!engine.isPlaying) return;
+        if (engine.queueOutro()) {
+          outroPad.classList.add("is-armed");
+          setStatus(t("statusOutroArmed"));
+        }
+      });
+    }
 
-    /* Keyboard Shortcuts */
+    /* Keyboard & Bluetooth Foot-Pedal Shortcuts (AirTurn / PageFlip / Donner) */
     window.addEventListener("keydown", function (ev) {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       var tag = ev.target && ev.target.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      var inType = (ev.target && ev.target.type) ? String(ev.target.type).toLowerCase() : "";
+      if (tag === "TEXTAREA" || tag === "SELECT") return;
+      if (tag === "INPUT" && inType !== "range") return;
+      if (tag === "INPUT" && inType === "range" && (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "ArrowUp" || ev.key === "ArrowDown")) return;
 
       if (ev.code === "Space") {
         ev.preventDefault();
@@ -1662,6 +2279,15 @@
         setSectionUI("chorus");
       } else if (ev.key === "f" || ev.key === "F") {
         document.getElementById("pad-fill").click();
+      } else if (ev.key === "e" || ev.key === "E") {
+        if (outroPad) outroPad.click();
+      } else if (ev.key === "PageUp" || ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        setSectionUI(engine.section === "chorus" ? "verse" : "chorus", true);
+      } else if (ev.key === "PageDown" || ev.key === "ArrowRight") {
+        ev.preventDefault();
+        if (engine.isPlaying) document.getElementById("pad-fill").click();
+        else document.getElementById("btn-play").click();
       }
     });
   }

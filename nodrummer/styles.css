@@ -467,17 +467,23 @@ input:focus-visible {
 
 .stage-tap-hint {
   position: absolute;
-  bottom: 9px;
-  right: 14px;
+  bottom: 5px;
+  left: 46px;
+  right: 12px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.62rem;
   color: rgba(244, 236, 224, 0.34);
   pointer-events: none;
   transition: opacity 300ms var(--ease);
 }
 
 body.is-playing .stage-tap-hint,
-body.is-listening .stage-tap-hint {
+body.is-listening .stage-tap-hint,
+.stage-viewport:has(.backing-bar:not([hidden])) .stage-tap-hint {
   opacity: 0;
 }
 
@@ -1699,8 +1705,8 @@ body.is-listening .stage-tap-hint {
 /* Sculpted MPC-Style Rubberized Performance Pads */
 .pad-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .live-pad {
@@ -2166,5 +2172,456 @@ body.is-listening .stage-tap-hint {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================================
+ * v29.0 Modular Additions — Recorder, Setlist, Backing Bar, Studio Tray, Outro
+ * ============================================================================ */
+.btn-rec-pill .rec-mini-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--coral);
+  opacity: 0.72;
+  transition: opacity 160ms var(--ease), box-shadow 160ms var(--ease), transform 160ms var(--ease);
+}
+
+.btn-rec-pill.is-recording {
+  color: #ffd7ce;
+  background: rgba(238, 116, 89, 0.2);
+  border-color: rgba(238, 116, 89, 0.55);
+  font-family: var(--font-mono);
+}
+
+.btn-rec-pill.is-recording .rec-mini-dot {
+  opacity: 1;
+  box-shadow: 0 0 8px rgba(238, 116, 89, 0.9);
+  animation: fillArmedPulse 0.7s var(--ease) infinite alternate;
+}
+
+.section-head-right,
+.mode-right-toggles {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.24);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.count-badge[hidden] { display: none; }
+
+/* Sync-Played Imported Backing Track Bar */
+.backing-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 8px;
+  border-radius: 13px;
+  background: rgba(11, 10, 9, 0.76);
+  border: 1px solid var(--line);
+}
+
+.backing-bar[hidden] { display: none; }
+
+.backing-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.backing-top {
+  flex-wrap: nowrap;
+}
+
+.backing-name {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 190px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.backing-seek {
+  flex: 1 1 120px;
+  min-width: 80px;
+  accent-color: var(--accent);
+  height: 4px;
+}
+
+.backing-time {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.backing-close {
+  padding: 2px 8px;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.backing-align {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.mini-slider-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-slider {
+  width: 78px;
+  accent-color: var(--accent);
+  height: 4px;
+}
+
+/* Setlist Drawer */
+.setlist-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setlist-input {
+  flex: 1 1 180px;
+  min-width: 140px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-recessed);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.84rem;
+}
+
+.setlist-input:focus {
+  outline: none;
+  border-color: rgba(var(--accent-rgb), 0.7);
+}
+
+.setlist-save-btn {
+  padding: 8px 14px;
+  font-size: 0.8rem;
+}
+
+.setlist-nav {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.setlist-nav[hidden] { display: none; }
+
+.setlist-empty {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.setlist-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.setlist-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: rgba(255, 250, 242, 0.03);
+  border: 1px solid var(--line);
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+}
+
+.setlist-item.is-active {
+  border-color: rgba(var(--accent-rgb), 0.52);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.setlist-item-main {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.setlist-num {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  flex-shrink: 0;
+}
+
+.setlist-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.setlist-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setlist-meta {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setlist-actions {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.setlist-act-btn {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(244, 236, 224, 0.16);
+  background: rgba(244, 236, 224, 0.06);
+  color: rgba(244, 236, 224, 0.78);
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.setlist-act-btn:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.setlist-act-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.setlist-act-btn.is-del:hover {
+  color: #ffb8a8;
+  border-color: rgba(238, 116, 89, 0.55);
+}
+
+/* Studio Mixer, Speed Trainer & Export Tray */
+.studio-tray {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: rgba(11, 10, 9, 0.76);
+  border: 1px solid var(--line);
+}
+
+.studio-tray[hidden] { display: none; }
+
+.studio-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.studio-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-col-title {
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+
+.mix-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 12px;
+}
+
+.mix-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mix-row .mini-slider {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 48px;
+}
+
+.mix-mute-btn {
+  appearance: none;
+  min-width: 44px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: rgba(244, 236, 224, 0.05);
+  color: var(--ink);
+  font-size: 0.72rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.mix-mute-btn.is-muted {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  background: rgba(11, 10, 9, 0.5);
+  border-color: rgba(238, 116, 89, 0.35);
+}
+
+.mix-lbl {
+  min-width: 44px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.mix-val {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+  min-width: 32px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.trainer-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.trainer-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trainer-num,
+.trainer-sel {
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.trainer-num { width: 58px; }
+
+.studio-export-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  margin-top: auto;
+}
+
+.studio-export-btns {
+  display: inline-flex;
+  gap: 7px;
+}
+
+/* Outro Pad */
+.live-pad-outro.is-armed {
+  border-color: rgba(238, 116, 89, 0.7);
+  background: linear-gradient(180deg, rgba(238, 116, 89, 0.22) 0%, rgba(28, 20, 19, 0.98) 100%);
+  animation: fillArmedPulse 0.65s var(--ease) infinite alternate;
+}
+
+.live-pad-outro.is-armed .pad-led {
+  background: var(--coral);
+  box-shadow: 0 0 12px rgba(238, 116, 89, 0.9);
+}
+
+@media (max-width: 720px) {
+  .pad-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .studio-tray {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .backing-name {
+    max-width: 110px;
+  }
+
+  .backing-align {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 440px) {
+  .mix-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topbar-right {
+    gap: 6px;
+  }
+
+  .btn-icon-pill {
+    padding: 5px 8px;
+    font-size: 0.72rem;
   }
 }

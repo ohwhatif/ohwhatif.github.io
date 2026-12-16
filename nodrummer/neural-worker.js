@@ -10,9 +10,17 @@
 (function () {
   "use strict";
 
+  var qs = (self.location && self.location.search) || "";
   var bootError = null;
   try {
-    importScripts("./vendor/ort.wasm.min.js", "./neural-beatthis.js", "./audio-analyzer.js");
+    importScripts(
+      "./vendor/ort.wasm.min.js",
+      "./neural-beatthis.js" + qs,
+      "./analyzer-dsp.js" + qs,
+      "./analyzer-style.js" + qs,
+      "./analyzer-viterbi.js" + qs,
+      "./audio-analyzer.js" + qs
+    );
   } catch (err) {
     bootError = err ? String(err.message || err) : "Worker importScripts failed";
   }

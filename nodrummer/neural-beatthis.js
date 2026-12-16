@@ -341,7 +341,8 @@
   function initWorker(workerUrl) {
     if (workerInst) return true;
     try {
-      workerInst = new Worker(workerUrl || "./neural-worker.js");
+      var nwVer = (global.PocketStorage && global.PocketStorage.APP_VERSION) ? ("?v=" + global.PocketStorage.APP_VERSION) : "";
+      workerInst = new Worker(workerUrl || ("./neural-worker.js" + nwVer));
       workerInst.onmessage = function (ev) {
         var d = ev && ev.data;
         if (!d || !d.id || !workerPending[d.id]) return;

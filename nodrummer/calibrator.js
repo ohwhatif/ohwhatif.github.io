@@ -59,15 +59,37 @@
 
     var tapState = null;
 
-    /* Load remembered hardware calibration from localStorage */
+    function latencyKeyFor(mode) {
+      return "pd_latency_" + (OUTPUT_PRESETS[mode] ? mode : "speaker");
+    }
+
+    function readSavedLatencyFor(mode) {
+      try {
+        var raw = window.localStorage.getItem(latencyKeyFor(mode));
+        if (raw !== null && raw !== "") {
+          var n = Number(raw);
+          if (isFinite(n) && n >= LATENCY_BOUNDS.minMs && n <= LATENCY_BOUNDS.maxMs) {
+            return Math.round(n);
+          }
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    /* Load remembered hardware calibration from localStorage (per output mode!) */
     try {
       var savedMode = window.localStorage.getItem("pd_output_mode");
       if (savedMode && OUTPUT_PRESETS[savedMode]) outputMode = savedMode;
-      var savedMs = window.localStorage.getItem("pd_latency_ms");
-      if (savedMs !== null && savedMs !== "") {
-        var n = Number(savedMs);
-        if (isFinite(n) && n >= LATENCY_BOUNDS.minMs && n <= LATENCY_BOUNDS.maxMs) {
-          calibratedLatencyMs = Math.round(n);
+      calibratedLatencyMs = readSavedLatencyFor(outputMode);
+      /* One-time migration from legacy single-slot pd_latency_ms key */
+      if (calibratedLatencyMs === null) {
+        var legacyMs = window.localStorage.getItem("pd_latency_ms");
+        if (legacyMs !== null && legacyMs !== "") {
+          var ln = Number(legacyMs);
+          if (isFinite(ln) && ln >= LATENCY_BOUNDS.minMs && ln <= LATENCY_BOUNDS.maxMs) {
+            calibratedLatencyMs = Math.round(ln);
+            window.localStorage.setItem(latencyKeyFor(outputMode), String(calibratedLatencyMs));
+          }
         }
       }
     } catch (_) {}
@@ -146,12 +168,13 @@
     }
 
     function persistLatencyMs(ms) {
+      var key = latencyKeyFor(outputMode);
       if (ms === null) {
         calibratedLatencyMs = null;
-        try { window.localStorage.removeItem("pd_latency_ms"); } catch (_) {}
+        try { window.localStorage.removeItem(key); } catch (_) {}
       } else {
         calibratedLatencyMs = clampMs(ms);
-        try { window.localStorage.setItem("pd_latency_ms", String(calibratedLatencyMs)); } catch (_) {}
+        try { window.localStorage.setItem(key, String(calibratedLatencyMs)); } catch (_) {}
       }
       updateUI();
     }
@@ -160,12 +183,12 @@
       if (!OUTPUT_PRESETS[mode]) return;
       var oldMs = getEffectiveLatencyMs();
       outputMode = mode;
-      calibratedLatencyMs = null;
+      /* Restore this device mode's saved calibration (never wipe other modes!) */
+      calibratedLatencyMs = readSavedLatencyFor(mode);
       sessionMeasuredTauSec = null;
       autoTauSamples = [];
       try {
         window.localStorage.setItem("pd_output_mode", mode);
-        window.localStorage.removeItem("pd_latency_ms");
       } catch (_) {}
       var newMs = getEffectiveLatencyMs();
       updateUI();
@@ -175,9 +198,10 @@
       if (applyLive) {
         var nameZh = mode === "bluetooth" ? "藍牙" : (mode === "wired" ? "有線耳機" : "內建喇叭");
         var nameEn = mode === "bluetooth" ? "Bluetooth" : (mode === "wired" ? "Wired" : "Speaker");
+        var remembered = calibratedLatencyMs !== null;
         setStatus(getLang() === "en"
-          ? ("Output set to " + nameEn + " (" + newMs + "ms latency offset saved).")
-          : ("已切換為「" + nameZh + "」模式（延遲補償 " + newMs + "ms，已記憶）。"));
+          ? ("Output set to " + nameEn + " (" + newMs + "ms" + (remembered ? " saved" : " preset") + ").")
+          : ("已切換為「" + nameZh + "」模式（延遲補償 " + newMs + "ms" + (remembered ? "，已還原記憶" : "，預設值") + "）。"));
       }
     }
 
