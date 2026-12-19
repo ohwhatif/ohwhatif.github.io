@@ -18,9 +18,9 @@
 
   var LATENCY_BOUNDS = { minMs: 15, maxMs: 420 };
   var PING_CFG = {
-    leadSec: 0.14,
+    leadSec: 0.38,
     spacingSec: 0.42,
-    recordMs: 1420,
+    recordMs: 1680,
     minLagSec: 0.015,
     maxLagSec: 0.400,
     minSnr: 4.2
@@ -58,6 +58,7 @@
     var pingCleanupFn = null;
 
     var tapState = null;
+    var tapGen = 0;
 
     function latencyKeyFor(mode) {
       return "pd_latency_" + (OUTPUT_PRESETS[mode] ? mode : "speaker");
@@ -277,170 +278,185 @@
           for (var at = 0; at < abortedTracks.length; at += 1) abortedTracks[at].stop();
           return;
         }
-
-        var ctx = engine.ctx;
-        var sr = ctx.sampleRate || 44100;
-        var chunks = [];
-        var totalSamp = 0;
-        var firstStartSec = null;
-
-        var src = ctx.createMediaStreamSource(stream);
-        var silent = ctx.createGain();
-        silent.gain.value = 0;
-        var pingBus = ctx.createGain();
-        pingBus.gain.value = 1.0;
-        pingBus.connect(ctx.destination);
-        var proc;
-
-        function pushRec(pcm, endTime) {
-          if (firstStartSec === null) {
-            var tEnd = (typeof endTime === "number" && isFinite(endTime)) ? endTime : ctx.currentTime;
-            firstStartSec = tEnd - pcm.length / sr;
-          }
-          chunks.push(new Float32Array(pcm));
-          totalSamp += pcm.length;
-        }
-
-        if (useWorklet) {
-          proc = new AudioWorkletNode(ctx, "nodrummer-mic-capture", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
-          proc.port.onmessage = function (ev) {
-            var d = ev && ev.data;
-            if (!d) return;
-            if (d.pcm) pushRec(d.pcm, d.endTime);
-            else pushRec(d, null);
-          };
-        } else {
-          proc = ctx.createScriptProcessor(2048, 1, 1);
-          proc.onaudioprocess = function (ev) {
-            pushRec(new Float32Array(ev.inputBuffer.getChannelData(0)), ctx.currentTime);
-          };
-        }
-
-        src.connect(proc);
-        proc.connect(silent);
-        silent.connect(ctx.destination);
-
-        var t0 = ctx.currentTime + PING_CFG.leadSec;
-        var pingTimes = [t0, t0 + PING_CFG.spacingSec, t0 + PING_CFG.spacingSec * 2];
-        for (var pi = 0; pi < pingTimes.length; pi += 1) {
-          var tp = pingTimes[pi];
-          var osc = ctx.createOscillator();
-          var g = ctx.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(2200, tp);
-          osc.frequency.exponentialRampToValueAtTime(1250, tp + 0.006);
-          g.gain.setValueAtTime(0.0001, tp);
-          g.gain.linearRampToValueAtTime(0.55, tp + 0.001);
-          g.gain.exponentialRampToValueAtTime(0.0001, tp + 0.012);
-          osc.connect(g);
-          g.connect(pingBus);
-          osc.start(tp);
-          osc.stop(tp + 0.018);
-        }
-
-        var doneTimer = 0;
-        function teardownPingAudio() {
-          if (doneTimer) { window.clearTimeout(doneTimer); doneTimer = 0; }
-          try { pingBus.disconnect(); } catch (_) {}
-          try { if (proc.port) proc.port.onmessage = null; } catch (_) {}
-          try { proc.disconnect(); } catch (_) {}
-          try { src.disconnect(); } catch (_) {}
-          try { silent.disconnect(); } catch (_) {}
-          var tracks = stream.getTracks();
-          for (var ti = 0; ti < tracks.length; ti += 1) tracks[ti].stop();
-          setAudioSessionType("playback");
-        }
-        pingCleanupFn = teardownPingAudio;
-
-        doneTimer = window.setTimeout(function () {
-          doneTimer = 0;
-          pingCleanupFn = null;
-          teardownPingAudio();
-          pingActive = false;
-          if (myGen !== pingGen) return;
-
-          if (firstStartSec === null || totalSamp < sr * 0.8) {
-            updateUI();
-            setStatus(t("statusMicError"));
+        /* P0-2 iOS Safari fix: permission modal interrupts AudioContext; resume explicitly after getUserMedia resolves! */
+        var resumeP = (engine.ctx && engine.ctx.state !== "running")
+          ? engine.ctx.resume().catch(function () {})
+          : Promise.resolve();
+        return resumeP.then(function () {
+          if (myGen !== pingGen) {
+            var aborted2 = stream.getTracks();
+            for (var at2 = 0; at2 < aborted2.length; at2 += 1) aborted2[at2].stop();
             return;
           }
 
-          var rec = new Float32Array(totalSamp);
-          var pos = 0;
-          for (var ci = 0; ci < chunks.length; ci += 1) {
-            rec.set(chunks[ci], pos);
-            pos += chunks[ci].length;
-          }
+          var ctx = engine.ctx;
+          var sr = ctx.sampleRate || 44100;
+          var chunks = [];
+          var totalSamp = 0;
+          var firstStartSec = null;
 
-          /* 2ms high-pass onset envelope (500Hz = 2ms precision) */
-          var hop = Math.max(32, Math.round(sr * 0.002));
-          var nEnv = Math.floor((totalSamp - 1) / hop);
-          var env = new Float32Array(nEnv);
-          for (var f = 0; f < nEnv; f += 1) {
-            var s0 = f * hop + 1;
-            var sq = 0;
-            for (var j = 0; j < hop; j += 1) {
-              var d = rec[s0 + j] - rec[s0 + j - 1];
-              sq += d * d;
+          var src = ctx.createMediaStreamSource(stream);
+          var silent = ctx.createGain();
+          silent.gain.value = 0;
+          var pingBus = ctx.createGain();
+          pingBus.gain.value = 1.0;
+          pingBus.connect(ctx.destination);
+          var proc;
+
+          function pushRec(pcm, endTime) {
+            if (firstStartSec === null) {
+              var tEnd = (typeof endTime === "number" && isFinite(endTime)) ? endTime : ctx.currentTime;
+              firstStartSec = tEnd - pcm.length / sr;
             }
-            env[f] = Math.sqrt(sq / hop);
+            chunks.push(new Float32Array(pcm));
+            totalSamp += pcm.length;
           }
 
-          var minLagF = Math.round(PING_CFG.minLagSec / (hop / sr));
-          var maxLagF = Math.round(PING_CFG.maxLagSec / (hop / sr));
-          var span = maxLagF - minLagF + 1;
-          var stack = new Float32Array(span);
-          var validPings = 0;
-          for (var p2 = 0; p2 < pingTimes.length; p2 += 1) {
-            var fBase = Math.round((pingTimes[p2] - firstStartSec) / (hop / sr));
-            if (fBase < 0 || fBase + maxLagF >= nEnv) continue;
-            validPings += 1;
-            for (var li = 0; li < span; li += 1) stack[li] += env[fBase + minLagF + li];
-          }
-
-          var bestIdx = 0, bestVal = -1;
-          var sorted = Array.prototype.slice.call(stack).sort(function (a, b) { return a - b; });
-          var med = sorted[Math.floor(sorted.length * 0.5)] || 1e-6;
-          for (var si = 0; si < span; si += 1) {
-            if (stack[si] > bestVal) { bestVal = stack[si]; bestIdx = si; }
-          }
-          var onsetIdx = bestIdx;
-          for (var bk = Math.max(0, bestIdx - 4); bk <= bestIdx; bk += 1) {
-            if (stack[bk] >= bestVal * 0.45) { onsetIdx = bk; break; }
-          }
-
-          var snr = bestVal / (med + 1e-7);
-          var consistentHits = 0;
-          for (var p3 = 0; p3 < pingTimes.length; p3 += 1) {
-            var fB = Math.round((pingTimes[p3] - firstStartSec) / (hop / sr));
-            if (fB < 0 || fB + maxLagF >= nEnv) continue;
-            var pSlice = [];
-            for (var l3 = 0; l3 < span; l3 += 1) pSlice.push(env[fB + minLagF + l3]);
-            pSlice.sort(function (a, b) { return a - b; });
-            var pMed = pSlice[Math.floor(pSlice.length * 0.5)] || 1e-6;
-            var localMax = 0;
-            for (var w = Math.max(0, bestIdx - 4); w <= Math.min(span - 1, bestIdx + 4); w += 1) {
-              var v = env[fB + minLagF + w];
-              if (v > localMax) localMax = v;
-            }
-            if (localMax >= pMed * 3.0) consistentHits += 1;
-          }
-
-          if (validPings >= 2 && snr >= PING_CFG.minSnr && consistentHits >= 2) {
-            var measuredMs = clampMs((minLagF + onsetIdx) * (hop / sr) * 1000);
-            outputMode = measuredMs >= 155 ? "bluetooth" : "speaker";
-            try { window.localStorage.setItem("pd_output_mode", outputMode); } catch (_) {}
-            persistLatencyMs(measuredMs);
-            setStatus(getLang() === "en"
-              ? ("Calibrated true round-trip latency: " + measuredMs + "ms (saved for all future songs!).")
-              : ("實測完成！本機真實延遲為 " + measuredMs + "ms（已記憶，之後每首歌開打直接對準拍點！）"));
+          if (useWorklet) {
+            proc = new AudioWorkletNode(ctx, "nodrummer-mic-capture", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
+            proc.port.onmessage = function (ev) {
+              var d = ev && ev.data;
+              if (!d) return;
+              if (d.pcm) pushRec(d.pcm, d.endTime);
+              else pushRec(d, null);
+            };
           } else {
-            updateUI();
-            setStatus(getLang() === "en"
-              ? "Mic couldn't hear the pings (wearing headphones?). Try '8-Tap Cal' next to it — works on AirPods & Bluetooth!"
-              : "麥克風聽不到測試音（可能正戴著耳機）。改點旁邊「聽拍敲 8 下」，戴藍牙／AirPods 一樣精準校準！");
+            proc = ctx.createScriptProcessor(2048, 1, 1);
+            proc.onaudioprocess = function (ev) {
+              pushRec(new Float32Array(ev.inputBuffer.getChannelData(0)), ctx.currentTime);
+            };
           }
-        }, PING_CFG.recordMs);
+
+          src.connect(proc);
+          proc.connect(silent);
+          silent.connect(ctx.destination);
+
+          var t0 = ctx.currentTime + PING_CFG.leadSec;
+          var pingTimes = [t0, t0 + PING_CFG.spacingSec, t0 + PING_CFG.spacingSec * 2];
+          for (var pi = 0; pi < pingTimes.length; pi += 1) {
+            var tp = pingTimes[pi];
+            var osc = ctx.createOscillator();
+            var g = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(2200, tp);
+            osc.frequency.exponentialRampToValueAtTime(1250, tp + 0.006);
+            g.gain.setValueAtTime(0.0001, tp);
+            g.gain.linearRampToValueAtTime(0.55, tp + 0.001);
+            g.gain.exponentialRampToValueAtTime(0.0001, tp + 0.012);
+            osc.connect(g);
+            g.connect(pingBus);
+            osc.start(tp);
+            osc.stop(tp + 0.018);
+          }
+
+          var doneTimer = 0;
+          function teardownPingAudio() {
+            if (doneTimer) { window.clearTimeout(doneTimer); doneTimer = 0; }
+            try { pingBus.disconnect(); } catch (_) {}
+            try {
+              if (proc.port) {
+                proc.port.postMessage({ stop: true });
+                proc.port.onmessage = null;
+              }
+            } catch (_) {}
+            try { proc.disconnect(); } catch (_) {}
+            try { src.disconnect(); } catch (_) {}
+            try { silent.disconnect(); } catch (_) {}
+            var tracks = stream.getTracks();
+            for (var ti = 0; ti < tracks.length; ti += 1) tracks[ti].stop();
+            setAudioSessionType("playback");
+          }
+          pingCleanupFn = teardownPingAudio;
+
+          doneTimer = window.setTimeout(function () {
+            doneTimer = 0;
+            pingCleanupFn = null;
+            teardownPingAudio();
+            pingActive = false;
+            if (myGen !== pingGen) return;
+
+            if (firstStartSec === null || totalSamp < sr * 0.8) {
+              updateUI();
+              setStatus(t("statusMicError"));
+              return;
+            }
+
+            var rec = new Float32Array(totalSamp);
+            var pos = 0;
+            for (var ci = 0; ci < chunks.length; ci += 1) {
+              rec.set(chunks[ci], pos);
+              pos += chunks[ci].length;
+            }
+
+            /* 2ms high-pass onset envelope (500Hz = 2ms precision) */
+            var hop = Math.max(32, Math.round(sr * 0.002));
+            var nEnv = Math.floor((totalSamp - 1) / hop);
+            var env = new Float32Array(nEnv);
+            for (var f = 0; f < nEnv; f += 1) {
+              var s0 = f * hop + 1;
+              var sq = 0;
+              for (var j = 0; j < hop; j += 1) {
+                var d = rec[s0 + j] - rec[s0 + j - 1];
+                sq += d * d;
+              }
+              env[f] = Math.sqrt(sq / hop);
+            }
+
+            var minLagF = Math.round(PING_CFG.minLagSec / (hop / sr));
+            var maxLagF = Math.round(PING_CFG.maxLagSec / (hop / sr));
+            var span = maxLagF - minLagF + 1;
+            var stack = new Float32Array(span);
+            var validPings = 0;
+            for (var p2 = 0; p2 < pingTimes.length; p2 += 1) {
+              var fBase = Math.round((pingTimes[p2] - firstStartSec) / (hop / sr));
+              if (fBase < 0 || fBase + maxLagF >= nEnv) continue;
+              validPings += 1;
+              for (var li = 0; li < span; li += 1) stack[li] += env[fBase + minLagF + li];
+            }
+
+            var bestIdx = 0, bestVal = -1;
+            var sorted = Array.prototype.slice.call(stack).sort(function (a, b) { return a - b; });
+            var med = sorted[Math.floor(sorted.length * 0.5)] || 1e-6;
+            for (var si = 0; si < span; si += 1) {
+              if (stack[si] > bestVal) { bestVal = stack[si]; bestIdx = si; }
+            }
+            var onsetIdx = bestIdx;
+            for (var bk = Math.max(0, bestIdx - 4); bk <= bestIdx; bk += 1) {
+              if (stack[bk] >= bestVal * 0.45) { onsetIdx = bk; break; }
+            }
+
+            var snr = bestVal / (med + 1e-7);
+            var consistentHits = 0;
+            for (var p3 = 0; p3 < pingTimes.length; p3 += 1) {
+              var fB = Math.round((pingTimes[p3] - firstStartSec) / (hop / sr));
+              if (fB < 0 || fB + maxLagF >= nEnv) continue;
+              var pSlice = [];
+              for (var l3 = 0; l3 < span; l3 += 1) pSlice.push(env[fB + minLagF + l3]);
+              pSlice.sort(function (a, b) { return a - b; });
+              var pMed = pSlice[Math.floor(pSlice.length * 0.5)] || 1e-6;
+              var localMax = 0;
+              for (var w = Math.max(0, bestIdx - 4); w <= Math.min(span - 1, bestIdx + 4); w += 1) {
+                var v = env[fB + minLagF + w];
+                if (v > localMax) localMax = v;
+              }
+              if (localMax >= pMed * 3.0) consistentHits += 1;
+            }
+
+            if (validPings >= 2 && snr >= PING_CFG.minSnr && consistentHits >= 2) {
+              var measuredMs = clampMs((minLagF + onsetIdx) * (hop / sr) * 1000);
+              /* P1-6 fix: ALWAYS preserve the user's selected outputMode slot instead of hijacking it! */
+              persistLatencyMs(measuredMs);
+              setStatus(getLang() === "en"
+                ? ("Calibrated true latency for " + outputMode + ": " + measuredMs + "ms (saved for all future songs!).")
+                : ("實測完成！目前輸出模式真實延遲為 " + measuredMs + "ms（已記憶，之後每首歌開打直接對準拍點！）"));
+            } else {
+              updateUI();
+              setStatus(getLang() === "en"
+                ? "Mic couldn't hear the pings (wearing headphones?). Try '8-Tap Cal' next to it — works on AirPods & Bluetooth!"
+                : "麥克風聽不到測試音（可能正戴著耳機）。改點旁邊「聽拍敲 8 下」，戴藍牙／AirPods 一樣精準校準！");
+            }
+          }, PING_CFG.recordMs);
+        });
       }).catch(function () {
         if (myGen !== pingGen) return;
         setAudioSessionType("playback");
@@ -452,6 +468,7 @@
 
     /* ---- 8-Tap Rhythm-Game Headphone/Bluetooth Calibrator ---- */
     function cancelTapCalibration(announce) {
+      tapGen += 1;
       if (!tapState) return;
       if (tapState.timers) {
         for (var i = 0; i < tapState.timers.length; i += 1) window.clearTimeout(tapState.timers[i]);
@@ -504,12 +521,11 @@
         var mid = diffs.length >> 1;
         var medMs = (diffs.length % 2 === 1) ? diffs[mid] : 0.5 * (diffs[mid - 1] + diffs[mid]);
         var measuredMs = clampMs(medMs);
-        outputMode = measuredMs >= 150 ? "bluetooth" : (measuredMs <= 65 ? "wired" : "speaker");
-        try { window.localStorage.setItem("pd_output_mode", outputMode); } catch (_) {}
+        /* P1-6 fix: save into the user's chosen outputMode slot without silently flipping modes */
         persistLatencyMs(measuredMs);
         setStatus(getLang() === "en"
-          ? ("8-Tap calibration locked: " + measuredMs + "ms (" + outputMode + ", saved for all future songs!).")
-          : ("聽拍校準完成！已測得延遲 " + measuredMs + "ms（已自動套用並記憶，戴耳機／藍牙開打直接對拍！）"));
+          ? ("8-Tap calibration locked for " + outputMode + ": " + measuredMs + "ms (saved for all future songs!).")
+          : ("聽拍校準完成！已為目前輸出記憶延遲 " + measuredMs + "ms（戴耳機／藍牙開打直接對拍！）"));
       } else {
         setStatus(getLang() === "en"
           ? "Need at least 4 taps on the beat — tap '8-Tap Cal' again and tap along with the clicks!"
@@ -537,9 +553,11 @@
       }
       if (pingActive || (isMicStarting && isMicStarting())) return;
       if (stopAllBeforeCal) stopAllBeforeCal();
+      var myTapGen = ++tapGen;
       setAudioSessionType("playback");
 
       engine.ensureContext().then(function () {
+        if (myTapGen !== tapGen) return;
         bindAudioContextResilience();
         var ctx = engine.ctx;
         var t0 = ctx.currentTime + TAP_CFG.leadSec;

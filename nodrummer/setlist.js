@@ -29,7 +29,33 @@
         if (!raw) return [];
         var arr = JSON.parse(raw);
         if (!Array.isArray(arr)) return [];
-        return arr.filter(function (s) { return s && typeof s.id === "string" && typeof s.name === "string"; }).slice(0, MAX_SONGS);
+        var S = global.PocketStorage || {};
+        var validKits = S.VALID_KITS || { cajon: true, brush: true, folk: true, tape: true, "808": true, arena: true, zen: true };
+        var isNum = S.isNum || function (v) { return v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && isFinite(Number(v)); };
+        var groovesList = getGrooves ? getGrooves() : [];
+        var out = [];
+        for (var i = 0; i < arr.length && out.length < MAX_SONGS; i += 1) {
+          var s = arr[i];
+          if (!s || typeof s.id !== "string" || typeof s.name !== "string") continue;
+          var gValid = !groovesList.length || groovesList.some(function (g) { return g.id === s.grooveId; });
+          var bpmVal = isNum(s.bpm) ? Math.max(50, Math.min(200, Math.round(Number(s.bpm)))) : 96;
+          out.push({
+            id: s.id,
+            name: s.name.slice(0, 60),
+            grooveId: gValid ? s.grooveId : (groovesList[0] ? groovesList[0].id : s.grooveId),
+            bpm: bpmVal,
+            kit: validKits[s.kit] ? s.kit : "cajon",
+            section: s.section === "chorus" ? "chorus" : "verse",
+            topper: Boolean(s.topper),
+            swing: isNum(s.swing) ? Math.max(0, Math.min(0.45, Number(s.swing))) : null,
+            room: isNum(s.room) ? Math.max(0, Math.min(1.6, Number(s.room))) : 1.0,
+            voiceMix: S.sanitizeVoiceMix ? S.sanitizeVoiceMix(s.voiceMix) : (s.voiceMix || null),
+            stepOverrides: (S.sanitizeOverrides && groovesList.length)
+              ? S.sanitizeOverrides(s.stepOverrides, groovesList)
+              : (s.stepOverrides || {})
+          });
+        }
+        return out;
       } catch (_) {
         return [];
       }
@@ -138,11 +164,13 @@
 
     function stepSong(delta) {
       if (!songs.length) return false;
-      var idx = 0;
+      var idx = -1;
       for (var i = 0; i < songs.length; i += 1) {
         if (songs[i].id === activeId) { idx = i; break; }
       }
-      var next = (idx + delta + songs.length) % songs.length;
+      var next = idx < 0
+        ? (delta >= 0 ? 0 : songs.length - 1)
+        : ((idx + delta + songs.length) % songs.length);
       return loadById(songs[next].id);
     }
 

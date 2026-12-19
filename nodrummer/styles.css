@@ -1945,9 +1945,7 @@ body.is-listening .stage-tap-hint,
     padding: 10px 10px 9px;
   }
 
-  /* True side-by-side 3-pad hardware MPC row under one thumb! */
   .pad-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -2593,6 +2591,49 @@ body.is-listening .stage-tap-hint,
   box-shadow: 0 0 12px rgba(238, 116, 89, 0.9);
 }
 
+/* In-Page Jam Recording Take Preview Bar */
+.rec-preview-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: rgba(23, 21, 19, 0.94);
+}
+
+.rec-preview-bar[hidden] {
+  display: none;
+}
+
+.stage-viewport:has(.rec-preview-bar:not([hidden])) .stage-tap-hint {
+  display: none;
+}
+
+.rec-preview-play {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rec-preview-meta {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.rec-preview-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
 @media (max-width: 720px) {
   .pad-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2609,6 +2650,10 @@ body.is-listening .stage-tap-hint,
   .backing-align {
     margin-left: 0;
   }
+
+  .rec-preview-meta {
+    display: none;
+  }
 }
 
 @media (max-width: 440px) {
@@ -2623,5 +2668,24 @@ body.is-listening .stage-tap-hint,
   .btn-icon-pill {
     padding: 5px 8px;
     font-size: 0.72rem;
+  }
+
+  .backing-controls {
+    gap: 6px;
+  }
+
+  .backing-align {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  .backing-align .tune-btn {
+    padding: 4px 6px;
+    font-size: 0.7rem;
+  }
+
+  .backing-align .tune-readout {
+    min-width: 40px;
+    font-size: 0.7rem;
   }
 }

@@ -225,6 +225,7 @@
     this.totalNudges = 0;
     this.totalBpmUpdates = 0;
     this.liveMusicBeatPulse = 0;
+    this._lastPulseDecayMs = 0;
     this.liveMicRms = 0;
     /* Smoothed post-AEC dynamics envelope for opt-in auto Verse/Chorus & Break */
     this.liveMusicRms = 0;
@@ -233,9 +234,30 @@
     this.dynHadMusic = false;
   };
 
+  /* Pure read-only telemetry snapshot (safe to call from audio chunks & Worker without decaying LED!) */
+  PocketLiveSync.prototype.getDynamicsTelemetry = function () {
+    return {
+      mode: this.mode,
+      phaseErrMs: this.lastPhaseErrMs,
+      drumErrMs: -this.lastPhaseErrMs,
+      conf: this.lastConf,
+      tauMs: Math.round(this.tauSec * 1000),
+      erleDb: Number((this.erleDb || 0).toFixed(1)),
+      musicPulse: this.liveMusicBeatPulse,
+      micRms: this.liveMicRms,
+      musicRms: this.liveMusicRms,
+      baselineRms: this.dynBaselineRms,
+      silentSec: this.dynSilentSec,
+      hadMusic: this.dynHadMusic
+    };
+  };
+
   PocketLiveSync.prototype.getVisualTelemetry = function () {
+    var nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    var dt = this._lastPulseDecayMs > 0 ? clamp((nowMs - this._lastPulseDecayMs) / 1000, 0, 0.25) : 0.016;
+    this._lastPulseDecayMs = nowMs;
     var p = this.liveMusicBeatPulse;
-    this.liveMusicBeatPulse *= 0.84;
+    this.liveMusicBeatPulse *= Math.pow(0.84, dt * 60);
     if (this.liveMusicBeatPulse < 0.01) this.liveMusicBeatPulse = 0;
     return {
       mode: this.mode,
@@ -251,6 +273,13 @@
       silentSec: this.dynSilentSec,
       hadMusic: this.dynHadMusic
     };
+  };
+
+  /* Keep Auto-Dynamics baseline calibrated when live mic preamp clip-ducks (P1-3 fix) */
+  PocketLiveSync.prototype.scaleDynamicsBaseline = function (mult) {
+    if (!isFinite(mult) || mult <= 0.1 || mult >= 4.0) return;
+    this.dynBaselineRms *= mult;
+    this.liveMusicRms *= mult;
   };
 
   /* Preserve user's manual ±15ms phase trim so LiveSync NEVER fights it! */
@@ -571,10 +600,12 @@
 
     this.liveMicRms = this.liveMicRms * 0.80 + micRms * 0.20;
     var blkSec = B / Math.max(8000, this._wfAecSr);
-    var resRms = this.mode === "speaker-aec" ? errRms : (this.mode === "clean" ? micRms : 0);
+    var resRms = (this.mode === "speaker-aec" || (this.mode === "holding" && refRms > 0.008))
+      ? errRms
+      : ((this.mode === "clean" || this.mode === "holding") ? micRms : 0);
     if (resRms > this.liveMusicRms) this.liveMusicRms = this.liveMusicRms * 0.72 + resRms * 0.28;
     else this.liveMusicRms = this.liveMusicRms * 0.94 + resRms * 0.06;
-    if (resRms > 0.0022) {
+    if (resRms > 0.0028) {
       this.dynHadMusic = true;
       this.dynSilentSec = 0;
       if (this.dynBaselineRms <= 0.0001) this.dynBaselineRms = resRms;
@@ -1154,6 +1185,21 @@
       if (f > this.latestMicFrame) {
         this.latestMicFrame = f;
         this.collectedFrames += 1;
+      }
+
+      /* Path B dynamics envelope tracking so Auto-Dynamics works even without dual-input AudioWorklet */
+      this.liveMicRms = this.liveMicRms * 0.80 + allRms * 0.20;
+      if (!this._wfActive) {
+        if (allRms > this.liveMusicRms) this.liveMusicRms = this.liveMusicRms * 0.72 + allRms * 0.28;
+        else this.liveMusicRms = this.liveMusicRms * 0.94 + allRms * 0.06;
+        if (allRms > 0.0028) {
+          this.dynHadMusic = true;
+          this.dynSilentSec = 0;
+          if (this.dynBaselineRms <= 0.0001) this.dynBaselineRms = allRms;
+          else this.dynBaselineRms = this.dynBaselineRms * 0.996 + allRms * 0.004;
+        } else if (this.dynHadMusic) {
+          this.dynSilentSec += DT;
+        }
       }
     }
 

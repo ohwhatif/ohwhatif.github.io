@@ -1,16 +1,17 @@
 /* ============================================================================
- * PocketStorage — Last-Session Persistence & Compact Shareable URL (v29.0)
+ * PocketStorage — Last-Session Persistence & Compact Shareable URL (v30.0)
  * ============================================================================
  * Single source of truth for:
- *   - APP_VERSION ("29.0") propagated to scripts, workers, and AudioWorklet
+ *   - APP_VERSION ("30.0") propagated to scripts, workers, and AudioWorklet
  *   - Debounced `pd_last_state_v1` auto-save & validated restore on reload
- *   - Compact validated URL share encoder/decoder (?g=&bpm=&k=&t=&s=&e=)
+ *   - Strict numeric validation (`isNum`, never coercing `null`/`""` to `0`!)
+ *   - Compact validated URL share encoder/decoder (?g=&bpm=&k=&t=&s=&sw=&e=)
  *     including custom 4-level step overrides (0, 1=ghost, 2=norm, 3=accent).
  * ============================================================================ */
 (function (global) {
   "use strict";
 
-  var APP_VERSION = "29.0";
+  var APP_VERSION = "30.0";
   var LAST_STATE_KEY = "pd_last_state_v1";
   var SHARE_BASE = "https://ohwhatif.com/nodrummer/";
   var VALID_KITS = { cajon: true, brush: true, folk: true, tape: true, "808": true, arena: true, zen: true };
@@ -20,6 +21,11 @@
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  /* Strict numeric check: rejects null, undefined, "", booleans, NaN, Infinity */
+  function isNum(v) {
+    return v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && isFinite(Number(v));
   }
 
   function velToLevel(v) {
@@ -86,10 +92,10 @@
       if (p.length !== 4) continue;
       var maxSt = validIds[p[0]];
       var st = parseInt(p[3], 10);
-      var vel = Number(raw[k]);
       if (!maxSt || (p[1] !== "verse" && p[1] !== "chorus")) continue;
       if (!LANE_CODE[p[2]] || !isFinite(st) || st < 0 || st >= maxSt) continue;
-      if (!isFinite(vel)) continue;
+      if (!isNum(raw[k])) continue;
+      var vel = Number(raw[k]);
       out[k] = clamp(Number(vel.toFixed(2)), 0, 1);
       count += 1;
     }
@@ -102,7 +108,7 @@
     if (!raw || typeof raw !== "object") return out;
     for (var i = 0; i < lanes.length; i += 1) {
       var l = lanes[i];
-      if (raw.gains && isFinite(Number(raw.gains[l]))) {
+      if (raw.gains && isNum(raw.gains[l])) {
         out.gains[l] = clamp(Number(raw.gains[l]), 0, 1.5);
       }
       if (raw.mutes && typeof raw.mutes[l] === "boolean") {
@@ -127,9 +133,9 @@
       var hasGroove = grooves.some(function (g) { return g.id === d.grooveId; });
       return {
         grooveId: hasGroove ? d.grooveId : null,
-        bpm: isFinite(Number(d.bpm)) ? clamp(Math.round(Number(d.bpm)), 50, 200) : null,
+        bpm: isNum(d.bpm) ? clamp(Math.round(Number(d.bpm)), 50, 200) : null,
         kit: VALID_KITS[d.kit] ? d.kit : null,
-        volume: isFinite(Number(d.volume)) ? clamp(Number(d.volume), 0.15, 1.0) : null,
+        volume: isNum(d.volume) ? clamp(Number(d.volume), 0.15, 1.0) : null,
         topper: typeof d.topper === "boolean" ? d.topper : null,
         autoFill: typeof d.autoFill === "boolean" ? d.autoFill : null,
         countIn: typeof d.countIn === "boolean" ? d.countIn : null,
@@ -137,8 +143,8 @@
         autoDynamics: typeof d.autoDynamics === "boolean" ? d.autoDynamics : null,
         section: d.section === "chorus" ? "chorus" : (d.section === "verse" ? "verse" : null),
         lang: (d.lang === "en" || d.lang === "zh-Hant") ? d.lang : null,
-        swing: (d.swing !== null && d.swing !== undefined && isFinite(Number(d.swing))) ? clamp(Number(d.swing), 0, 0.45) : null,
-        room: isFinite(Number(d.room)) ? clamp(Number(d.room), 0, 1.6) : null,
+        swing: isNum(d.swing) ? clamp(Number(d.swing), 0, 0.45) : null,
+        room: isNum(d.room) ? clamp(Number(d.room), 0, 1.6) : null,
         voiceMix: sanitizeVoiceMix(d.voiceMix),
         stepOverrides: sanitizeOverrides(d.stepOverrides, grooves)
       };
@@ -150,20 +156,23 @@
   function buildShareUrl(snapshot) {
     var base = SHARE_BASE;
     try {
-      if (window.location && /^https?:$/.test(window.location.protocol) && window.location.hostname !== "127.0.0.1" && window.location.hostname !== "localhost") {
-        base = window.location.origin + window.location.pathname;
-      } else if (window.location && /^https?:$/.test(window.location.protocol)) {
+      if (
+        window.location &&
+        window.location.protocol === "https:" &&
+        window.location.hostname !== "127.0.0.1" &&
+        window.location.hostname !== "localhost"
+      ) {
         base = window.location.origin + window.location.pathname;
       }
     } catch (_) {}
     var q = new URLSearchParams();
     if (snapshot.grooveId) q.set("g", snapshot.grooveId);
-    if (isFinite(snapshot.bpm)) q.set("bpm", String(Math.round(clamp(snapshot.bpm, 50, 200))));
+    if (isNum(snapshot.bpm)) q.set("bpm", String(Math.round(clamp(Number(snapshot.bpm), 50, 200))));
     if (snapshot.kit && VALID_KITS[snapshot.kit]) q.set("k", snapshot.kit);
     if (snapshot.topper) q.set("t", "1");
     if (snapshot.section === "chorus") q.set("s", "c");
-    if (typeof snapshot.swing === "number" && isFinite(snapshot.swing) && snapshot.swing > 0.005) {
-      q.set("sw", String(Math.round(clamp(snapshot.swing, 0, 0.45) * 100)));
+    if (isNum(snapshot.swing)) {
+      q.set("sw", String(Math.round(clamp(Number(snapshot.swing), 0, 0.45) * 100)));
     }
     var ov = encodeOverrides(snapshot.grooveId, snapshot.stepOverrides);
     if (ov) q.set("e", ov);
@@ -182,13 +191,9 @@
       for (var i = 0; i < grooves.length; i += 1) {
         if (grooves[i].id === gid) { groove = grooves[i]; break; }
       }
-      var bpm = (bpmStr !== null && bpmStr !== "" && isFinite(Number(bpmStr)))
-        ? clamp(Math.round(Number(bpmStr)), 50, 200)
-        : null;
+      var bpm = isNum(bpmStr) ? clamp(Math.round(Number(bpmStr)), 50, 200) : null;
       var swStr = q.get("sw");
-      var swing = (swStr !== null && swStr !== "" && isFinite(Number(swStr)))
-        ? clamp(Number(swStr) / 100, 0, 0.45)
-        : null;
+      var swing = isNum(swStr) ? clamp(Number(swStr) / 100, 0, 0.45) : null;
       return {
         grooveId: groove ? groove.id : null,
         bpm: bpm,
@@ -205,12 +210,15 @@
 
   global.PocketStorage = {
     APP_VERSION: APP_VERSION,
+    VALID_KITS: VALID_KITS,
+    isNum: isNum,
     saveLastState: saveLastState,
     loadLastState: loadLastState,
     buildShareUrl: buildShareUrl,
     parseShareUrl: parseShareUrl,
     encodeOverrides: encodeOverrides,
     decodeOverrides: decodeOverrides,
-    sanitizeOverrides: sanitizeOverrides
+    sanitizeOverrides: sanitizeOverrides,
+    sanitizeVoiceMix: sanitizeVoiceMix
   };
 })(typeof window !== "undefined" ? window : globalThis);

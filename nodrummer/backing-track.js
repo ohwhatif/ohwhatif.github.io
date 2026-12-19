@@ -1,15 +1,21 @@
 /* ============================================================================
- * PocketBackingTrack — Sync-Played Imported Audio & Mix Strip (v29.0)
+ * PocketBackingTrack — Pitch-Preserving Sync Backing Track & Mix Strip (v30.0)
  * ============================================================================
- * Retains the decoded AudioBuffer from imported MP3/WAV/M4A files and plays it
- * sample-accurately alongside PocketDrumEngine (routed straight to destination,
- * never into the AEC drum-reference tap!).
- * Features:
- *   - Beat-1 anchor from analyzer downbeatSec + live ±15ms / ±100ms offset trim
- *   - Song volume slider (0–100%)
- *   - Optional 140 Hz low-cut HPF so original kick never fights the added drums
- *   - Optional BPM playbackRate sync (clamped 0.5–1.5×) for slow-down practice
- *   - Seekable progress bar + optional recorder mix output node (`getOutputNode`)
+ * Plays imported MP3/WAV/M4A files in sync alongside PocketDrumEngine (routed
+ * straight to destination, never into the AEC drum-reference tap!).
+ * v30.0 Upgrades & Fixes:
+ *   - Pitch-preserving slow-down (`keepPitch = true` default): uses a single
+ *     reusable HTMLAudioElement (`preservesPitch = true`) routed via
+ *     MediaElementAudioSourceNode whenever `rate !== 1.0` & a File/Blob exists,
+ *     eliminating the -5 semitone pitch drop for tuned guitarists/vocalists!
+ *   - Keeps sub-ms sample-accurate AudioBufferSourceNode at 1.0× speed (or when
+ *     Keep Pitch is OFF / no File Blob).
+ *   - Separates raw `pausedBufSec` from `offsetMs` (fixes Pause->Resume double
+ *     offset drift) and exposes `getResumeSync(bpm, steps, bpb)` so drums start
+ *     on the exact matching bar step on Resume!
+ *   - Tracks explicit `isSeeking` pointer state instead of `activeElement` so
+ *     the progress slider never freezes after dragging.
+ *   - Strict `URL.revokeObjectURL` lifecycle on load() / clear().
  * ============================================================================ */
 (function (global) {
   "use strict";
@@ -31,15 +37,24 @@
     var onTrackChanged = deps.onTrackChanged;
 
     var buffer = null;
+    var fileUrl = null;
+    var durationSec = 0;
     var fileName = "";
     var baseBpm = 120;
-    var anchorSec = 0;       /* Detected downbeat time inside buffer */
-    var offsetMs = 0;        /* User fine trim in ms */
+    var anchorSec = 0;       /* Detected downbeat time inside track */
+    var offsetMs = 0;        /* User fine trim in ms (NEVER baked into pausedBufSec!) */
     var volume = 0.72;
     var lowCutOn = false;
     var followBpm = true;
+    var keepPitch = true;
 
-    var source = null;
+    var source = null;       /* Active AudioBufferSourceNode (buffer mode) */
+    var audioEl = null;      /* Single reusable HTMLAudioElement (pitch-preserving mode) */
+    var mediaElSrc = null;   /* Single MediaElementAudioSourceNode per ctx */
+    var activeMode = "none"; /* "none" | "buffer" | "element" */
+    var elDelayTimer = 0;
+    var playGen = 0;
+
     var hpfNode = null;
     var gainNode = null;
     var outputNode = null;
@@ -47,16 +62,29 @@
 
     var playing = false;
     var startAudioSec = 0;   /* ctx.currentTime when playback began */
-    var startBufSec = 0;     /* buffer position at startAudioSec */
-    var pausedBufSec = 0;    /* remembered seek position when stopped */
+    var startPlayPos = 0;    /* actual playback position (including offsetMs) at startAudioSec */
+    var pausedBufSec = 0;    /* raw un-offset musical position when stopped */
     var currentRate = 1.0;
+    var isSeeking = false;
     var rafId = 0;
+
+    function revokeFileUrl() {
+      if (audioEl) {
+        try { audioEl.pause(); } catch (_) {}
+        try { audioEl.removeAttribute("src"); audioEl.load(); } catch (_) {}
+      }
+      if (fileUrl) {
+        try { URL.revokeObjectURL(fileUrl); } catch (_) {}
+        fileUrl = null;
+      }
+    }
 
     function ensureBus() {
       var ctx = engine && engine.ctx;
       if (!ctx) return false;
       if (busCtx === ctx && outputNode) return true;
       busCtx = ctx;
+      mediaElSrc = null;
       hpfNode = ctx.createBiquadFilter();
       hpfNode.type = "highpass";
       hpfNode.frequency.value = lowCutOn ? 145 : 10;
@@ -71,71 +99,193 @@
       return true;
     }
 
+    function ensureMediaElement() {
+      if (!ensureBus() || !fileUrl) return false;
+      var ctx = engine.ctx;
+      if (!audioEl) {
+        audioEl = document.createElement("audio");
+        audioEl.preload = "auto";
+        audioEl.crossOrigin = "anonymous";
+        audioEl.addEventListener("ended", function () {
+          if (activeMode !== "element") return;
+          activeMode = "none";
+          playing = false;
+          pausedBufSec = anchorSec;
+          if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+          updateProgressUI();
+        });
+      }
+      if (!mediaElSrc && typeof ctx.createMediaElementSource === "function") {
+        try {
+          mediaElSrc = ctx.createMediaElementSource(audioEl);
+          mediaElSrc.connect(hpfNode);
+        } catch (_) {
+          return false;
+        }
+      }
+      if (!mediaElSrc) return false;
+      if (audioEl.getAttribute("src") !== fileUrl) {
+        audioEl.src = fileUrl;
+      }
+      audioEl.preservesPitch = keepPitch;
+      if ("webkitPreservesPitch" in audioEl) audioEl.webkitPreservesPitch = keepPitch;
+      if ("mozPreservesPitch" in audioEl) audioEl.mozPreservesPitch = keepPitch;
+      return true;
+    }
+
     function computeRate() {
       if (!followBpm || !baseBpm || baseBpm < 30 || !engine) return 1.0;
       var target = engine.exactBpm || engine.bpm || baseBpm;
       return clamp(target / baseBpm, 0.5, 1.5);
     }
 
+    function shouldUseElementMode(rate) {
+      return Boolean(keepPitch && fileUrl && Math.abs(rate - 1.0) > 0.005);
+    }
+
     function stopSourceOnly() {
+      playGen += 1;
+      if (elDelayTimer) {
+        window.clearTimeout(elDelayTimer);
+        elDelayTimer = 0;
+      }
       if (source) {
         try { source.onended = null; } catch (_) {}
         try { source.stop(); } catch (_) {}
         try { source.disconnect(); } catch (_) {}
         source = null;
       }
+      if (audioEl) {
+        try { audioEl.pause(); } catch (_) {}
+      }
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      activeMode = "none";
       playing = false;
     }
 
-    function getPositionSec() {
-      if (!buffer) return 0;
-      if (!playing || !engine || !engine.ctx) return clamp(pausedBufSec, 0, buffer.duration);
+    /* Returns actual sounding track position (includes offsetMs) */
+    function getSoundingPositionSec() {
+      var dur = durationSec || (buffer ? buffer.duration : 0);
+      if (!dur) return 0;
+      if (!playing || !engine || !engine.ctx) {
+        return clamp(pausedBufSec + offsetMs / 1000, 0, dur);
+      }
+      if (activeMode === "element" && audioEl && !audioEl.paused && isFinite(audioEl.currentTime)) {
+        return clamp(audioEl.currentTime, 0, dur);
+      }
       var elapsed = Math.max(0, engine.ctx.currentTime - startAudioSec);
-      return clamp(startBufSec + elapsed * currentRate, 0, buffer.duration);
+      return clamp(startPlayPos + elapsed * currentRate, 0, dur);
     }
 
-    function startAt(audioWhenSec, bufPosSec) {
-      if (!buffer || !ensureBus()) return;
+    /* Returns raw un-offset musical position (safe to store in pausedBufSec without double-offset!) */
+    function getRawPositionSec() {
+      var dur = durationSec || (buffer ? buffer.duration : 0);
+      if (!dur) return 0;
+      if (!playing) return clamp(pausedBufSec, 0, dur);
+      return clamp(getSoundingPositionSec() - offsetMs / 1000, 0, dur);
+    }
+
+    /* Compute exact drum startStep + sub-step delay so Pause -> Resume stays 100% locked to the track! */
+    function getResumeSync(bpm, steps, beatsPerBar) {
+      if (!buffer && !fileUrl) return { startStep: 0, extraTrackPos: null };
+      var dur = durationSec || (buffer ? buffer.duration : 0);
+      var rawPos = clamp(pausedBufSec, 0, dur);
+      if (rawPos >= dur - 0.08 || Math.abs(rawPos - anchorSec) < 0.025) {
+        return { startStep: 0, rawPosSec: anchorSec, delayAdjustSec: 0 };
+      }
+      var effBpm = Math.max(40, Math.min(220, (followBpm ? baseBpm : (bpm || baseBpm)) || 120));
+      var bpb = beatsPerBar || 4;
+      var st = steps || 16;
+      var stepSec = (60.0 / effBpm) / Math.max(1, st / bpb);
+      var rel = rawPos - anchorSec;
+      var barSec = stepSec * st;
+      var modRel = ((rel % barSec) + barSec) % barSec;
+      var stepIdx = Math.round(modRel / stepSec) % st;
+      /* Snap track start cleanly onto that exact step boundary (within ±0.5 step) */
+      var snappedBarStart = rawPos - modRel;
+      var snappedPos = clamp(snappedBarStart + stepIdx * stepSec, 0, Math.max(0, dur - 0.05));
+      return { startStep: stepIdx, rawPosSec: snappedPos, delayAdjustSec: 0 };
+    }
+
+    function startAt(audioWhenSec, rawPosSec) {
+      if ((!buffer && !fileUrl) || !ensureBus()) return;
       stopSourceOnly();
+      var myGen = playGen;
       var ctx = engine.ctx;
+      var dur = durationSec || (buffer ? buffer.duration : 0);
+      if (gainNode) {
+        gainNode.gain.cancelScheduledValues(ctx.currentTime);
+        gainNode.gain.setValueAtTime(volume, ctx.currentTime);
+      }
       var when = (typeof audioWhenSec === "number" && isFinite(audioWhenSec))
         ? Math.max(ctx.currentTime + 0.005, audioWhenSec)
         : (ctx.currentTime + 0.04);
-      var pos = (typeof bufPosSec === "number" && isFinite(bufPosSec))
-        ? bufPosSec
+      var rawPos = (typeof rawPosSec === "number" && isFinite(rawPosSec))
+        ? rawPosSec
         : pausedBufSec;
-      /* Apply user offset trim relative to drum Beat-1 */
-      pos = clamp(pos + offsetMs / 1000, 0, Math.max(0, buffer.duration - 0.02));
-      if (pos >= buffer.duration - 0.05) pos = clamp(anchorSec + offsetMs / 1000, 0, buffer.duration - 0.02);
+      if (rawPos >= dur - 0.06) rawPos = anchorSec;
+      pausedBufSec = clamp(rawPos, 0, Math.max(0, dur - 0.02));
 
+      /* Apply user offset trim ONCE on top of raw musical position */
+      var playPos = clamp(pausedBufSec + offsetMs / 1000, 0, Math.max(0, dur - 0.02));
+      currentRate = computeRate();
+
+      if (shouldUseElementMode(currentRate) && ensureMediaElement()) {
+        activeMode = "element";
+        startAudioSec = when;
+        startPlayPos = playPos;
+        playing = true;
+        audioEl.preservesPitch = keepPitch;
+        if ("webkitPreservesPitch" in audioEl) audioEl.webkitPreservesPitch = keepPitch;
+        if ("mozPreservesPitch" in audioEl) audioEl.mozPreservesPitch = keepPitch;
+        audioEl.playbackRate = currentRate;
+        var launchEl = function () {
+          if (myGen !== playGen || activeMode !== "element") return;
+          try {
+            var lateSec = Math.max(0, ctx.currentTime - when);
+            audioEl.currentTime = clamp(playPos + lateSec * currentRate, 0, Math.max(0, dur - 0.02));
+          } catch (_) {}
+          var p = audioEl.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        };
+        var waitMs = Math.max(0, Math.round((when - ctx.currentTime) * 1000));
+        if (waitMs > 10) elDelayTimer = window.setTimeout(launchEl, waitMs);
+        else launchEl();
+        scheduleProgressLoop();
+        updateRateBadge();
+        return;
+      }
+
+      if (!buffer) return;
       var src = ctx.createBufferSource();
       src.buffer = buffer;
-      currentRate = computeRate();
       src.playbackRate.setValueAtTime(currentRate, when);
       src.connect(hpfNode);
       src.onended = function () {
         if (source !== src) return;
         source = null;
+        activeMode = "none";
         playing = false;
         pausedBufSec = anchorSec;
         if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
         updateProgressUI();
       };
-      src.start(when, pos);
+      src.start(when, playPos);
       source = src;
+      activeMode = "buffer";
       startAudioSec = when;
-      startBufSec = pos;
+      startPlayPos = playPos;
       playing = true;
       scheduleProgressLoop();
+      updateRateBadge();
     }
 
     function stop(resetToAnchor) {
       if (playing) {
-        pausedBufSec = resetToAnchor ? anchorSec : getPositionSec();
+        pausedBufSec = resetToAnchor ? anchorSec : getRawPositionSec();
       } else if (resetToAnchor) {
         pausedBufSec = anchorSec;
       }
@@ -143,24 +293,53 @@
       updateProgressUI();
     }
 
-    function load(audioBuf, name, detectedBpm, detectedAnchorSec) {
+    function fadeOutAndStop(fadeSec, resetToAnchor) {
+      if (!playing || !gainNode || !engine || !engine.ctx) {
+        stop(resetToAnchor);
+        return;
+      }
+      var durFade = clamp(fadeSec || 0.045, 0.015, 0.25);
+      var t = engine.ctx.currentTime;
+      try {
+        gainNode.gain.cancelScheduledValues(t);
+        gainNode.gain.setValueAtTime(gainNode.gain.value, t);
+        gainNode.gain.linearRampToValueAtTime(0.0001, t + durFade);
+      } catch (_) {}
+      window.setTimeout(function () {
+        stop(resetToAnchor);
+        if (gainNode && engine && engine.ctx) {
+          gainNode.gain.setValueAtTime(volume, engine.ctx.currentTime);
+        }
+      }, Math.round(durFade * 1000) + 12);
+    }
+
+    function load(audioBuf, name, detectedBpm, detectedAnchorSec, fileBlob) {
       stopSourceOnly();
+      revokeFileUrl();
       buffer = audioBuf || null;
+      durationSec = buffer ? buffer.duration : 0;
+      if (fileBlob && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+        try { fileUrl = URL.createObjectURL(fileBlob); } catch (_) { fileUrl = null; }
+      }
       fileName = name || "";
-      baseBpm = (typeof detectedBpm === "number" && isFinite(detectedBpm) && detectedBpm >= 40) ? detectedBpm : (engine ? engine.bpm : 120);
-      anchorSec = (buffer && typeof detectedAnchorSec === "number" && isFinite(detectedAnchorSec))
-        ? clamp(detectedAnchorSec, 0, Math.max(0, buffer.duration - 0.5))
+      baseBpm = (typeof detectedBpm === "number" && isFinite(detectedBpm) && detectedBpm >= 40)
+        ? detectedBpm
+        : (engine ? engine.bpm : 120);
+      anchorSec = (durationSec > 0 && typeof detectedAnchorSec === "number" && isFinite(detectedAnchorSec))
+        ? clamp(detectedAnchorSec, 0, Math.max(0, durationSec - 0.5))
         : 0;
       offsetMs = 0;
       pausedBufSec = anchorSec;
-      if (buffer) ensureBus();
+      if (buffer || fileUrl) ensureBus();
       updateUI();
-      if (typeof onTrackChanged === "function") onTrackChanged(Boolean(buffer));
+      if (typeof onTrackChanged === "function") onTrackChanged(Boolean(buffer || fileUrl));
     }
 
     function clear() {
       stopSourceOnly();
+      revokeFileUrl();
       buffer = null;
+      durationSec = 0;
       fileName = "";
       anchorSec = 0;
       offsetMs = 0;
@@ -170,53 +349,86 @@
     }
 
     function updateBpmSync() {
-      if (!buffer || !playing || !source || !engine || !engine.ctx) return;
-      var now = engine.ctx.currentTime;
-      startBufSec = getPositionSec();
-      startAudioSec = now;
-      currentRate = computeRate();
-      try { source.playbackRate.setTargetAtTime(currentRate, now, 0.025); } catch (_) {}
       updateRateBadge();
+      if ((!buffer && !fileUrl) || !playing || !engine || !engine.ctx) return;
+      var nextRate = computeRate();
+      var wantElement = shouldUseElementMode(nextRate);
+
+      /* Seamlessly switch between sample-accurate Buffer mode (1.0x) and Pitch-Preserving Element mode (!=1.0x) */
+      if ((wantElement && activeMode !== "element") || (!wantElement && activeMode === "element")) {
+        var curRaw = getRawPositionSec();
+        startAt(engine.ctx.currentTime + 0.015, curRaw);
+        return;
+      }
+
+      var now = engine.ctx.currentTime;
+      if (activeMode === "element" && audioEl) {
+        currentRate = nextRate;
+        audioEl.preservesPitch = keepPitch;
+        if ("webkitPreservesPitch" in audioEl) audioEl.webkitPreservesPitch = keepPitch;
+        if ("mozPreservesPitch" in audioEl) audioEl.mozPreservesPitch = keepPitch;
+        audioEl.playbackRate = currentRate;
+        return;
+      }
+      if (activeMode === "buffer" && source) {
+        if (now >= startAudioSec) {
+          startPlayPos = getSoundingPositionSec();
+          startAudioSec = now;
+        }
+        currentRate = nextRate;
+        try {
+          source.playbackRate.cancelScheduledValues(0);
+          source.playbackRate.setValueAtTime(currentRate, Math.max(now, startAudioSec));
+        } catch (_) {}
+      }
     }
 
     function nudgeOffsetMs(deltaMs) {
-      if (!buffer) return;
+      if (!buffer && !fileUrl) return;
+      var curRaw = getRawPositionSec();
       offsetMs = clamp(offsetMs + deltaMs, -2000, 2000);
       if (playing && engine && engine.ctx) {
-        var cur = getPositionSec() - (offsetMs - deltaMs) / 1000;
-        startAt(engine.ctx.currentTime + 0.01, cur);
+        startAt(engine.ctx.currentTime + 0.01, curRaw);
       }
       updateUI();
     }
 
     function updateRateBadge() {
       var rateBtn = document.getElementById("btn-backing-rate");
-      if (!rateBtn) return;
+      var pitchBtn = document.getElementById("btn-backing-pitch");
       var isEn = getLang() === "en";
       var r = computeRate();
-      rateBtn.classList.toggle("is-active", followBpm);
-      rateBtn.setAttribute("aria-pressed", followBpm ? "true" : "false");
-      rateBtn.textContent = followBpm
-        ? ((isEn ? "Sync " : "跟速 ") + Math.round(r * 100) + "%")
-        : (isEn ? "Orig 100%" : "原速");
+      if (rateBtn) {
+        rateBtn.classList.toggle("is-active", followBpm);
+        rateBtn.setAttribute("aria-pressed", followBpm ? "true" : "false");
+        rateBtn.textContent = followBpm
+          ? ((isEn ? "Sync " : "跟速 ") + Math.round(r * 100) + "%")
+          : (isEn ? "Orig 100%" : "原速");
+      }
+      if (pitchBtn) {
+        pitchBtn.classList.toggle("is-active", keepPitch);
+        pitchBtn.setAttribute("aria-pressed", keepPitch ? "true" : "false");
+        pitchBtn.textContent = isEn ? "Keep Pitch" : "保調";
+      }
     }
 
     function updateProgressUI() {
       var seek = document.getElementById("backing-seek");
       var tm = document.getElementById("backing-time");
-      if (!buffer) return;
-      var pos = getPositionSec();
-      if (seek && document.activeElement !== seek) {
-        seek.value = String(Math.round((pos / Math.max(0.01, buffer.duration)) * 1000));
+      var dur = durationSec || (buffer ? buffer.duration : 0);
+      if (!dur) return;
+      var pos = getRawPositionSec();
+      if (seek && !isSeeking) {
+        seek.value = String(Math.round((pos / Math.max(0.01, dur)) * 1000));
       }
-      if (tm) tm.textContent = fmtTime(pos) + " / " + fmtTime(buffer.duration);
+      if (tm) tm.textContent = fmtTime(pos) + " / " + fmtTime(dur);
     }
 
     function scheduleProgressLoop() {
       if (rafId || !playing) return;
       function tick() {
         rafId = 0;
-        if (!playing || !buffer) return;
+        if (!playing || (!buffer && !fileUrl)) return;
         updateProgressUI();
         rafId = window.requestAnimationFrame(tick);
       }
@@ -225,8 +437,9 @@
 
     function updateUI() {
       var bar = document.getElementById("backing-bar");
-      if (bar) bar.hidden = !Boolean(buffer);
-      if (!buffer) return;
+      var hasAny = Boolean(buffer || fileUrl);
+      if (bar) bar.hidden = !hasAny;
+      if (!hasAny) return;
       var nm = document.getElementById("backing-name");
       if (nm) nm.textContent = fileName;
       var offEl = document.getElementById("backing-offset");
@@ -265,15 +478,32 @@
         rateBtn.addEventListener("click", function () {
           followBpm = !followBpm;
           updateBpmSync();
-          updateRateBadge();
+        });
+      }
+      var pitchBtn = document.getElementById("btn-backing-pitch");
+      if (pitchBtn) {
+        pitchBtn.addEventListener("click", function () {
+          keepPitch = !keepPitch;
+          updateBpmSync();
         });
       }
       var seek = document.getElementById("backing-seek");
       if (seek) {
+        var beginSeek = function () { isSeeking = true; };
+        var endSeek = function () { isSeeking = false; };
+        seek.addEventListener("pointerdown", beginSeek);
+        seek.addEventListener("touchstart", beginSeek, { passive: true });
+        seek.addEventListener("mousedown", beginSeek);
+        seek.addEventListener("pointerup", endSeek);
+        seek.addEventListener("touchend", endSeek);
+        seek.addEventListener("mouseup", endSeek);
+        seek.addEventListener("change", endSeek);
+        seek.addEventListener("blur", endSeek);
         seek.addEventListener("input", function () {
-          if (!buffer) return;
-          var targetSec = (Number(seek.value) / 1000) * buffer.duration;
-          pausedBufSec = clamp(targetSec, 0, buffer.duration);
+          var dur = durationSec || (buffer ? buffer.duration : 0);
+          if (!dur) return;
+          var targetSec = (Number(seek.value) / 1000) * dur;
+          pausedBufSec = clamp(targetSec, 0, dur);
           if (playing && engine && engine.ctx) {
             startAt(engine.ctx.currentTime + 0.01, pausedBufSec);
           }
@@ -302,13 +532,26 @@
       clear: clear,
       startAt: startAt,
       stop: stop,
+      fadeOutAndStop: fadeOutAndStop,
       updateBpmSync: updateBpmSync,
       updateUI: updateUI,
-      hasTrack: function () { return Boolean(buffer); },
+      getResumeSync: getResumeSync,
+      hasTrack: function () { return Boolean(buffer || fileUrl); },
       isPlaying: function () { return playing; },
+      isKeepPitch: function () { return keepPitch; },
+      getActiveMode: function () { return activeMode; },
       getAnchorSec: function () { return anchorSec; },
       getOutputNode: function () { return outputNode; },
-      setBaseBpm: function (b) { if (isFinite(b) && b >= 40) { baseBpm = b; updateRateBadge(); } }
+      setAnchorSec: function (sec) {
+        var dur = durationSec || (buffer ? buffer.duration : 0);
+        if (isFinite(sec) && sec >= 0 && dur > 0) anchorSec = clamp(sec, 0, Math.max(0, dur - 0.5));
+      },
+      setBaseBpm: function (b) {
+        if (isFinite(b) && b >= 40) {
+          baseBpm = b;
+          updateBpmSync();
+        }
+      }
     };
   }
 

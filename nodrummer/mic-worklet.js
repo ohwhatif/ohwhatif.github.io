@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NoDrummer — Zero-Allocation Full-Duplex Mic + Reference AudioWorklet (v29.0)
+   NoDrummer — Zero-Allocation Full-Duplex Mic + Reference AudioWorklet (v30.0)
    ==========================================================================
    Runs on the browser's dedicated off-main-thread Web Audio rendering thread
    so main-thread UI, WASM inference, or Canvas repaints NEVER drop live PCM.
@@ -9,8 +9,8 @@
      the speaker.
    - Zero-allocation steady state: recycles transferred 512-sample Float32Array
      buffers returned by the consumer via `{ recycle: [ArrayBuffer, ...] }`.
-   - Stamps hardware-exact `currentTime` on each 512-sample (~10.7–11.6 ms)
-     chunk (zero main-thread IPC timestamp jitter).
+   - Zeroes missing reference blocks per chunk so recycled buffers NEVER leak
+     stale audio into PBFDAF, and supports `{ stop: true }` clean teardown.
    ========================================================================== */
 const CHUNK_LEN = 512;
 const MAX_POOL = 24;
@@ -21,12 +21,18 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
     this._pool = [];
     this._buf = new Float32Array(CHUNK_LEN);
     this._refBuf = new Float32Array(CHUNK_LEN);
-    this._hasRef = false;
+    this._chunkHasRef = false;
+    this._stopped = false;
     this._off = 0;
 
     this.port.onmessage = (ev) => {
       const d = ev && ev.data;
-      if (!d || !Array.isArray(d.recycle)) return;
+      if (!d) return;
+      if (d.stop) {
+        this._stopped = true;
+        return;
+      }
+      if (!Array.isArray(d.recycle)) return;
       for (let i = 0; i < d.recycle.length; i += 1) {
         const ab = d.recycle[i];
         if (this._pool.length < MAX_POOL && ab && ab.byteLength === CHUNK_LEN * 4) {
@@ -41,13 +47,13 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs) {
+    if (this._stopped) return false;
     const ch = inputs && inputs[0] && inputs[0][0];
     if (!ch || !ch.length) return true;
     const refIn = inputs && inputs[1];
     const refL = refIn && refIn[0];
     const refR = refIn && refIn[1];
     const hasRefBlock = Boolean(refL && refL.length === ch.length);
-    if (hasRefBlock) this._hasRef = true;
 
     const blockEndSec = currentTime + ch.length / sampleRate;
     let srcOff = 0;
@@ -55,6 +61,10 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
       const take = Math.min(ch.length - srcOff, CHUNK_LEN - this._off);
       this._buf.set(ch.subarray(srcOff, srcOff + take), this._off);
       if (hasRefBlock) {
+        if (!this._chunkHasRef && this._off > 0) {
+          this._refBuf.fill(0, 0, this._off);
+        }
+        this._chunkHasRef = true;
         if (refR && refR.length === ch.length) {
           for (let i = 0; i < take; i += 1) {
             this._refBuf[this._off + i] = 0.5 * (refL[srcOff + i] + refR[srcOff + i]);
@@ -62,6 +72,8 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
         } else {
           this._refBuf.set(refL.subarray(srcOff, srcOff + take), this._off);
         }
+      } else if (this._chunkHasRef) {
+        this._refBuf.fill(0, this._off, this._off + take);
       }
       this._off += take;
       srcOff += take;
@@ -69,7 +81,7 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
         const out = this._buf;
         const remainingInBlock = ch.length - srcOff;
         const chunkEndTime = blockEndSec - remainingInBlock / sampleRate;
-        if (this._hasRef) {
+        if (this._chunkHasRef) {
           const refOut = this._refBuf;
           this.port.postMessage(
             { pcm: out, ref: refOut, endTime: chunkEndTime },
@@ -80,6 +92,7 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
           this.port.postMessage({ pcm: out, endTime: chunkEndTime }, [out.buffer]);
         }
         this._buf = this._acquire();
+        this._chunkHasRef = false;
         this._off = 0;
       }
     }

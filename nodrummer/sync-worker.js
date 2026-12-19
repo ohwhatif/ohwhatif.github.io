@@ -1,11 +1,12 @@
 /* ============================================================================
- * PocketSyncWorker — Off-Main-Thread LiveSync + BeatNet Worker (v29.0)
+ * PocketSyncWorker — Off-Main-Thread LiveSync + BeatNet Worker (v30.0)
  * ============================================================================
  * Runs PBFDAF + Wiener AEC, streaming causal PocketBeatNet, and dynamics
  * tracking completely off the UI main thread so scrolling, BPM dragging, and
  * 60fps Canvas repaints never collide with real-time echo cancellation.
- * Recycles transferred 512-sample ArrayBuffers back to the caller so the
- * AudioWorklet stays zero-allocation in steady state.
+ * Propagates `epoch` to prevent stale in-flight BPM/phase actions from
+ * overwriting manual user edits, and recycles 512-sample ArrayBuffers back
+ * to the AudioWorklet for zero-allocation steady-state operation.
  * ============================================================================ */
 /* global importScripts, self */
 (function () {
@@ -61,6 +62,12 @@
       liveSync.notifyManualPhaseOffset(msg.deltaSec, msg.nowAudioSec);
       return;
     }
+    if (msg.type === "scaleDynamicsBaseline") {
+      if (typeof liveSync.scaleDynamicsBaseline === "function") {
+        liveSync.scaleDynamicsBaseline(msg.mult);
+      }
+      return;
+    }
     if (msg.type === "recordDrumEvent") {
       liveSync.recordDrumEvent(msg.audioTimeSec, msg.energy, msg.meta);
       return;
@@ -101,7 +108,9 @@
       var telemetry = null;
       if (snap || (nowMs - lastTelemetrySentMs) >= 45) {
         lastTelemetrySentMs = nowMs;
-        telemetry = liveSync.getVisualTelemetry();
+        telemetry = (typeof liveSync.getDynamicsTelemetry === "function")
+          ? liveSync.getDynamicsTelemetry()
+          : liveSync.getVisualTelemetry();
       }
 
       var recycle = [];
@@ -112,6 +121,7 @@
       self.postMessage({
         type: "result",
         gen: msg.gen,
+        epoch: msg.epoch,
         snap: snap || null,
         actions: actions,
         telemetry: telemetry,

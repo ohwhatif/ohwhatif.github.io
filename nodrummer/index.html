@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self';"
+    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self'; child-src 'self';"
   >
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
@@ -19,27 +19,29 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=29.0">
-  <script src="./storage-share.js?v=29.0" defer></script>
-  <script src="./grooves.js?v=29.0" defer></script>
-  <script src="./i18n.js?v=29.0" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=30.0">
+  <script src="./storage-share.js?v=30.0" defer></script>
+  <script src="./grooves.js?v=30.0" defer></script>
+  <script src="./i18n.js?v=30.0" defer></script>
   <script src="./vendor/ort.wasm.min.js" defer></script>
-  <script src="./neural-beatthis.js?v=29.0" defer></script>
-  <script src="./neural-beatnet.js?v=29.0" defer></script>
-  <script src="./analyzer-dsp.js?v=29.0" defer></script>
-  <script src="./analyzer-style.js?v=29.0" defer></script>
-  <script src="./analyzer-viterbi.js?v=29.0" defer></script>
-  <script src="./audio-analyzer.js?v=29.0" defer></script>
-  <script src="./drum-samples.js?v=29.0" defer></script>
-  <script src="./drum-engine.js?v=29.0" defer></script>
-  <script src="./sync-aec.js?v=29.0" defer></script>
-  <script src="./live-sync.js?v=29.0" defer></script>
-  <script src="./calibrator.js?v=29.0" defer></script>
-  <script src="./stage-view.js?v=29.0" defer></script>
-  <script src="./backing-track.js?v=29.0" defer></script>
-  <script src="./setlist.js?v=29.0" defer></script>
-  <script src="./recorder-export.js?v=29.0" defer></script>
-  <script src="./app.js?v=29.0" defer></script>
+  <script src="./neural-beatthis.js?v=30.0" defer></script>
+  <script src="./neural-beatnet.js?v=30.0" defer></script>
+  <script src="./analyzer-dsp.js?v=30.0" defer></script>
+  <script src="./analyzer-style.js?v=30.0" defer></script>
+  <script src="./analyzer-viterbi.js?v=30.0" defer></script>
+  <script src="./audio-analyzer.js?v=30.0" defer></script>
+  <script src="./drum-samples.js?v=30.0" defer></script>
+  <script src="./drum-engine.js?v=30.0" defer></script>
+  <script src="./sync-aec.js?v=30.0" defer></script>
+  <script src="./live-sync.js?v=30.0" defer></script>
+  <script src="./sync-bridge.js?v=30.0" defer></script>
+  <script src="./calibrator.js?v=30.0" defer></script>
+  <script src="./stage-view.js?v=30.0" defer></script>
+  <script src="./backing-track.js?v=30.0" defer></script>
+  <script src="./setlist.js?v=30.0" defer></script>
+  <script src="./recorder-export.js?v=30.0" defer></script>
+  <script src="./studio-console.js?v=30.0" defer></script>
+  <script src="./app.js?v=30.0" defer></script>
 </head>
 <body data-theme-kit="cajon">
   <div class="ambient-stage-bg" aria-hidden="true"></div>
@@ -169,6 +171,7 @@
               </label>
               <button type="button" class="tune-btn" id="btn-backing-hpf" aria-pressed="false" data-i18n="backingHpfBtn" title="濾除 145Hz 以下低頻，避免原曲大鼓打架">清低頻</button>
               <button type="button" class="tune-btn is-active" id="btn-backing-rate" aria-pressed="true" title="讓原曲速度自動跟隨 BPM 滑桿變化">跟速 100%</button>
+              <button type="button" class="tune-btn is-active" id="btn-backing-pitch" aria-pressed="true" data-i18n="backingPitchBtn" title="放慢或加快原曲練習時維持原本音高，吉他不走音">保調</button>
               <div class="backing-align">
                 <span class="tune-label" data-i18n="backingOffLabel">對齊：</span>
                 <button type="button" class="tune-btn" id="btn-backing-off-m100">−100</button>
@@ -177,6 +180,17 @@
                 <button type="button" class="tune-btn" id="btn-backing-off-p15">+15</button>
                 <button type="button" class="tune-btn" id="btn-backing-off-p100">+100</button>
               </div>
+            </div>
+          </div>
+
+          <!-- In-Page Jam Recording Take Preview Bar (hidden until recording completes) -->
+          <div class="rec-preview-bar" id="rec-preview-bar" hidden>
+            <button type="button" class="tune-btn is-active rec-preview-play" id="btn-rec-play" aria-pressed="false">▶ 試聽 0:00</button>
+            <span class="rec-preview-meta" id="rec-preview-meta">pocket-drummer.webm</span>
+            <div class="rec-preview-actions">
+              <button type="button" class="tune-btn" id="btn-rec-dl">下載</button>
+              <button type="button" class="tune-btn" id="btn-rec-redo">重錄</button>
+              <button type="button" class="tune-btn backing-close" id="btn-rec-discard" aria-label="清除錄音">×</button>
             </div>
           </div>
         </div>
@@ -206,7 +220,7 @@
                 </svg>
                 <span data-i18n="fileBtn">匯入音檔</span>
               </button>
-              <input type="file" id="audio-file-input" accept="audio/*" hidden>
+              <input type="file" id="audio-file-input" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
 
               <button type="button" class="btn-ghost-pill" id="btn-tap" title="依心中節拍連敲 4 下定速（快捷鍵 T）">
                 <svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">

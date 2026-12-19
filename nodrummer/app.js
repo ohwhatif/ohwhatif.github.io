@@ -1,20 +1,27 @@
 /* ============================================================================
- * Pocket Drummer — Main Application Controller (v27.0)
+ * Pocket Drummer — Main Application Controller (v30.0)
  * ============================================================================
  * Architecture (clean, single-responsibility modules):
- *   - i18n.js          : Bilingual copy (zh-Hant / en), kit colors, crate tabs
- *   - calibrator.js    : Hardware latency storage, 3-Ping & 8-Tap calibrators
- *   - stage-view.js    : 60fps canvas stage, mic meter & Live Phase-Sync Scope
- *   - drum-engine.js   : Zero-latency studio procedural drum synth & scheduler
- *   - live-sync.js     : Hybrid PBFDAF + Wiener + Streaming BeatNet live tracker
- *   - audio-analyzer.js: Stage-1 VAD + Beat This! / BeatNet tempo & meter engine
- *   - app.js (this)    : State coordination, mic capture lifecycle & UI wiring
+ *   - storage-share.js  : APP_VERSION, validated localStorage & compact share URL
+ *   - i18n.js           : Bilingual copy (zh-Hant / en), kit colors, crate tabs
+ *   - drum-samples.js   : 25 phase-aligned VCSL CC0 samples & loudness matching
+ *   - drum-engine.js    : Zero-latency hybrid acoustic/synth engine & scheduler
+ *   - live-sync.js      : Hybrid PBFDAF + Wiener + Streaming BeatNet live tracker
+ *   - sync-bridge.js    : Off-main-thread sync-worker bridge & Auto-Dynamics
+ *   - studio-console.js : 4-lane mixer, Swing/Room controls & Speed Trainer
+ *   - backing-track.js  : Pitch-preserving sync backing track & bar-step resume
+ *   - setlist.js        : Personal 100-song local setlist manager
+ *   - recorder-export.js: Jam Recorder + Take Preview, GM MIDI & Hybrid WAV export
+ *   - calibrator.js     : Per-device latency storage, 3-Ping & 8-Tap calibrators
+ *   - stage-view.js     : 60fps canvas stage, mic meter & Live Phase-Sync Scope
+ *   - audio-analyzer.js : Stage-1 VAD + Beat This! / BeatNet tempo & meter engine
+ *   - app.js (this)     : State coordination, mic capture lifecycle & UI wiring
  * ============================================================================ */
 (function () {
   "use strict";
 
   var STORAGE = window.PocketStorage || {};
-  var APP_VER = STORAGE.APP_VERSION || "29.0";
+  var APP_VER = STORAGE.APP_VERSION || "30.0";
   var WORKLET_URL = "./mic-worklet.js?v=" + APP_VER;
   var SYNC_WORKER_URL = "./sync-worker.js?v=" + APP_VER;
   var NEURAL_WORKER_URL = "./neural-worker.js?v=" + APP_VER;
@@ -41,154 +48,11 @@
 
   var currentLang = "zh-Hant";
   var liveSyncEnabled = true;
-  var autoDynamicsEnabled = false;
-  var dynLoudSinceMs = 0;
-  var dynQuietSinceMs = 0;
-  var dynManualHoldUntil = 0;
   var saveStateTimer = 0;
   var isRestoringState = false;
   var extraSeedsRequested = false;
   var ensureExtraSeedsLoaded = null;
 
-  /* Speed Trainer state */
-  var trainerActive = false;
-  var trainerTargetBpm = 120;
-  var trainerEveryBars = 4;
-  var trainerStepBpm = 2;
-  var trainerBarAccum = 0;
-  var updateTrainerUI = function () {};
-
-  /* ---- Off-Main-Thread LiveSync Worker Bridge (with transparent main-thread fallback) ---- */
-  function createLiveSyncBridge() {
-    var fallback = (typeof window.PocketLiveSync === "function") ? new window.PocketLiveSync() : null;
-    var worker = null;
-    var workerReady = false;
-    var wfActiveCache = false;
-    var totalNudgesCache = 0;
-    var cachedTel = null;
-
-    if (typeof Worker === "function" && window.location && window.location.protocol !== "file:") {
-      try {
-        worker = new Worker(SYNC_WORKER_URL);
-        worker.onmessage = function (ev) {
-          var d = ev && ev.data;
-          if (!d) return;
-          if (d.type === "ready") {
-            workerReady = Boolean(d.ok);
-            return;
-          }
-          if (d.type === "result") {
-            if (Array.isArray(d.recycle) && d.recycle.length) recycleWorkletBuffers(d.recycle);
-            if (d.gen !== micSessionGen || !isLiveFollowing || !engine.isPlaying) return;
-            wfActiveCache = Boolean(d.wfActive);
-            if (d.telemetry) {
-              cachedTel = d.telemetry;
-              handleAutoDynamics(cachedTel);
-            }
-            if (d.actions) {
-              if (typeof d.actions.setBpm === "number" && isFinite(d.actions.setBpm)) {
-                engine.setBpm(d.actions.setBpm, { foldOctave: false });
-              }
-              if (typeof d.actions.nudgePhase === "number" && isFinite(d.actions.nudgePhase) && Math.abs(d.actions.nudgePhase) > 1e-5) {
-                engine.nudgePhase(d.actions.nudgePhase);
-                totalNudgesCache += 1;
-              }
-            }
-            if (d.snap) {
-              stageView.updateSyncPill(d.snap);
-              if (d.snap.bpmAdjusted) updateBpmDisplay();
-              if (d.snap.mode === "speaker-aec") calibrator.recordLiveSyncTau(d.snap.tauMs, d.snap.echoCorr);
-            }
-          }
-        };
-        worker.onerror = function () {
-          workerReady = false;
-          try { worker.terminate(); } catch (_) {}
-          worker = null;
-        };
-        worker.postMessage({ type: "init", modelUrl: "./models/beatnet-m1-int8.bin" });
-      } catch (_) {
-        worker = null;
-        workerReady = false;
-      }
-    }
-
-    return {
-      get totalNudges() { return workerReady ? totalNudgesCache : (fallback ? fallback.totalNudges : 0); },
-      isUsingWorker: function () { return workerReady; },
-      isWaveformAecActive: function () { return workerReady ? wfActiveCache : Boolean(fallback && fallback.isWaveformAecActive()); },
-      reset: function (defaultTauSec) {
-        totalNudgesCache = 0;
-        wfActiveCache = false;
-        cachedTel = null;
-        dynLoudSinceMs = 0;
-        dynQuietSinceMs = 0;
-        if (workerReady && worker) worker.postMessage({ type: "reset", defaultTauSec: defaultTauSec });
-        if (fallback) fallback.reset(defaultTauSec);
-      },
-      notifyExternalReset: function (nowAudioSec, opts) {
-        if (workerReady && worker) worker.postMessage({ type: "notifyExternalReset", nowAudioSec: nowAudioSec, opts: opts });
-        else if (fallback) fallback.notifyExternalReset(nowAudioSec, opts);
-      },
-      notifyManualPhaseOffset: function (deltaSec, nowAudioSec) {
-        if (workerReady && worker) worker.postMessage({ type: "notifyManualPhaseOffset", deltaSec: deltaSec, nowAudioSec: nowAudioSec });
-        else if (fallback) fallback.notifyManualPhaseOffset(deltaSec, nowAudioSec);
-      },
-      recordDrumEvent: function (audioTimeSec, energy, meta) {
-        if (workerReady && worker) worker.postMessage({ type: "recordDrumEvent", audioTimeSec: audioTimeSec, energy: energy, meta: meta });
-        else if (fallback) fallback.recordDrumEvent(audioTimeSec, energy, meta);
-      },
-      getVisualTelemetry: function () {
-        if (workerReady) {
-          if (!cachedTel) return null;
-          var p = cachedTel.musicPulse || 0;
-          cachedTel.musicPulse = p * 0.84 < 0.01 ? 0 : p * 0.84;
-          return cachedTel;
-        }
-        return fallback ? fallback.getVisualTelemetry() : null;
-      },
-      /* Returns true if chunk buffers were transferred away to the worker (caller must NOT recycle them). */
-      processChunk: function (chunk, refChunk, sr, nowAudio, myGen) {
-        if (workerReady && worker && chunk && chunk.buffer && chunk.buffer.byteLength > 0) {
-          var transfer = [chunk.buffer];
-          if (refChunk && refChunk.buffer && refChunk.buffer.byteLength > 0) transfer.push(refChunk.buffer);
-          worker.postMessage({
-            type: "chunk",
-            gen: myGen,
-            pcm: chunk,
-            ref: refChunk || null,
-            sampleRate: sr,
-            endTime: nowAudio,
-            engineState: {
-              isPlaying: Boolean(engine.isPlaying),
-              hasGroove: Boolean(engine.groove),
-              grooveId: engine.groove ? engine.groove.id : "",
-              bpm: engine.bpm,
-              exactBpm: engine.exactBpm || engine.bpm,
-              beatAnchorAudioSec: engine.getBeatAnchorSec ? engine.getBeatAnchorSec() : engine.nextNoteTime
-            }
-          }, transfer);
-          return true;
-        }
-        if (!fallback) return false;
-        if (refChunk && typeof fallback.pushStereoChunk === "function") {
-          fallback.pushStereoChunk(chunk, refChunk, sr, nowAudio);
-        } else {
-          fallback.pushMicChunk(chunk, sr, nowAudio);
-        }
-        var snap = fallback.evaluate(engine, nowAudio);
-        if (autoDynamicsEnabled) handleAutoDynamics(fallback.getVisualTelemetry());
-        if (snap) {
-          stageView.updateSyncPill(snap);
-          if (snap.bpmAdjusted) updateBpmDisplay();
-          if (snap.mode === "speaker-aec") calibrator.recordLiveSyncTau(snap.tauMs, snap.echoCorr);
-        }
-        return false;
-      }
-    };
-  }
-
-  var liveSync = createLiveSyncBridge();
   var selectedGroove = grooves[0];
   var currentMatches = [];
   var detectedStyle = null;
@@ -243,6 +107,15 @@
     } catch (_) {}
   }
 
+  function isAudioNeededNow() {
+    return Boolean(
+      engine.isPlaying ||
+      isListening ||
+      isStartingMic ||
+      (calibrator && (calibrator.isPingActive() || calibrator.isTapActive()))
+    );
+  }
+
   function bindAudioContextResilience() {
     if (audioCtxStateBound || !engine || !engine.ctx) return;
     audioCtxStateBound = true;
@@ -250,7 +123,7 @@
       engine.ctx.addEventListener("statechange", function () {
         if (!engine.ctx) return;
         if (engine.ctx.state === "interrupted" || engine.ctx.state === "suspended") {
-          if (document.visibilityState === "visible" && (engine.isPlaying || isListening)) {
+          if (document.visibilityState === "visible" && isAudioNeededNow()) {
             engine.ctx.resume().catch(function () {});
           }
         }
@@ -298,52 +171,45 @@
     try { micProcessor.port.postMessage({ recycle: valid }, valid); } catch (_) {}
   }
 
-  /* Opt-in Auto-Dynamics: lifts into Chorus on sustained loud strums, drops to Verse on soft passages, pauses on stops */
-  function handleAutoDynamics(tel) {
-    if (!autoDynamicsEnabled || !tel || !engine.isPlaying || !isLiveFollowing) return;
-    if (tel.mode !== "speaker-aec" && tel.mode !== "clean") return;
-    var nowMs = Date.now();
-    var barSec = engine.getStepDurationSec() * ((selectedGroove && selectedGroove.steps) || 16);
-    var stopThreshSec = Math.max(1.8, barSec * 1.1);
-
-    if (tel.hadMusic && tel.silentSec >= stopThreshSec) {
-      if (!engine.breakMuted) {
-        engine.setBreakMute(true);
-        stageView.updateHud();
-        stageView.ensureLoop();
-      }
-      dynLoudSinceMs = 0;
-      dynQuietSinceMs = 0;
-      return;
-    }
-    if (engine.breakMuted && tel.musicRms >= 0.0038) {
-      engine.setBreakMute(false);
+  /* ---- Instantiate Modular Subsystems ---- */
+  var liveSync = window.PocketSyncBridge.create({
+    engine: engine,
+    workerUrl: SYNC_WORKER_URL,
+    getMicSessionGen: function () { return micSessionGen; },
+    isLiveFollowing: function () { return isLiveFollowing; },
+    getSelectedGroove: function () { return selectedGroove; },
+    recycleWorkletBuffers: recycleWorkletBuffers,
+    onSnap: function (snap) {
+      stageView.updateSyncPill(snap);
+      if (snap.bpmAdjusted) updateBpmDisplay();
+      if (snap.mode === "speaker-aec") calibrator.recordLiveSyncTau(snap.tauMs, snap.echoCorr);
+    },
+    onAutoSection: function (sec) {
+      setSectionUI(sec, false);
+    },
+    onBreakChanged: function () {
       stageView.updateHud();
       stageView.ensureLoop();
     }
-    if (nowMs < dynManualHoldUntil || !tel.baselineRms || tel.baselineRms < 0.001) return;
+  });
 
-    var ratio = tel.musicRms / tel.baselineRms;
-    if (ratio >= 1.65 && tel.musicRms >= 0.006 && engine.section !== "chorus") {
-      if (!dynLoudSinceMs) dynLoudSinceMs = nowMs;
-      if (nowMs - dynLoudSinceMs >= 2200) {
-        dynLoudSinceMs = 0;
-        engine.queueFill();
-        setSectionUI("chorus", false);
+  var studioConsole = window.PocketStudioConsole.create({
+    engine: engine,
+    getSelectedGroove: function () { return selectedGroove; },
+    getLang: function () { return currentLang; },
+    t: t,
+    setStatus: setStatus,
+    onMixChanged: function (redrawStage) {
+      if (redrawStage) stageView.ensureLoop();
+      scheduleSaveState();
+    },
+    onBpmChanged: function () { updateBpmDisplay(); },
+    onTrainerBpmStep: function () {
+      if (isLiveFollowing && liveSync && engine.ctx) {
+        liveSync.notifyExternalReset(engine.ctx.currentTime);
       }
-      dynQuietSinceMs = 0;
-    } else if (ratio <= 0.62 && tel.musicRms >= 0.002 && engine.section !== "verse") {
-      if (!dynQuietSinceMs) dynQuietSinceMs = nowMs;
-      if (nowMs - dynQuietSinceMs >= 2800) {
-        dynQuietSinceMs = 0;
-        setSectionUI("verse", false);
-      }
-      dynLoudSinceMs = 0;
-    } else {
-      dynLoudSinceMs = 0;
-      dynQuietSinceMs = 0;
     }
-  }
+  });
 
   function captureJamSnapshot() {
     return {
@@ -355,7 +221,7 @@
       autoFill: Boolean(engine.autoFillEnabled),
       countIn: Boolean(engine.countInEnabled),
       liveSync: Boolean(liveSyncEnabled),
-      autoDynamics: Boolean(autoDynamicsEnabled),
+      autoDynamics: Boolean(liveSync && liveSync.isAutoDynamicsEnabled()),
       section: engine.section === "chorus" ? "chorus" : "verse",
       lang: currentLang,
       swing: engine.userSwing,
@@ -377,41 +243,36 @@
     }, 320);
   }
 
-  function syncStudioTrayUI() {
-    var lanes = ["kick", "snare", "hat", "rim"];
-    for (var i = 0; i < lanes.length; i += 1) {
-      var ln = lanes[i];
-      var sl = document.querySelector('[data-gain-lane="' + ln + '"]');
-      if (sl && engine.voiceGains) sl.value = String(Math.round((engine.voiceGains[ln] !== undefined ? engine.voiceGains[ln] : 1) * 100));
-      var mb = document.querySelector('[data-mute-lane="' + ln + '"]');
-      if (mb && engine.voiceMutes) {
-        var muted = Boolean(engine.voiceMutes[ln]);
-        mb.classList.toggle("is-muted", muted);
-        mb.setAttribute("aria-pressed", muted ? "true" : "false");
+  function applyJamSnapshot(snap, opts) {
+    if (!snap) return;
+    var cfg = opts || {};
+    if (cfg.fromSetlist) {
+      refineGen += 1;
+      hideAbstainCard();
+      stopActiveListeningOrCal();
+      studioConsole.pauseTrainer();
+      engine.outroPending = false;
+      engine.setBreakMute(false);
+      var outroPadEl = document.getElementById("pad-outro");
+      if (outroPadEl) outroPadEl.classList.remove("is-armed");
+      if (backingTrack && backingTrack.isPlaying()) backingTrack.stop(false);
+      if (isLiveFollowing && liveSync && engine.ctx) {
+        liveSync.notifyExternalReset(engine.ctx.currentTime, { clearUserOffset: true });
       }
     }
-    var effSwing = (typeof engine.userSwing === "number" && isFinite(engine.userSwing))
-      ? engine.userSwing
-      : ((selectedGroove && selectedGroove.swing) || 0);
-    var swSl = document.getElementById("mix-swing");
-    var swVal = document.getElementById("mix-swing-val");
-    if (swSl) swSl.value = String(Math.round(effSwing * 100));
-    if (swVal) swVal.textContent = Math.round(effSwing * 100) + "%";
-    var rmSl = document.getElementById("mix-room");
-    var rmVal = document.getElementById("mix-room-val");
-    var rmPct = Math.round((typeof engine.roomScale === "number" ? engine.roomScale : 1) * 100);
-    if (rmSl) rmSl.value = String(rmPct);
-    if (rmVal) rmVal.textContent = rmPct + "%";
-  }
-
-  function applyJamSnapshot(snap) {
-    if (!snap) return;
     isRestoringState = true;
     try {
       if (typeof snap.bpm === "number" && isFinite(snap.bpm)) engine.setBpm(snap.bpm, { foldOctave: false });
       if (snap.grooveId) {
         for (var i = 0; i < grooves.length; i += 1) {
           if (grooves[i].id === snap.grooveId) {
+            if (!currentMatches.some(function (m) { return m.groove.id === grooves[i].id; })) {
+              currentMatches = [
+                { groove: grooves[i], score: 1 },
+                currentMatches[0] || { groove: grooves[0], score: 0.9 },
+                currentMatches[1] || { groove: grooves[1], score: 0.85 }
+              ];
+            }
             selectGroove(grooves[i], false);
             break;
           }
@@ -438,30 +299,37 @@
         var lb = document.getElementById("btn-live-sync");
         if (lb) { lb.classList.toggle("is-active", liveSyncEnabled); lb.setAttribute("aria-pressed", liveSyncEnabled ? "true" : "false"); }
       }
-      if (typeof snap.autoDynamics === "boolean") {
-        autoDynamicsEnabled = snap.autoDynamics;
+      if (typeof snap.autoDynamics === "boolean" && liveSync) {
+        liveSync.setAutoDynamics(snap.autoDynamics);
         var ab = document.getElementById("btn-autodym");
-        if (ab) { ab.classList.toggle("is-active", autoDynamicsEnabled); ab.setAttribute("aria-pressed", autoDynamicsEnabled ? "true" : "false"); }
+        if (ab) { ab.classList.toggle("is-active", snap.autoDynamics); ab.setAttribute("aria-pressed", snap.autoDynamics ? "true" : "false"); }
       }
       if (snap.section === "chorus" || snap.section === "verse") setSectionUI(snap.section, false);
-      if (snap.swing !== undefined && snap.swing !== null) engine.setSwing(snap.swing);
-      if (typeof snap.room === "number" && isFinite(snap.room)) engine.setRoomAmount(snap.room);
-      if (snap.voiceMix) {
-        var lanes = ["kick", "snare", "hat", "rim"];
-        for (var li = 0; li < lanes.length; li += 1) {
-          var ln = lanes[li];
-          if (snap.voiceMix.gains && typeof snap.voiceMix.gains[ln] === "number") engine.setVoiceGain(ln, snap.voiceMix.gains[ln]);
-          if (snap.voiceMix.mutes && typeof snap.voiceMix.mutes[ln] === "boolean") engine.setVoiceMute(ln, snap.voiceMix.mutes[ln]);
-        }
+      /* P1-5 fix: always apply swing (including null to clear previous song's swing!) and reset room/mix when absent */
+      engine.setSwing(snap.swing !== undefined ? snap.swing : null);
+      engine.setRoomAmount((typeof snap.room === "number" && isFinite(snap.room)) ? snap.room : 1.0);
+      var lanes = ["kick", "snare", "hat", "rim"];
+      for (var li = 0; li < lanes.length; li += 1) {
+        var ln = lanes[li];
+        var gVal = (snap.voiceMix && snap.voiceMix.gains && typeof snap.voiceMix.gains[ln] === "number")
+          ? snap.voiceMix.gains[ln]
+          : 1.0;
+        var mVal = Boolean(snap.voiceMix && snap.voiceMix.mutes && snap.voiceMix.mutes[ln] === true);
+        engine.setVoiceGain(ln, gVal);
+        engine.setVoiceMute(ln, mVal);
       }
       if (snap.stepOverrides && typeof snap.stepOverrides === "object") {
-        engine.stepOverrides = STORAGE.sanitizeOverrides ? STORAGE.sanitizeOverrides(snap.stepOverrides, grooves) : Object.assign({}, snap.stepOverrides);
+        engine.stepOverrides = STORAGE.sanitizeOverrides
+          ? STORAGE.sanitizeOverrides(snap.stepOverrides, grooves)
+          : Object.assign({}, snap.stepOverrides);
+      } else if (cfg.fromSetlist) {
+        engine.stepOverrides = {};
       }
-      syncStudioTrayUI();
+      studioConsole.syncUI();
       updateBpmDisplay();
       stageView.updateHud();
       stageView.ensureLoop();
-      if (backingTrack) backingTrack.updateBpmSync();
+      if (backingTrack && !cfg.fromSetlist) backingTrack.updateBpmSync();
     } finally {
       isRestoringState = false;
     }
@@ -491,13 +359,21 @@
     backingTrack = window.PocketBackingTrack.create({
       engine: engine,
       getLang: function () { return currentLang; },
-      onTrackChanged: function () { stageView.ensureLoop(); }
+      onTrackChanged: function (hasTrack) {
+        if (hasTrack && exporter && exporter.isRecording() && backingTrack.getOutputNode()) {
+          exporter.attachExtraNode(backingTrack.getOutputNode(), false);
+        }
+        stageView.ensureLoop();
+      }
     });
   }
   if (window.PocketSetlist) {
     setlist = window.PocketSetlist.create({
       getSnapshot: captureJamSnapshot,
-      applySnapshot: function (snap) { applyJamSnapshot(snap); scheduleSaveState(); },
+      applySnapshot: function (snap) {
+        applyJamSnapshot(snap, { fromSetlist: true });
+        scheduleSaveState();
+      },
       getGrooves: function () { return grooves; },
       getLang: function () { return currentLang; },
       i18n: I18N,
@@ -509,8 +385,9 @@
     exporter = window.PocketExport.create({
       engine: engine,
       getGroove: function () { return selectedGroove; },
-      getMicNode: function () { return micPreampNode; },
+      getRawMicNode: function () { return micSource; },
       getBackingNode: function () { return backingTrack ? backingTrack.getOutputNode() : null; },
+      isSpeakerAec: function () { return Boolean(calibrator && calibrator.getOutputMode() === "speaker" && isLiveFollowing); },
       getLang: function () { return currentLang; },
       t: t,
       setStatus: setStatus
@@ -530,6 +407,8 @@
         engine.stop();
         setPlayUI(false);
       }
+      if (backingTrack) backingTrack.stop(false);
+      if (exporter) exporter.stopPreview();
       cleanupMic();
     },
     isMicStarting: function () { return isStartingMic; },
@@ -565,6 +444,7 @@
     micRefConnected = false;
     if (micProcessor) {
       if (micProcessor.port) {
+        try { micProcessor.port.postMessage({ stop: true }); } catch (_) {}
         try { micProcessor.port.onmessage = null; } catch (_) {}
       }
       try { micProcessor.disconnect(); } catch (_) {}
@@ -741,8 +621,29 @@
     }
     stageView.state.stepDurMs = Math.max(45, engine.getStepDurationSec() * 1000);
     if (backingTrack) backingTrack.updateBpmSync();
-    updateTrainerUI();
+    studioConsole.updateTrainerUI();
     scheduleSaveState();
+  }
+
+  function startPlaybackWithBacking(opts) {
+    var cfg = opts || {};
+    if (exporter) exporter.stopPreview();
+    if (!isLiveFollowing) setAudioSessionType("playback");
+    var hasBacking = Boolean(backingTrack && backingTrack.hasTrack());
+    var rSync = (hasBacking && backingTrack.getResumeSync && selectedGroove)
+      ? backingTrack.getResumeSync(engine.exactBpm || engine.bpm, selectedGroove.steps, selectedGroove.beatsPerBar)
+      : null;
+    var lead = typeof cfg.leadSec === "number" ? cfg.leadSec : 0.04;
+    var allowCountIn = hasBacking ? false : Boolean(cfg.allowCountIn && engine.countInEnabled);
+    var startStep = (typeof cfg.startStep === "number") ? cfg.startStep : (rSync ? rSync.startStep : 0);
+    return engine.start(lead, { allowCountIn: allowCountIn, startStep: startStep }).then(function () {
+      bindAudioContextResilience();
+      if (hasBacking && engine.isPlaying && engine.ctx) {
+        var trackWhen = engine.nextNoteTime > engine.ctx.currentTime ? engine.nextNoteTime : (engine.ctx.currentTime + lead);
+        backingTrack.startAt(trackWhen, rSync ? rSync.rawPosSec : undefined);
+      }
+      if (engine.isPlaying) setPlayUI(true);
+    });
   }
 
   function setPlayUI(playing) {
@@ -781,7 +682,7 @@
   }
 
   function setSectionUI(section, isUserAction) {
-    if (isUserAction !== false && !isRestoringState) dynManualHoldUntil = Date.now() + 8000;
+    if (isUserAction !== false && !isRestoringState && liveSync) liveSync.markManualSectionHold();
     engine.setSection(section);
     var pads = document.querySelectorAll("[data-section]");
     for (var i = 0; i < pads.length; i += 1) {
@@ -850,7 +751,7 @@
     renderCrateGrid();
     if (!isRestoringState) {
       engine.setSwing(null);
-      syncStudioTrayUI();
+      studioConsole.syncUI();
     }
     stageView.ensureLoop();
     scheduleSaveState();
@@ -902,11 +803,7 @@
           stopActiveListeningOrCal();
           selectGroove(g, true);
           if (!engine.isPlaying) {
-            setAudioSessionType("playback");
-            engine.start().then(function () {
-              bindAudioContextResilience();
-              setPlayUI(true);
-            });
+            startPlaybackWithBacking({ leadSec: 0.04, allowCountIn: false });
           }
         });
         list.appendChild(btn);
@@ -981,11 +878,7 @@
           }
           selectGroove(g, true);
           if (!engine.isPlaying) {
-            setAudioSessionType("playback");
-            engine.start(0.03, { allowCountIn: false }).then(function () {
-              bindAudioContextResilience();
-              setPlayUI(true);
-            });
+            startPlaybackWithBacking({ leadSec: 0.03, allowCountIn: false });
           }
         });
         grid.appendChild(card);
@@ -1222,7 +1115,9 @@
     }
     calibrator.cancelTapCalibration(false);
     calibrator.cancelPingCalibration();
+    studioConsole.pauseTrainer();
     if (backingTrack) backingTrack.stop(false);
+    if (exporter) exporter.stopPreview();
     if (typeof ensureExtraSeedsLoaded === "function") ensureExtraSeedsLoaded();
     if (isLiveFollowing) cleanupMic();
     speechRetryCount = 0;
@@ -1262,182 +1157,199 @@
         return;
       }
 
-      usingAudioWorklet = Boolean(useWorklet);
-      micStream = stream;
-      captureSampleRate = engine.ctx.sampleRate || 44100;
-      lastChunkPerfMs = performance.now();
-      streamSession = window.PocketAnalyzer.createStreamSession(captureSampleRate, grooves);
-
-      var audioTracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
-      if (audioTracks.length && audioTracks[0]) {
-        audioTracks[0].onended = function () {
-          if (micStream !== stream) return;
-          var wasPlaying = Boolean(isLiveFollowing && engine.isPlaying);
-          cleanupMic();
-          setStatus(t(wasPlaying ? "statusMicEndedPlaying" : "statusMicEndedListening"));
-        };
-      }
-
-      micPreampGain = AUDIO_CFG.preampInit;
-      micSmoothPeak = 0;
-      liveClipStreak = 0;
-      lastAgcPerfMs = performance.now();
-
-      function handleMicChunk(chunk, refChunk, hwEndTimeSec) {
-        if (myMicGen !== micSessionGen) return;
-        var step = Math.max(1, Math.floor(chunk.length / liveWaveData.length));
-        var chunkPeak = 0;
-        for (var c = 0; c < chunk.length; c += 1) {
-          var av = chunk[c] < 0 ? -chunk[c] : chunk[c];
-          if (av > chunkPeak) chunkPeak = av;
-        }
-        for (var i = 0; i < liveWaveData.length; i += 1) liveWaveData[i] = chunk[i * step] || 0;
-
-        /* Sample-rate-invariant fast-attack / 1.4s slow-release peak envelope */
-        var chunkDurSec = chunk.length / Math.max(8000, captureSampleRate || 44100);
-        if (chunkPeak > micSmoothPeak) {
-          micSmoothPeak = micSmoothPeak * 0.45 + chunkPeak * 0.55;
-        } else {
-          var relA = Math.exp(-chunkDurSec / AUDIO_CFG.peakReleaseSec);
-          micSmoothPeak = micSmoothPeak * relA + chunkPeak * (1.0 - relA);
-        }
-
-        if (isLiveFollowing && liveSync && engine.isPlaying && engine.ctx) {
-          var nowAudio = (typeof hwEndTimeSec === "number" && isFinite(hwEndTimeSec))
-            ? hwEndTimeSec
-            : engine.ctx.currentTime;
-          if (chunkPeak > AUDIO_CFG.liveClipPeak && micPreampNode && micPreampGain > 1.05) {
-            liveClipStreak += 1;
-            if (liveClipStreak >= AUDIO_CFG.liveClipStreakNeed) {
-              liveClipStreak = 0;
-              micPreampGain = Math.max(1.0, micPreampGain * AUDIO_CFG.liveClipStepMult);
-              try {
-                var tc = engine.ctx.currentTime;
-                micPreampNode.gain.cancelScheduledValues(tc);
-                micPreampNode.gain.setValueAtTime(micPreampNode.gain.value, tc);
-                micPreampNode.gain.linearRampToValueAtTime(micPreampGain, tc + 0.035);
-              } catch (_) {}
-              liveSync.notifyExternalReset(nowAudio, { clearAecWeights: true });
-            }
-          } else {
-            liveClipStreak = 0;
-          }
-
-          var transferred = liveSync.processChunk(chunk, refChunk, captureSampleRate, nowAudio, myMicGen);
-          return transferred;
-        }
-
-        if (!isListening || !streamSession) return false;
-        lastChunkPerfMs = performance.now();
-
-        if (micPreampNode && engine.ctx && (lastChunkPerfMs - lastAgcPerfMs) >= AUDIO_CFG.preampTickMs) {
-          lastAgcPerfMs = lastChunkPerfMs;
-          var nextG = micPreampGain;
-          if (micSmoothPeak > AUDIO_CFG.preampMinActive && micSmoothPeak < AUDIO_CFG.preampTargetPeak && micPreampGain < AUDIO_CFG.preampMax) {
-            nextG = Math.min(AUDIO_CFG.preampMax, micPreampGain * 1.28);
-          } else if (chunkPeak > AUDIO_CFG.preampDuckPeak && micPreampGain > 1.0) {
-            nextG = Math.max(1.0, micPreampGain * 0.72);
-          }
-          if (Math.abs(nextG - micPreampGain) > 0.04) {
-            micPreampGain = nextG;
-            try { micPreampNode.gain.setTargetAtTime(micPreampGain, engine.ctx.currentTime, 0.035); } catch (_) {}
-          }
-          stageView.updateMicMeter(micSmoothPeak, micPreampGain);
-        }
-
-        if (isRefining) {
-          streamSession.pushChunk(chunk, { bufferOnly: true });
+      /* P0-2 iOS Safari fix: native mic permission modal suspends AudioContext; resume explicitly! */
+      var resumeP = (engine.ctx && engine.ctx.state !== "running")
+        ? engine.ctx.resume().catch(function () {})
+        : Promise.resolve();
+      return resumeP.then(function () {
+        if (myMicGen !== micSessionGen) {
+          var stale2 = stream.getTracks();
+          for (var st2 = 0; st2 < stale2.length; st2 += 1) stale2[st2].stop();
           return;
         }
 
-        var t0 = performance.now();
-        var capMs = lastChunkPerfMs;
-        var upd = streamSession.pushChunk(chunk);
-        var computeLagSec = (performance.now() - t0) / 1000;
-        if (!upd) return;
+        usingAudioWorklet = Boolean(useWorklet);
+        micStream = stream;
+        captureSampleRate = engine.ctx.sampleRate || 44100;
+        lastChunkPerfMs = performance.now();
+        streamSession = window.PocketAnalyzer.createStreamSession(captureSampleRate, grooves);
 
-        if (upd.phase === "waiting") {
-          var waitMsg = t("statusWaiting");
-          setStatus(waitMsg);
-          stageView.updateLockMeter(true, waitMsg, "-- BPM · 0%", 0);
-        } else if (upd.shouldAutoLock) {
-          refineAndApplyLocked(upd, streamSession, computeLagSec, false, capMs, myMicGen);
-        } else if (upd.phase === "converging" && upd.liveBpm) {
-          var liveBpmEl = document.getElementById("bpm-num");
-          if (liveBpmEl) liveBpmEl.textContent = String(upd.liveBpm);
-          var convMsg = t("statusConverging", { bpm: upd.liveBpm, meter: upd.liveMeter || "4/4", pct: upd.stabilityPct });
-          setStatus(convMsg);
-          stageView.updateLockMeter(true, convMsg, upd.liveBpm + " BPM (" + (upd.liveMeter || "4/4") + ") · " + upd.stabilityPct + "%", upd.stabilityPct);
-        } else {
-          var trackMsg = t("statusTracking", { sec: upd.activeSec.toFixed(1) });
-          setStatus(trackMsg);
-          stageView.updateLockMeter(true, trackMsg, (upd.liveBpm ? ("~" + upd.liveBpm + " BPM") : "-- BPM") + " · " + upd.stabilityPct + "%", upd.stabilityPct);
+        var audioTracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
+        if (audioTracks.length && audioTracks[0]) {
+          audioTracks[0].onended = function () {
+            if (micStream !== stream) return;
+            var wasPlaying = Boolean(isLiveFollowing && engine.isPlaying);
+            cleanupMic();
+            setStatus(t(wasPlaying ? "statusMicEndedPlaying" : "statusMicEndedListening"));
+          };
         }
-      }
 
-      micSource = engine.ctx.createMediaStreamSource(stream);
-      micPreampNode = engine.ctx.createGain();
-      micPreampNode.gain.value = micPreampGain;
-      micSilentGain = engine.ctx.createGain();
-      micSilentGain.gain.value = 0;
+        micPreampGain = AUDIO_CFG.preampInit;
+        micSmoothPeak = 0;
+        liveClipStreak = 0;
+        lastAgcPerfMs = performance.now();
 
-      if (useWorklet) {
-        micProcessor = new AudioWorkletNode(engine.ctx, "nodrummer-mic-capture", {
-          numberOfInputs: 2,
-          numberOfOutputs: 1,
-          channelCount: 1,
-          channelCountMode: "explicit",
-          channelInterpretation: "speakers"
-        });
-        micProcessor.port.onmessage = function (ev) {
-          var d = ev && ev.data;
-          if (!d) return;
-          if (d.pcm) {
-            var transferred = handleMicChunk(d.pcm, d.ref || null, d.endTime);
-            if (!transferred) {
-              var back = [d.pcm.buffer];
-              if (d.ref && d.ref.buffer) back.push(d.ref.buffer);
-              recycleWorkletBuffers(back);
-            }
-          } else {
-            handleMicChunk(d, null, null);
-            if (d.buffer) recycleWorkletBuffers([d.buffer]);
+        function handleMicChunk(chunk, refChunk, hwEndTimeSec) {
+          if (myMicGen !== micSessionGen) return false;
+          var step = Math.max(1, Math.floor(chunk.length / liveWaveData.length));
+          var chunkPeak = 0;
+          for (var c = 0; c < chunk.length; c += 1) {
+            var av = chunk[c] < 0 ? -chunk[c] : chunk[c];
+            if (av > chunkPeak) chunkPeak = av;
           }
-        };
-      } else {
-        micProcessor = engine.ctx.createScriptProcessor(4096, 1, 1);
-        micProcessor.onaudioprocess = function (ev) {
-          handleMicChunk(new Float32Array(ev.inputBuffer.getChannelData(0)), null, null);
-        };
-      }
+          for (var i = 0; i < liveWaveData.length; i += 1) liveWaveData[i] = chunk[i * step] || 0;
 
-      micSource.connect(micPreampNode);
-      micPreampNode.connect(micProcessor, 0, 0);
-      if (useWorklet && engine.master) {
-        try {
-          engine.master.connect(micProcessor, 0, 1);
-          micRefConnected = true;
-        } catch (_) {
-          micRefConnected = false;
+          /* Sample-rate-invariant fast-attack / 1.4s slow-release peak envelope */
+          var chunkDurSec = chunk.length / Math.max(8000, captureSampleRate || 44100);
+          if (chunkPeak > micSmoothPeak) {
+            micSmoothPeak = micSmoothPeak * 0.45 + chunkPeak * 0.55;
+          } else {
+            var relA = Math.exp(-chunkDurSec / AUDIO_CFG.peakReleaseSec);
+            micSmoothPeak = micSmoothPeak * relA + chunkPeak * (1.0 - relA);
+          }
+
+          if (isLiveFollowing && liveSync && engine.isPlaying && engine.ctx) {
+            var nowAudio = (typeof hwEndTimeSec === "number" && isFinite(hwEndTimeSec))
+              ? hwEndTimeSec
+              : engine.ctx.currentTime;
+            if (chunkPeak > AUDIO_CFG.liveClipPeak && micPreampNode && micPreampGain > 1.05) {
+              liveClipStreak += 1;
+              if (liveClipStreak >= AUDIO_CFG.liveClipStreakNeed) {
+                liveClipStreak = 0;
+                var prevG = micPreampGain;
+                micPreampGain = Math.max(1.0, micPreampGain * AUDIO_CFG.liveClipStepMult);
+                var mult = micPreampGain / Math.max(0.1, prevG);
+                try {
+                  var tc = engine.ctx.currentTime;
+                  micPreampNode.gain.cancelScheduledValues(tc);
+                  micPreampNode.gain.setValueAtTime(micPreampNode.gain.value, tc);
+                  micPreampNode.gain.linearRampToValueAtTime(micPreampGain, tc + 0.035);
+                } catch (_) {}
+                if (liveSync.scaleDynamicsBaseline) liveSync.scaleDynamicsBaseline(mult);
+                liveSync.notifyExternalReset(nowAudio, { clearAecWeights: true });
+              }
+            } else {
+              liveClipStreak = 0;
+            }
+
+            var transferred = liveSync.processChunk(chunk, refChunk, captureSampleRate, nowAudio, myMicGen);
+            return transferred;
+          }
+
+          if (!isListening || !streamSession) return false;
+          lastChunkPerfMs = performance.now();
+
+          if (micPreampNode && engine.ctx && (lastChunkPerfMs - lastAgcPerfMs) >= AUDIO_CFG.preampTickMs) {
+            lastAgcPerfMs = lastChunkPerfMs;
+            var nextG = micPreampGain;
+            if (micSmoothPeak > AUDIO_CFG.preampMinActive && micSmoothPeak < AUDIO_CFG.preampTargetPeak && micPreampGain < AUDIO_CFG.preampMax) {
+              nextG = Math.min(AUDIO_CFG.preampMax, micPreampGain * 1.28);
+            } else if (chunkPeak > AUDIO_CFG.preampDuckPeak && micPreampGain > 1.0) {
+              nextG = Math.max(1.0, micPreampGain * 0.72);
+            }
+            if (Math.abs(nextG - micPreampGain) > 0.04) {
+              micPreampGain = nextG;
+              try { micPreampNode.gain.setTargetAtTime(micPreampGain, engine.ctx.currentTime, 0.035); } catch (_) {}
+            }
+            stageView.updateMicMeter(micSmoothPeak, micPreampGain);
+          }
+
+          if (isRefining) {
+            streamSession.pushChunk(chunk, { bufferOnly: true });
+            return false;
+          }
+
+          var t0 = performance.now();
+          var capMs = lastChunkPerfMs;
+          var upd = streamSession.pushChunk(chunk);
+          var computeLagSec = (performance.now() - t0) / 1000;
+          if (!upd) return false;
+
+          if (upd.phase === "waiting") {
+            var waitMsg = t("statusWaiting");
+            setStatus(waitMsg);
+            stageView.updateLockMeter(true, waitMsg, "-- BPM · 0%", 0);
+          } else if (upd.shouldAutoLock) {
+            refineAndApplyLocked(upd, streamSession, computeLagSec, false, capMs, myMicGen);
+          } else if (upd.phase === "converging" && upd.liveBpm) {
+            var liveBpmEl = document.getElementById("bpm-num");
+            if (liveBpmEl) liveBpmEl.textContent = String(upd.liveBpm);
+            var convMsg = t("statusConverging", { bpm: upd.liveBpm, meter: upd.liveMeter || "4/4", pct: upd.stabilityPct });
+            setStatus(convMsg);
+            stageView.updateLockMeter(true, convMsg, upd.liveBpm + " BPM (" + (upd.liveMeter || "4/4") + ") · " + upd.stabilityPct + "%", upd.stabilityPct);
+          } else {
+            var trackMsg = t("statusTracking", { sec: upd.activeSec.toFixed(1) });
+            setStatus(trackMsg);
+            stageView.updateLockMeter(true, trackMsg, (upd.liveBpm ? ("~" + upd.liveBpm + " BPM") : "-- BPM") + " · " + upd.stabilityPct + "%", upd.stabilityPct);
+          }
+          return false;
         }
-      }
-      micProcessor.connect(micSilentGain);
-      micSilentGain.connect(engine.ctx.destination);
 
-      isStartingMic = false;
-      isListening = true;
-      document.body.classList.add("is-listening");
-      var btn = document.getElementById("btn-listen");
-      var lbl = document.getElementById("listen-label");
-      if (btn) btn.classList.add("is-recording");
-      if (lbl) lbl.textContent = t("listenStop");
+        micSource = engine.ctx.createMediaStreamSource(stream);
+        micPreampNode = engine.ctx.createGain();
+        micPreampNode.gain.value = micPreampGain;
+        micSilentGain = engine.ctx.createGain();
+        micSilentGain.gain.value = 0;
 
-      var initWait = t("statusWaiting");
-      setStatus(initWait);
-      stageView.updateLockMeter(true, initWait, "-- BPM · 0%", 0);
-      stageView.updateMicMeter(0.02, micPreampGain);
-      stageView.ensureLoop();
-      syncWakeLock();
+        if (useWorklet) {
+          micProcessor = new AudioWorkletNode(engine.ctx, "nodrummer-mic-capture", {
+            numberOfInputs: 2,
+            numberOfOutputs: 1,
+            channelCount: 1,
+            channelCountMode: "explicit",
+            channelInterpretation: "speakers"
+          });
+          micProcessor.port.onmessage = function (ev) {
+            var d = ev && ev.data;
+            if (!d) return;
+            if (d.pcm) {
+              var transferred = handleMicChunk(d.pcm, d.ref || null, d.endTime);
+              if (!transferred) {
+                var back = [d.pcm.buffer];
+                if (d.ref && d.ref.buffer) back.push(d.ref.buffer);
+                recycleWorkletBuffers(back);
+              }
+            } else {
+              handleMicChunk(d, null, null);
+              if (d.buffer) recycleWorkletBuffers([d.buffer]);
+            }
+          };
+        } else {
+          micProcessor = engine.ctx.createScriptProcessor(4096, 1, 1);
+          micProcessor.onaudioprocess = function (ev) {
+            handleMicChunk(new Float32Array(ev.inputBuffer.getChannelData(0)), null, null);
+          };
+        }
+
+        micSource.connect(micPreampNode);
+        micPreampNode.connect(micProcessor, 0, 0);
+        if (exporter && exporter.isRecording()) exporter.attachExtraNode(micSource, true);
+        if (useWorklet && engine.master) {
+          try {
+            engine.master.connect(micProcessor, 0, 1);
+            micRefConnected = true;
+          } catch (_) {
+            micRefConnected = false;
+          }
+        }
+        micProcessor.connect(micSilentGain);
+        micSilentGain.connect(engine.ctx.destination);
+
+        isStartingMic = false;
+        isListening = true;
+        document.body.classList.add("is-listening");
+        var btn = document.getElementById("btn-listen");
+        var lbl = document.getElementById("listen-label");
+        if (btn) btn.classList.add("is-recording");
+        if (lbl) lbl.textContent = t("listenStop");
+
+        var initWait = t("statusWaiting");
+        setStatus(initWait);
+        stageView.updateLockMeter(true, initWait, "-- BPM · 0%", 0);
+        stageView.updateMicMeter(0.02, micPreampGain);
+        stageView.ensureLoop();
+        syncWakeLock();
+      });
     }).catch(function () {
       if (myMicGen !== micSessionGen) return;
       cleanupMic();
@@ -1476,18 +1388,25 @@
     var gName = (selectedGroove && selectedGroove.name && selectedGroove.name[currentLang]) || "Groove";
     var kName = I18N.getKitLabel(engine.kit, currentLang);
     var url = STORAGE.buildShareUrl ? STORAGE.buildShareUrl(captureJamSnapshot()) : "https://ohwhatif.com/nodrummer/";
-    var text = currentLang === "en"
-      ? ("Jamming with Pocket Drummer: " + engine.bpm + " BPM · " + gName + " (" + kName + (engine.topperMode ? " · Topper" : "") + ") 🥁 " + url)
-      : ("我用《Pocket Drummer》配出這組鼓點：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 加味模式" : "") + "）🥁 " + url);
+    var body = currentLang === "en"
+      ? ("Jamming with Pocket Drummer: " + engine.bpm + " BPM · " + gName + " (" + kName + (engine.topperMode ? " · Topper" : "") + ") 🥁")
+      : ("我用《Pocket Drummer》配出這組鼓點：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 加味模式" : "") + "）🥁");
+    var fullText = body + " " + url;
+    function copyFallback() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullText).then(function () { setStatus(t("statusShareCopied")); }).catch(function () { setStatus(fullText); });
+      } else {
+        setStatus(fullText);
+      }
+    }
     if (navigator.share) {
-      navigator.share({ title: "Pocket Drummer", text: text, url: url }).catch(function () {});
+      navigator.share({ title: "Pocket Drummer", text: body, url: url }).catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        copyFallback();
+      });
       return;
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { setStatus(t("statusShareCopied")); }).catch(function () { setStatus(text); });
-    } else {
-      setStatus(text);
-    }
+    copyFallback();
   }
 
   function applyLang(lang) {
@@ -1534,7 +1453,9 @@
     hideAbstainCard();
     calibrator.cancelTapCalibration(false);
     calibrator.cancelPingCalibration();
+    studioConsole.pauseTrainer();
     if (backingTrack) backingTrack.stop(false);
+    if (exporter) exporter.stopPreview();
     if (typeof ensureExtraSeedsLoaded === "function") ensureExtraSeedsLoaded();
     if (isListening || isLiveFollowing || isStartingMic) cleanupMic();
     if (engine.isPlaying) {
@@ -1544,9 +1465,10 @@
     setStatus(t("statusFileLoading", { name: f.name }));
 
     engine.ensureContext().then(function () {
+      bindAudioContextResilience();
       return f.arrayBuffer();
     }).then(function (ab) {
-      return engine.ctx.decodeAudioData(ab.slice(0));
+      return engine.ctx.decodeAudioData(ab);
     }).then(function (audioBuf) {
       if (fileGen !== refineGen) return;
       var sr = audioBuf.sampleRate;
@@ -1596,14 +1518,15 @@
             ? res.analysis.downbeatSec
             : 0;
           var anchorSec = Math.max(0, clipOffsetSec + dbSec);
-          if (backingTrack) backingTrack.load(audioBuf, f.name, engine.exactBpm || engine.bpm, anchorSec);
+          if (backingTrack) backingTrack.load(audioBuf, f.name, engine.exactBpm || engine.bpm, anchorSec, f);
           setAudioSessionType("playback");
           engine.start(0.05, { allowCountIn: false }).then(function () {
             bindAudioContextResilience();
-            if (backingTrack && backingTrack.hasTrack()) {
-              backingTrack.startAt(engine.ctx.currentTime + 0.05, anchorSec);
+            if (backingTrack && backingTrack.hasTrack() && engine.isPlaying && engine.ctx) {
+              var whenT = engine.nextNoteTime > engine.ctx.currentTime ? engine.nextNoteTime : (engine.ctx.currentTime + 0.05);
+              backingTrack.startAt(whenT, anchorSec);
             }
-            setPlayUI(true);
+            if (engine.isPlaying) setPlayUI(true);
           });
         }
 
@@ -1633,12 +1556,15 @@
                   name: f.name + " · " + pass2Tag, bpm: engine.bpm, meter: a28.meter, rel: rel28, ms: Math.round(performance.now() - t0)
                 }));
                 var db28 = (typeof a28.downbeatSec === "number" && isFinite(a28.downbeatSec)) ? a28.downbeatSec : 0;
-                if (backingTrack) backingTrack.load(audioBuf, f.name, engine.exactBpm || engine.bpm, db28);
+                if (backingTrack) backingTrack.load(audioBuf, f.name, engine.exactBpm || engine.bpm, db28, f);
+                setAudioSessionType("playback");
                 engine.start(0.05, { allowCountIn: false }).then(function () {
-                  if (backingTrack && backingTrack.hasTrack()) {
-                    backingTrack.startAt(engine.ctx.currentTime + 0.05, db28);
+                  bindAudioContextResilience();
+                  if (backingTrack && backingTrack.hasTrack() && engine.isPlaying && engine.ctx) {
+                    var when28 = engine.nextNoteTime > engine.ctx.currentTime ? engine.nextNoteTime : (engine.ctx.currentTime + 0.05);
+                    backingTrack.startAt(when28, db28);
                   }
-                  setPlayUI(true);
+                  if (engine.isPlaying) setPlayUI(true);
                 });
                 return;
               }
@@ -1654,7 +1580,12 @@
               detectedStyle = a28.style || detectedStyle;
               updateTopperHint();
               engine.setBpm(a28.rawBpm || a28.bpm, { foldOctave: true });
-              if (backingTrack && backingTrack.hasTrack()) backingTrack.setBaseBpm(engine.exactBpm || engine.bpm);
+              if (backingTrack && backingTrack.hasTrack()) {
+                if (typeof a28.downbeatSec === "number" && isFinite(a28.downbeatSec) && backingTrack.setAnchorSec) {
+                  backingTrack.setAnchorSec(a28.downbeatSec);
+                }
+                backingTrack.setBaseBpm(engine.exactBpm || engine.bpm);
+              }
               var bpmChanged = Math.abs(engine.bpm - prevBpm28) >= 1;
               var meterChanged = selectedGroove && a28.meter !== selectedGroove.meter;
               if (bpmChanged || meterChanged) {
@@ -1687,43 +1618,24 @@
       if (isLiveFollowing && liveSync) liveSync.recordDrumEvent(audioTimeSec, energy, meta);
     };
     engine.onBarCallback = function () {
-      if (!trainerActive || !engine.isPlaying) return;
-      trainerBarAccum += 1;
-      if (trainerBarAccum < trainerEveryBars) return;
-      trainerBarAccum = 0;
-      var cur = engine.bpm;
-      if (cur === trainerTargetBpm) {
-        trainerActive = false;
-        updateTrainerUI();
-        setStatus(t("statusTrainerDone", { bpm: cur }));
-        return;
-      }
-      var dir = trainerTargetBpm > cur ? 1 : -1;
-      var next = cur + dir * trainerStepBpm;
-      if ((dir > 0 && next >= trainerTargetBpm) || (dir < 0 && next <= trainerTargetBpm)) {
-        next = trainerTargetBpm;
-        trainerActive = false;
-      }
-      engine.setBpm(next, { foldOctave: false });
-      updateBpmDisplay();
-      updateTrainerUI();
-      setStatus(trainerActive ? t("statusTrainerStep", { bpm: engine.bpm }) : t("statusTrainerDone", { bpm: engine.bpm }));
+      studioConsole.onBar();
     };
     engine.onOutroDoneCallback = function () {
-      if (backingTrack) backingTrack.stop(true);
+      if (backingTrack) backingTrack.fadeOutAndStop(0.045, true);
       if (isLiveFollowing) cleanupMic();
       setPlayUI(false);
       stageView.updateSyncPill(null);
       setStatus(t("statusOutroDone"));
     };
 
+    /* P1-7 fix: wrap initial groove boot in isRestoringState so opening a Share URL never clobbers localStorage! */
+    isRestoringState = true;
     selectGroove(grooves[0], true);
     var urlLang = "";
     try { urlLang = (new URLSearchParams(window.location.search).get("lang") || "").toLowerCase(); } catch (_) {}
     var sharedSnap = STORAGE.parseShareUrl ? STORAGE.parseShareUrl(window.location.search, grooves) : null;
     var savedSnap = (!sharedSnap && STORAGE.loadLastState) ? STORAGE.loadLastState(grooves) : null;
     var initLang = urlLang ? I18N.detectLang() : ((savedSnap && savedSnap.lang) ? savedSnap.lang : I18N.detectLang());
-    isRestoringState = true;
     applyLang(initLang);
     isRestoringState = false;
     if (sharedSnap) {
@@ -1733,21 +1645,29 @@
     } else if (savedSnap) {
       applyJamSnapshot(savedSnap);
     } else {
-      syncStudioTrayUI();
+      studioConsole.syncUI();
     }
     if (backingTrack) backingTrack.bindUI();
     if (setlist) setlist.bindUI();
     if (exporter) exporter.bindUI();
+    studioConsole.bindUI();
     stageView.bindCanvasInteraction();
     stageView.ensureLoop();
 
-    /* Register Offline-First Service Worker (delayed 400ms so it never competes with WASM boot) */
+    /* Register Offline-First Service Worker + warm Visit-1 offline assets once idle (P0-3 fix!) */
     if ("serviceWorker" in navigator && window.location && (window.location.protocol === "https:" || window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")) {
       var skipSw = false;
       try { skipSw = window.location.search.indexOf("nosw=1") !== -1; } catch (_) {}
       if (!skipSw) {
         window.setTimeout(function () {
-          navigator.serviceWorker.register("./sw.js").catch(function () {});
+          navigator.serviceWorker.register("./sw.js").then(function () {
+            return navigator.serviceWorker.ready;
+          }).then(function (reg) {
+            if (!reg || !reg.active) return;
+            window.setTimeout(function () {
+              try { reg.active.postMessage({ type: "warm-assets" }); } catch (_) {}
+            }, 1800);
+          }).catch(function () {});
         }, 400);
       }
     }
@@ -1755,7 +1675,7 @@
     window.addEventListener("resize", stageView.ensureLoop);
     document.addEventListener("visibilitychange", function () {
       syncWakeLock();
-      if (document.visibilityState === "visible" && engine.isPlaying && engine.ctx) {
+      if (document.visibilityState === "visible" && isAudioNeededNow() && engine.ctx) {
         if (engine.ctx.state === "suspended" || engine.ctx.state === "interrupted") {
           engine.ctx.resume().catch(function () {});
         }
@@ -1892,7 +1812,11 @@
         engine.setBpm(res.analysis.bpm, { foldOctave: true });
         selectGroove(currentMatches[0].groove, true);
         setStatus(t("statusMatchedMedium", { bpm: engine.bpm, meter: res.analysis.meter, rel: typeof res.analysis.reliability === "number" ? res.analysis.reliability : 30 }));
-        engine.start(0.05, { allowCountIn: false }).then(function () { setPlayUI(true); });
+        setAudioSessionType("playback");
+        engine.start(0.05, { allowCountIn: false }).then(function () {
+          bindAudioContextResilience();
+          if (engine.isPlaying) setPlayUI(true);
+        });
       });
     }
     var btnAbstainRetry = document.getElementById("btn-abstain-retry");
@@ -1921,16 +1845,8 @@
         stageView.updateSyncPill(null);
       } else {
         stopActiveListeningOrCal();
-        trainerBarAccum = 0;
-        if (!isLiveFollowing) setAudioSessionType("playback");
-        var useCountIn = !(backingTrack && backingTrack.hasTrack()) && engine.countInEnabled;
-        engine.start(0.04, { allowCountIn: useCountIn }).then(function () {
-          bindAudioContextResilience();
-          if (backingTrack && backingTrack.hasTrack()) {
-            backingTrack.startAt(engine.ctx.currentTime + 0.04);
-          }
-          setPlayUI(true);
-        });
+        studioConsole.resetBarAccum();
+        startPlaybackWithBacking({ leadSec: 0.04, allowCountIn: true });
       }
     });
 
@@ -2005,6 +1921,7 @@
       syncOneBtn.addEventListener("click", function () {
         hideAbstainCard();
         stopActiveListeningOrCal();
+        if (exporter) exporter.stopPreview();
         engine.syncDownbeatNow(calibrator.estimateIoLatencySec()).then(function (info) {
           bindAudioContextResilience();
           setPlayUI(true);
@@ -2099,121 +2016,21 @@
         }
       });
     }
+
     /* Auto-Dynamics Toggle */
     var autoDynBtn = document.getElementById("btn-autodym");
     if (autoDynBtn) {
       autoDynBtn.addEventListener("click", function () {
-        autoDynamicsEnabled = !autoDynamicsEnabled;
-        autoDynBtn.classList.toggle("is-active", autoDynamicsEnabled);
-        autoDynBtn.setAttribute("aria-pressed", autoDynamicsEnabled ? "true" : "false");
-        if (!autoDynamicsEnabled && engine.breakMuted) {
+        var next = !(liveSync && liveSync.isAutoDynamicsEnabled());
+        if (liveSync) liveSync.setAutoDynamics(next);
+        autoDynBtn.classList.toggle("is-active", next);
+        autoDynBtn.setAttribute("aria-pressed", next ? "true" : "false");
+        if (!next && engine.breakMuted) {
           engine.setBreakMute(false);
           stageView.updateHud();
         }
-        setStatus(t(autoDynamicsEnabled ? "statusAutoDynOn" : "statusAutoDynOff"));
+        setStatus(t(next ? "statusAutoDynOn" : "statusAutoDynOff"));
         scheduleSaveState();
-      });
-    }
-
-    /* Studio Mixer, Speed Trainer & Export Drawer */
-    var studioBtn = document.getElementById("btn-studio-drawer");
-    var studioTray = document.getElementById("studio-tray");
-    if (studioBtn && studioTray) {
-      studioBtn.addEventListener("click", function () {
-        var opening = studioTray.hidden;
-        studioTray.hidden = !opening;
-        studioBtn.setAttribute("aria-expanded", opening ? "true" : "false");
-        if (opening) syncStudioTrayUI();
-      });
-    }
-    var gainSliders = document.querySelectorAll("[data-gain-lane]");
-    for (var gs = 0; gs < gainSliders.length; gs += 1) {
-      gainSliders[gs].addEventListener("input", function (ev) {
-        var ln = ev.currentTarget.getAttribute("data-gain-lane");
-        engine.setVoiceGain(ln, (Number(ev.currentTarget.value) || 0) / 100);
-        scheduleSaveState();
-      });
-    }
-    var muteBtns = document.querySelectorAll("[data-mute-lane]");
-    for (var mb = 0; mb < muteBtns.length; mb += 1) {
-      muteBtns[mb].addEventListener("click", function (ev) {
-        var btn = ev.currentTarget;
-        var ln = btn.getAttribute("data-mute-lane");
-        var next = !(engine.voiceMutes && engine.voiceMutes[ln]);
-        engine.setVoiceMute(ln, next);
-        btn.classList.toggle("is-muted", next);
-        btn.setAttribute("aria-pressed", next ? "true" : "false");
-        stageView.ensureLoop();
-        scheduleSaveState();
-      });
-    }
-    var swSl = document.getElementById("mix-swing");
-    var swVal = document.getElementById("mix-swing-val");
-    if (swSl) {
-      swSl.addEventListener("input", function () {
-        var pct = Math.max(0, Math.min(45, Number(swSl.value) || 0));
-        engine.setSwing(pct / 100);
-        if (swVal) swVal.textContent = pct + "%";
-        scheduleSaveState();
-      });
-    }
-    var rmSl = document.getElementById("mix-room");
-    var rmVal = document.getElementById("mix-room-val");
-    if (rmSl) {
-      rmSl.addEventListener("input", function () {
-        var pct = Math.max(0, Math.min(160, Number(rmSl.value) || 0));
-        engine.setRoomAmount(pct / 100);
-        if (rmVal) rmVal.textContent = pct + "%";
-        scheduleSaveState();
-      });
-    }
-    var mixResetBtn = document.getElementById("btn-mix-reset");
-    if (mixResetBtn) {
-      mixResetBtn.addEventListener("click", function () {
-        var lanes = ["kick", "snare", "hat", "rim"];
-        for (var i = 0; i < lanes.length; i += 1) {
-          engine.setVoiceGain(lanes[i], 1.0);
-          engine.setVoiceMute(lanes[i], false);
-        }
-        engine.setSwing(null);
-        engine.setRoomAmount(1.0);
-        syncStudioTrayUI();
-        stageView.ensureLoop();
-        scheduleSaveState();
-      });
-    }
-
-    updateTrainerUI = function () {
-      var tb = document.getElementById("btn-trainer-toggle");
-      var sl = document.getElementById("studio-drawer-label");
-      if (tb) {
-        tb.classList.toggle("is-active", trainerActive);
-        tb.setAttribute("aria-pressed", trainerActive ? "true" : "false");
-        tb.textContent = trainerActive
-          ? ((currentLang === "en" ? "On → " : "練速 → ") + trainerTargetBpm)
-          : t("trainerToggle");
-      }
-      if (sl) {
-        sl.textContent = trainerActive
-          ? ((currentLang === "en" ? "Train " : "練速 ") + engine.bpm + "→" + trainerTargetBpm)
-          : t("studioDrawerBtn");
-      }
-    }
-    var trToggle = document.getElementById("btn-trainer-toggle");
-    var trTarget = document.getElementById("trainer-target");
-    var trBars = document.getElementById("trainer-bars");
-    var trStep = document.getElementById("trainer-step");
-    if (trTarget) trTarget.addEventListener("change", function () { trainerTargetBpm = Math.max(50, Math.min(200, Number(trTarget.value) || 120)); trTarget.value = String(trainerTargetBpm); updateTrainerUI(); });
-    if (trBars) trBars.addEventListener("change", function () { trainerEveryBars = Math.max(1, Math.min(32, Number(trBars.value) || 4)); });
-    if (trStep) trStep.addEventListener("change", function () { trainerStepBpm = Math.max(1, Math.min(20, Number(trStep.value) || 2)); });
-    if (trToggle) {
-      trToggle.addEventListener("click", function () {
-        trainerActive = !trainerActive;
-        trainerBarAccum = 0;
-        if (trTarget) trainerTargetBpm = Math.max(50, Math.min(200, Number(trTarget.value) || 120));
-        if (trBars) trainerEveryBars = Math.max(1, Math.min(32, Number(trBars.value) || 4));
-        if (trStep) trainerStepBpm = Math.max(1, Math.min(20, Number(trStep.value) || 2));
-        updateTrainerUI();
       });
     }
 
@@ -2224,11 +2041,8 @@
     document.getElementById("pad-fill").addEventListener("click", function () {
       if (!engine.isPlaying) {
         stopActiveListeningOrCal();
-        setAudioSessionType("playback");
-        engine.start().then(function () {
-          bindAudioContextResilience();
-          setPlayUI(true);
-          engine.queueFill();
+        startPlaybackWithBacking({ leadSec: 0.04, allowCountIn: false }).then(function () {
+          if (engine.isPlaying) engine.queueFill();
         });
       } else {
         engine.queueFill();

@@ -646,6 +646,11 @@
         var steps = (g && g.steps) ? g.steps : 16;
         var nx = Math.max(0, Math.min(0.999, (xCss - padLeftCss) / innerW));
         var stepIdx = Math.floor(nx * steps);
+        if (engine.fillActive) {
+          engine.previewVoice(bestLane.key).catch(function () {});
+          spawnRipple((stepIdx + 0.5) / steps, bestLane.yFrac, 0.72, bestLane.rgb);
+          return;
+        }
         var newVel = engine.toggleStepOverride(bestLane.key, stepIdx);
         var cellNx = (stepIdx + 0.5) / steps;
         if (newVel > 0) {
