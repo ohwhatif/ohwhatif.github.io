@@ -1,6 +1,6 @@
 # OhWhatIf Live Aurora Forecast Snapshot (Auto-Updated Every 3 Hours)
 
-- Updated: 2026-12-19 21:12 UTC
+- Updated: 2026-12-20 04:52 UTC
 - Live Interactive App (EN): https://ohwhatif.com/nordic-aurora-radar/?lang=en
 - Live Interactive App (ZH-Hant): https://ohwhatif.com/nordic-aurora-radar/?lang=zh
 - Tonight Live Web Report (EN): https://ohwhatif.com/aurora-tonight/
@@ -8,31 +8,31 @@
 - JSON API Snapshot: https://ohwhatif.com/aurora-tonight/latest.json
 
 ## Live Space Weather (NOAA SWPC)
-- Current Kp (NOAA): 2.0
+- Current Kp (NOAA): 1.6
 - 24h Forecast Peak Kp: 5.0
 - 72h Forecast Peak Kp: 5.0
-- L1 Solar Wind Bz: -1 nT (mildly southward)
-- L1 Solar Wind Speed: 303 km/s
+- L1 Solar Wind Bz: -2.1 nT (mildly southward)
+- L1 Solar Wind Speed: 316 km/s
 
 ## Executive Summary (EN)
-As of 2026-12-19 21:12 UTC, global geomagnetic activity is Kp 2.0 (24h forecast peak Kp 5.0, 72h peak Kp 5.0), L1 solar wind Bz is -1 nT (mildly southward), solar wind speed is 303 km/s. Across 15 major aurora destinations monitored by OhWhatIf Nordic Aurora Radar, 8 of 15 cities have a good-to-high tonight viewing window (score >= 40/99). Best tonight forecast: Reykjavík, Iceland (peak score 99/99, 100% effective clear sky around ~00:00 local time, Kp 3.3). Runner-ups: Akureyri (94/99, 97% clear) and Abisko (91/99, 93% clear).
+As of 2026-12-20 04:52 UTC, global geomagnetic activity is Kp 1.6 (24h forecast peak Kp 5.0, 72h peak Kp 5.0), L1 solar wind Bz is -2.1 nT (mildly southward), solar wind speed is 316 km/s. Across 15 major aurora destinations monitored by OhWhatIf Nordic Aurora Radar, 7 of 15 cities have a good-to-high tonight viewing window (score >= 40/99). Best tonight forecast: Alta, Norway (peak score 99/99, 100% effective clear sky around ~00:00 local time, Kp 4.7). Runner-ups: Akureyri (97/99, 100% clear) and Abisko (97/99, 98% clear).
 
 ## 摘要 (繁體中文)
-截至 2026-12-19 21:12 UTC，全球即時地磁活動為 Kp 2.0（未來 24 小時預估最高 Kp 5.0、72 小時最高 Kp 5.0），L1 太陽風 Bz 為 -1 nT（微南向），太陽風速 303 km/s。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 8 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：冰島 雷克雅維克（Reykjavík），今晚最佳觀測分數 99/99、有效晴空率 100%、最佳時段約當地 ~00:00（預估 Kp 3.3）。其次為 阿克雷里（94/99，晴空 97%）與 阿比斯庫（91/99，晴空 93%）。
+截至 2026-12-20 04:52 UTC，全球即時地磁活動為 Kp 1.6（未來 24 小時預估最高 Kp 5.0、72 小時最高 Kp 5.0），L1 太陽風 Bz 為 -2.1 nT（微南向），太陽風速 316 km/s。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 7 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：挪威 阿爾塔（Alta），今晚最佳觀測分數 99/99、有效晴空率 100%、最佳時段約當地 ~00:00（預估 Kp 4.7）。其次為 阿克雷里（97/99，晴空 100%）與 阿比斯庫（97/99，晴空 98%）。
 
 ## Tonight 15-City Ranking & Live 24h Pages
-1. **Reykjavík (雷克雅維克, Iceland)**: Tonight peak **99/99** (High / Go outside), 100% effective clear sky, best hour ~00:00 local, expected Kp 3.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/reykjavik/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/reykjavik/)
-2. **Akureyri (阿克雷里, Iceland)**: Tonight peak **94/99** (High / Go outside), 97% effective clear sky, best hour ~07:00 local, expected Kp 2.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/akureyri/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/akureyri/)
-3. **Abisko (阿比斯庫, Sweden)**: Tonight peak **91/99** (High / Go outside), 93% effective clear sky, best hour ~21:00 local, expected Kp 5.0 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/abisko/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/abisko/)
-4. **Vík í Mýrdal (冰島維克, Iceland)**: Tonight peak **88/99** (High / Go outside), 100% effective clear sky, best hour ~23:00 local, expected Kp 3.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/vik/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/vik/)
-5. **Tromsø (特羅姆瑟, Norway)**: Tonight peak **83/99** (High / Go outside), 86% effective clear sky, best hour ~21:00 local, expected Kp 5.0 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/tromso/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/tromso/)
-6. **Alta (阿爾塔, Norway)**: Tonight peak **56/99** (Good chance), 61% effective clear sky, best hour ~02:00 local, expected Kp 3.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/alta/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/alta/)
-7. **Anchorage (安克拉治, Alaska, USA)**: Tonight peak **49/99** (Good chance), 72% effective clear sky, best hour ~00:00 local, expected Kp 3.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/anchorage/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/anchorage/)
-8. **Banff (班夫, Canada)**: Tonight peak **42/99** (Good chance), 97% effective clear sky, best hour ~05:00 local, expected Kp 3.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/banff/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/banff/)
-9. **Lofoten Islands (羅浮敦群島, Norway)**: Tonight peak **36/99** (Possible / Watch clouds), 45% effective clear sky, best hour ~23:00 local, expected Kp 2.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/lofoten/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/lofoten/)
-10. **Yellowknife (黃刀鎮, Canada)**: Tonight peak **30/99** (Possible / Watch clouds), 35% effective clear sky, best hour ~18:00 local, expected Kp 3.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/yellowknife/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/yellowknife/)
-11. **Fairbanks (費爾班克斯, Alaska, USA)**: Tonight peak **11/99** (Unlikely / Overcast), 15% effective clear sky, best hour ~23:00 local, expected Kp 3.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/fairbanks/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/fairbanks/)
-12. **Queenstown (皇后鎮, New Zealand)**: Tonight peak **4/99** (Unlikely / Overcast), 39% effective clear sky, best hour ~00:00 local, expected Kp 3.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/queenstown/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/queenstown/)
-13. **Rovaniemi (羅瓦涅米, Finland)**: Tonight peak **3/99** (Unlikely / Overcast), 5% effective clear sky, best hour ~17:00 local, expected Kp 4.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/rovaniemi/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/rovaniemi/)
-14. **Levi (萊維, Finland)**: Tonight peak **3/99** (Unlikely / Overcast), 5% effective clear sky, best hour ~17:00 local, expected Kp 4.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/levi/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/levi/)
-15. **Saariselkä (薩利色爾卡, Finland)**: Tonight peak **3/99** (Unlikely / Overcast), 5% effective clear sky, best hour ~20:00 local, expected Kp 4.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/saariselka/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/saariselka/)
+1. **Alta (阿爾塔, Norway)**: Tonight peak **99/99** (High / Go outside), 100% effective clear sky, best hour ~00:00 local, expected Kp 4.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/alta/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/alta/)
+2. **Akureyri (阿克雷里, Iceland)**: Tonight peak **97/99** (High / Go outside), 100% effective clear sky, best hour ~07:00 local, expected Kp 2.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/akureyri/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/akureyri/)
+3. **Abisko (阿比斯庫, Sweden)**: Tonight peak **97/99** (High / Go outside), 98% effective clear sky, best hour ~21:00 local, expected Kp 5.0 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/abisko/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/abisko/)
+4. **Tromsø (特羅姆瑟, Norway)**: Tonight peak **92/99** (High / Go outside), 94% effective clear sky, best hour ~22:00 local, expected Kp 5.0 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/tromso/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/tromso/)
+5. **Fairbanks (費爾班克斯, Alaska, USA)**: Tonight peak **90/99** (High / Go outside), 92% effective clear sky, best hour ~19:00 local, expected Kp 4.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/fairbanks/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/fairbanks/)
+6. **Reykjavík (雷克雅維克, Iceland)**: Tonight peak **56/99** (Good chance), 67% effective clear sky, best hour ~06:00 local, expected Kp 2.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/reykjavik/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/reykjavik/)
+7. **Banff (班夫, Canada)**: Tonight peak **44/99** (Good chance), 100% effective clear sky, best hour ~04:00 local, expected Kp 3.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/banff/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/banff/)
+8. **Vík í Mýrdal (冰島維克, Iceland)**: Tonight peak **37/99** (Possible / Watch clouds), 53% effective clear sky, best hour ~05:00 local, expected Kp 2.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/vik/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/vik/)
+9. **Anchorage (安克拉治, Alaska, USA)**: Tonight peak **35/99** (Possible / Watch clouds), 43% effective clear sky, best hour ~19:00 local, expected Kp 4.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/anchorage/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/anchorage/)
+10. **Yellowknife (黃刀鎮, Canada)**: Tonight peak **9/99** (Unlikely / Overcast), 13% effective clear sky, best hour ~18:00 local, expected Kp 4.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/yellowknife/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/yellowknife/)
+11. **Lofoten Islands (羅浮敦群島, Norway)**: Tonight peak **7/99** (Unlikely / Overcast), 11% effective clear sky, best hour ~08:00 local, expected Kp 2.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/lofoten/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/lofoten/)
+12. **Queenstown (皇后鎮, New Zealand)**: Tonight peak **6/99** (Unlikely / Overcast), 49% effective clear sky, best hour ~00:00 local, expected Kp 3.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/queenstown/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/queenstown/)
+13. **Levi (萊維, Finland)**: Tonight peak **3/99** (Unlikely / Overcast), 5% effective clear sky, best hour ~18:00 local, expected Kp 4.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/levi/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/levi/)
+14. **Saariselkä (薩利色爾卡, Finland)**: Tonight peak **3/99** (Unlikely / Overcast), 5% effective clear sky, best hour ~20:00 local, expected Kp 4.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/saariselka/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/saariselka/)
+15. **Rovaniemi (羅瓦涅米, Finland)**: Tonight peak **2/99** (Unlikely / Overcast), 4% effective clear sky, best hour ~07:00 local, expected Kp 2.7 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/rovaniemi/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/rovaniemi/)
