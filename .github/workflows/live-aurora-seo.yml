@@ -9,19 +9,19 @@ concurrency:
 
 on:
   schedule:
-    - cron: '10 */3 * * *'
+    - cron: '37 */3 * * *'
   workflow_dispatch:
 
 jobs:
   update-live-aurora-pages:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Fetch live NOAA SWPC & Open-Meteo data and pre-render 32 EN/ZH pages
+      - name: Fetch live NOAA SWPC & Open-Meteo/MET Norway data and pre-render 32 EN/ZH pages
         run: node scripts/update-aurora-tonight.mjs
       - name: Validate generated JSON & HTML integrity
         run: |
@@ -46,6 +46,7 @@ jobs:
             echo "No changes to commit."
           else
             git commit -m "chore(seo): refresh 3-hourly live 15-city EN/ZH aurora forecast pages & llms-live.txt"
+            git pull --rebase origin main
             git push origin HEAD:main
           fi
       - name: Notify IndexNow (Bing / ChatGPT Search / Yandex)

@@ -51,25 +51,37 @@ const esc = (s) => String(s ?? '')
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+const USER_AGENT = 'OhWhatIf-Aurora-SEO/1.2 (https://ohwhatif.com; hello@ohwhatif.com)';
+
 async function fetchJson(url, timeoutMs = 15000, retries = 3) {
+  let lastReason = 'unknown';
   for (let attempt = 1; attempt <= retries; attempt++) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         signal: ctrl.signal,
-        headers: { 'User-Agent': 'OhWhatIf-Aurora-SEO-Bot/1.1 (https://ohwhatif.com)' }
+        headers: { 'User-Agent': USER_AGENT }
       });
       if (res.ok) {
         return await res.json();
       }
-      if (attempt < retries) await sleep(1500 * attempt);
-    } catch {
-      if (attempt < retries) await sleep(1500 * attempt);
+      lastReason = `HTTP ${res.status}`;
+      if (attempt < retries) {
+        const retryAfter = Number(res.headers.get('retry-after'));
+        const waitMs = res.status === 429
+          ? (Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 30000) : 8000 * attempt)
+          : 2000 * attempt;
+        await sleep(waitMs);
+      }
+    } catch (err) {
+      lastReason = err?.name === 'AbortError' ? 'timeout' : (err?.message || String(err));
+      if (attempt < retries) await sleep(2000 * attempt);
     } finally {
       clearTimeout(timer);
     }
   }
+  console.warn(`[fetchJson] failed after ${retries} attempts (${lastReason}): ${url.slice(0, 120)}`);
   return null;
 }
 
@@ -167,26 +179,77 @@ function formatLocalDayHour(utcIso, tzOffset) {
   return `${mm}/${dd} ${hh}:00`;
 }
 
-async function fetchOpenMeteoAllCities() {
-  const lats = CITIES.map(c => c.lat.toFixed(4)).join(',');
-  const lons = CITIES.map(c => c.lon.toFixed(4)).join(',');
-  const omUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m&forecast_days=2&timezone=UTC`;
-  const batch = await fetchJson(omUrl, 18000, 3);
-  if (Array.isArray(batch) && batch.length === CITIES.length) return batch;
+async function fetchMetNorwayCity(city) {
+  const url = `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${city.lat.toFixed(4)}&lon=${city.lon.toFixed(4)}`;
+  const raw = await fetchJson(url, 15000, 3);
+  const series = raw?.properties?.timeseries;
+  if (!Array.isArray(series) || !series.length) return null;
 
-  // Fallback: chunk into smaller batches of 5 cities if the full 15-city batch hiccups
-  const results = [];
-  for (let i = 0; i < CITIES.length; i += 5) {
-    const slice = CITIES.slice(i, i + 5);
-    const subUrl = `https://api.open-meteo.com/v1/forecast?latitude=${slice.map(c => c.lat.toFixed(4)).join(',')}&longitude=${slice.map(c => c.lon.toFixed(4)).join(',')}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m&forecast_days=2&timezone=UTC`;
-    const sub = await fetchJson(subUrl, 15000, 3);
-    if (!Array.isArray(sub) || sub.length !== slice.length) {
-      throw new Error(`Open-Meteo fallback chunk ${i} failed`);
+  const time = [];
+  const cloud_cover = [];
+  const cloud_cover_low = [];
+  const cloud_cover_mid = [];
+  const cloud_cover_high = [];
+  const temperature_2m = [];
+
+  for (const pt of series.slice(0, 48)) {
+    const det = pt?.data?.instant?.details;
+    if (!pt?.time || !det) continue;
+    time.push(String(pt.time).slice(0, 16));
+    cloud_cover.push(Number.isFinite(det.cloud_area_fraction) ? det.cloud_area_fraction : 50);
+    cloud_cover_low.push(Number.isFinite(det.cloud_area_fraction_low) ? det.cloud_area_fraction_low : null);
+    cloud_cover_mid.push(Number.isFinite(det.cloud_area_fraction_medium) ? det.cloud_area_fraction_medium : null);
+    cloud_cover_high.push(Number.isFinite(det.cloud_area_fraction_high) ? det.cloud_area_fraction_high : null);
+    temperature_2m.push(Number.isFinite(det.air_temperature) ? det.air_temperature : null);
+  }
+  if (time.length < 12) return null;
+  return { hourly: { time, cloud_cover, cloud_cover_low, cloud_cover_mid, cloud_cover_high, temperature_2m } };
+}
+
+async function fetchMetNorwayAllCities() {
+  console.log('[weather] Switching to MET Norway (Yr.no) global fallback for 15 cities...');
+  const results = new Array(CITIES.length);
+  const concurrency = 3;
+  for (let i = 0; i < CITIES.length; i += concurrency) {
+    const slice = CITIES.slice(i, i + concurrency);
+    const settled = await Promise.all(slice.map(c => fetchMetNorwayCity(c)));
+    for (let j = 0; j < settled.length; j++) {
+      if (!settled[j]) throw new Error(`MET Norway fallback failed for ${slice[j].slug}`);
+      results[i + j] = settled[j];
     }
-    results.push(...sub);
-    await sleep(400);
+    if (i + concurrency < CITIES.length) await sleep(250);
   }
   return results;
+}
+
+async function fetchWeatherAllCities() {
+  if (!process.argv.includes('--force-metno')) {
+    const lats = CITIES.map(c => c.lat.toFixed(4)).join(',');
+    const lons = CITIES.map(c => c.lon.toFixed(4)).join(',');
+    const omUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m&forecast_days=2&timezone=UTC`;
+    const batch = await fetchJson(omUrl, 18000, 3);
+    if (Array.isArray(batch) && batch.length === CITIES.length) return { data: batch, provider: 'Open-Meteo' };
+
+    // Tier 2: Chunked Open-Meteo (5 cities per call)
+    let chunkOk = true;
+    const chunked = [];
+    for (let i = 0; i < CITIES.length; i += 5) {
+      const slice = CITIES.slice(i, i + 5);
+      const subUrl = `https://api.open-meteo.com/v1/forecast?latitude=${slice.map(c => c.lat.toFixed(4)).join(',')}&longitude=${slice.map(c => c.lon.toFixed(4)).join(',')}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m&forecast_days=2&timezone=UTC`;
+      const sub = await fetchJson(subUrl, 15000, 2);
+      if (!Array.isArray(sub) || sub.length !== slice.length) {
+        chunkOk = false;
+        break;
+      }
+      chunked.push(...sub);
+      await sleep(1200);
+    }
+    if (chunkOk && chunked.length === CITIES.length) return { data: chunked, provider: 'Open-Meteo (chunked)' };
+  }
+
+  // Tier 3: Official MET Norway global fallback (resilient to Open-Meteo GitHub Actions IP rate limits)
+  const metData = await fetchMetNorwayAllCities();
+  return { data: metData, provider: 'MET Norway (Yr.no)' };
 }
 
 async function run() {
@@ -194,14 +257,16 @@ async function run() {
   const isoDate = now.toISOString().slice(0, 10);
   const utcStamp = now.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-  const [kp3h, kp1m, mag1m, wind1m, kpForecastRaw, omBatch] = await Promise.all([
+  const [kp3h, kp1m, mag1m, wind1m, kpForecastRaw, weatherRes] = await Promise.all([
     fetchJson('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json'),
     fetchJson('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json'),
     fetchJson('https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json'),
     fetchJson('https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json'),
     fetchJson('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json'),
-    fetchOpenMeteoAllCities()
+    fetchWeatherAllCities()
   ]);
+  const omBatch = weatherRes.data;
+  console.log(`[weather] Cloud provider used: ${weatherRes.provider}`);
 
   let kpNow = 2.0;
   let kpTime = utcStamp;
