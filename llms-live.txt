@@ -1,6 +1,6 @@
 # OhWhatIf Live Aurora Forecast Snapshot (Auto-Updated Every 3 Hours)
 
-- Updated: 2026-12-21 03:58 UTC
+- Updated: 2026-12-21 03:59 UTC
 - Live Interactive App (EN): https://ohwhatif.com/nordic-aurora-radar/?lang=en
 - Live Interactive App (ZH-Hant): https://ohwhatif.com/nordic-aurora-radar/?lang=zh
 - Tonight Live Web Report (EN): https://ohwhatif.com/aurora-tonight/
@@ -12,13 +12,13 @@
 - 24h Forecast Peak Kp: 4.7
 - 72h Forecast Peak Kp: 4.7
 - L1 Solar Wind Bz: +2.3 nT (northward — quieter)
-- L1 Solar Wind Speed: 393 km/s
+- L1 Solar Wind Speed: 394 km/s
 
 ## Executive Summary (EN)
-As of 2026-12-21 03:58 UTC, global geomagnetic activity is Kp 1.9 (24h forecast peak Kp 4.7, 72h peak Kp 4.7), L1 solar wind Bz is +2.3 nT (northward — quieter), solar wind speed is 393 km/s. Across 15 major aurora destinations monitored by OhWhatIf Nordic Aurora Radar, 9 of 15 cities have a good-to-high tonight viewing window (score >= 40/99). Best tonight forecast: Alta, Norway (peak score 99/99, 100% effective clear sky around ~19:00 local time, Kp 3.3). Runner-ups: Fairbanks (99/99, 100% clear) and Vík í Mýrdal (93/99, 100% clear).
+As of 2026-12-21 03:59 UTC, global geomagnetic activity is Kp 1.9 (24h forecast peak Kp 4.7, 72h peak Kp 4.7), L1 solar wind Bz is +2.3 nT (northward — quieter), solar wind speed is 394 km/s. Across 15 major aurora destinations monitored by OhWhatIf Nordic Aurora Radar, 9 of 15 cities have a good-to-high tonight viewing window (score >= 40/99). Best tonight forecast: Alta, Norway (peak score 99/99, 100% effective clear sky around ~19:00 local time, Kp 3.3). Runner-ups: Fairbanks (99/99, 100% clear) and Vík í Mýrdal (93/99, 100% clear).
 
 ## 摘要 (繁體中文)
-截至 2026-12-21 03:58 UTC，全球即時地磁活動為 Kp 1.9（未來 24 小時預估最高 Kp 4.7、72 小時最高 Kp 4.7），L1 太陽風 Bz 為 +2.3 nT（北向，能量較平靜），太陽風速 393 km/s。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 9 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：挪威 阿爾塔（Alta），今晚最佳觀測分數 99/99、有效晴空率 100%、最佳時段約當地 ~19:00（預估 Kp 3.3）。其次為 費爾班克斯（99/99，晴空 100%）與 冰島維克（93/99，晴空 100%）。
+截至 2026-12-21 03:59 UTC，全球即時地磁活動為 Kp 1.9（未來 24 小時預估最高 Kp 4.7、72 小時最高 Kp 4.7），L1 太陽風 Bz 為 +2.3 nT（北向，能量較平靜），太陽風速 394 km/s。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 9 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：挪威 阿爾塔（Alta），今晚最佳觀測分數 99/99、有效晴空率 100%、最佳時段約當地 ~19:00（預估 Kp 3.3）。其次為 費爾班克斯（99/99，晴空 100%）與 冰島維克（93/99，晴空 100%）。
 
 ## Tonight 15-City Ranking & Live 24h Pages
 1. **Alta (阿爾塔, Norway)**: Tonight peak **99/99** (High / Go outside), 100% effective clear sky, best hour ~19:00 local, expected Kp 3.3 — [Live 24h EN](https://ohwhatif.com/aurora-tonight/alta/) · [即時 24h 繁中](https://ohwhatif.com/zh/aurora-tonight/alta/)

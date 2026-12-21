@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T03:58:47.633Z",
+  "generatedAt": "2026-12-21T03:59:16.366Z",
   "source": "OhWhatIf Nordic Aurora Radar (NOAA SWPC + Open-Meteo)",
   "spaceWeather": {
     "kpNow": 1.9,
@@ -8,11 +8,11 @@
     "kpPeak72h": 4.67,
     "bzNt": 2.3,
     "btNt": 4.3,
-    "solarWindSpeedKms": 393,
-    "solarWindDensityPcm3": 7.3
+    "solarWindSpeedKms": 394,
+    "solarWindDensityPcm3": 7.1
   },
-  "summaryEn": "As of 2026-12-21 03:58 UTC, global geomagnetic activity is Kp 1.9 (24h forecast peak Kp 4.7, 72h peak Kp 4.7), L1 solar wind Bz is +2.3 nT (northward — quieter), solar wind speed is 393 km/s. Across 15 major aurora destinations monitored by OhWhatIf Nordic Aurora Radar, 9 of 15 cities have a good-to-high tonight viewing window (score >= 40/99). Best tonight forecast: Alta, Norway (peak score 99/99, 100% effective clear sky around ~19:00 local time, Kp 3.3). Runner-ups: Fairbanks (99/99, 100% clear) and Vík í Mýrdal (93/99, 100% clear).",
-  "summaryZh": "截至 2026-12-21 03:58 UTC，全球即時地磁活動為 Kp 1.9（未來 24 小時預估最高 Kp 4.7、72 小時最高 Kp 4.7），L1 太陽風 Bz 為 +2.3 nT（北向，能量較平靜），太陽風速 393 km/s。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 9 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：挪威 阿爾塔（Alta），今晚最佳觀測分數 99/99、有效晴空率 100%、最佳時段約當地 ~19:00（預估 Kp 3.3）。其次為 費爾班克斯（99/99，晴空 100%）與 冰島維克（93/99，晴空 100%）。",
+  "summaryEn": "As of 2026-12-21 03:59 UTC, global geomagnetic activity is Kp 1.9 (24h forecast peak Kp 4.7, 72h peak Kp 4.7), L1 solar wind Bz is +2.3 nT (northward — quieter), solar wind speed is 394 km/s. Across 15 major aurora destinations monitored by OhWhatIf Nordic Aurora Radar, 9 of 15 cities have a good-to-high tonight viewing window (score >= 40/99). Best tonight forecast: Alta, Norway (peak score 99/99, 100% effective clear sky around ~19:00 local time, Kp 3.3). Runner-ups: Fairbanks (99/99, 100% clear) and Vík í Mýrdal (93/99, 100% clear).",
+  "summaryZh": "截至 2026-12-21 03:59 UTC，全球即時地磁活動為 Kp 1.9（未來 24 小時預估最高 Kp 4.7、72 小時最高 Kp 4.7），L1 太陽風 Bz 為 +2.3 nT（北向，能量較平靜），太陽風速 394 km/s。在 OhWhatIf 極光即時雷達監測的 15 座全球極光熱點中，今晚有 9 座城市達「適合觀測以上」（>= 40/99）。今晚條件最佳：挪威 阿爾塔（Alta），今晚最佳觀測分數 99/99、有效晴空率 100%、最佳時段約當地 ~19:00（預估 Kp 3.3）。其次為 費爾班克斯（99/99，晴空 100%）與 冰島維克（93/99，晴空 100%）。",
   "bestTonight": {
     "slug": "alta",
     "cityEn": "Alta",
