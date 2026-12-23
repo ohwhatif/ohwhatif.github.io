@@ -489,7 +489,7 @@ async function run() {
     '@graph': [
       {
         '@type': 'WebPage',
-        name: `Aurora Forecast Tonight (${isoDate}) — Live 15-City Cloud Cover, Kp & Clear-Sky Ranking`,
+        name: 'Aurora Forecast Tonight — Live 15-City Cloud Cover, Kp & Clear-Sky Ranking',
         url: `${SITE}/aurora-tonight/`,
         inLanguage: 'en',
         dateModified: now.toISOString(),
@@ -524,7 +524,7 @@ async function run() {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ohwhatif.goatcounter.com; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none';">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <title>Aurora Forecast Tonight (${isoDate}) — Best Clear Skies, Live Kp &amp; 15-City Ranking | OhWhatIf</title>
+  <title>Aurora Forecast Tonight — Best Clear Skies, Live Kp &amp; 15-City Ranking | OhWhatIf</title>
   <meta name="description" content="${esc(`Updated ${utcStamp}: Best aurora tonight is ${best.en} (${best.tonightPeak.score}/99, ${best.tonightPeak.clearPct}% clear sky). Live Kp ${kpNow.toFixed(1)}, layered cloud cover & clear-sky ranking across 15 Northern & Southern Lights destinations.`)}">
   <link rel="canonical" href="${SITE}/aurora-tonight/">
   <link rel="alternate" hreflang="en" href="${SITE}/aurora-tonight/">
@@ -532,7 +532,7 @@ async function run() {
   <link rel="alternate" hreflang="x-default" href="${SITE}/aurora-tonight/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Aurora Forecast Tonight (${isoDate}) — Live 15-City Cloud &amp; Kp Ranking">
+  <meta property="og:title" content="Aurora Forecast Tonight — Live 15-City Cloud &amp; Kp Ranking">
   <meta property="og:description" content="${esc(`Best tonight: ${best.en} (${best.tonightPeak.score}/99, ${best.tonightPeak.clearPct}% clear). Live Kp ${kpNow.toFixed(1)} and layered cloud cover updated every 3 hours.`)}">
   <meta property="og:url" content="${SITE}/aurora-tonight/">
   <meta property="og:image" content="${RADAR_BASE}/og-cover.png?v=2">
@@ -610,7 +610,7 @@ async function run() {
     '@graph': [
       {
         '@type': 'WebPage',
-        name: `今晚極光預報即時總覽（${isoDate}）｜北歐、冰島、北美 15 城晴空與 Kp 排行`,
+        name: '今晚極光預報即時總覽｜北歐、冰島、北美 15 城晴空與 Kp 排行',
         url: `${SITE}/zh/aurora-tonight/`,
         inLanguage: 'zh-Hant',
         dateModified: now.toISOString(),
@@ -645,7 +645,7 @@ async function run() {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ohwhatif.goatcounter.com; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none';">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <title>今晚極光預報即時總覽（${isoDate}）｜挪威、冰島、芬蘭 15 城雲量與 Kp 排行｜OhWhatIf</title>
+  <title>今晚極光預報即時更新｜挪威、冰島、芬蘭 15 城雲量與 Kp 排行｜OhWhatIf</title>
   <meta name="description" content="${esc(`更新於 ${utcStamp}：今晚極光觀測條件最佳為${best.countryZh}${best.zh}（${best.tonightPeak.score}/99，晴空 ${best.tonightPeak.clearPct}%）。直連 NOAA 太陽風與分層雲量，每 3 小時自動更新全球 15 座極光熱點今晚排行。`)}">
   <link rel="canonical" href="${SITE}/zh/aurora-tonight/">
   <link rel="alternate" hreflang="zh-Hant" href="${SITE}/zh/aurora-tonight/">
@@ -653,7 +653,7 @@ async function run() {
   <link rel="alternate" hreflang="x-default" href="${SITE}/aurora-tonight/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="今晚極光預報即時總覽（${isoDate}）｜北歐與冰島 15 城晴空排行">
+  <meta property="og:title" content="今晚極光預報即時更新｜北歐與冰島 15 城晴空排行">
   <meta property="og:description" content="${esc(`今晚條件最佳：${best.zh}（${best.tonightPeak.score}/99，晴空 ${best.tonightPeak.clearPct}%）。即時 Kp ${kpNow.toFixed(1)} 與 15 城分層雲量每 3 小時更新。`)}">
   <meta property="og:url" content="${SITE}/zh/aurora-tonight/">
   <meta property="og:image" content="${RADAR_BASE}/og-cover.png?v=2">
@@ -762,7 +762,7 @@ async function run() {
       '@graph': [
         {
           '@type': 'WebPage',
-          name: `${c.en} Aurora Forecast Tonight (${isoDate}) — Live Hourly Clouds & Kp`,
+          name: `${c.en} Aurora Forecast Tonight — Live Hourly Clouds & Kp`,
           url: enUrl,
           inLanguage: 'en',
           dateModified: now.toISOString(),
@@ -784,7 +784,7 @@ async function run() {
       '@graph': [
         {
           '@type': 'WebPage',
-          name: `${c.zh}（${c.en}）今晚${auroraNameZh}預報（${isoDate}）｜24 小時分層雲量與 Kp`,
+          name: `${c.zh}（${c.en}）今晚${auroraNameZh}預報｜即時 24 小時分層雲量與 Kp`,
           url: zhUrl,
           inLanguage: 'zh-Hant',
           dateModified: now.toISOString(),
@@ -809,7 +809,7 @@ async function run() {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ohwhatif.goatcounter.com; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none';">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <title>${esc(c.en)} Aurora Forecast Tonight (${isoDate}) — Live Hourly Cloud Cover &amp; Kp | OhWhatIf</title>
+  <title>${esc(c.en)} Aurora Forecast Tonight — Live Hourly Cloud Cover &amp; Kp | OhWhatIf</title>
   <meta name="description" content="${esc(`Updated ${utcStamp}: ${c.en} tonight peak aurora score ${c.tonightPeak.score}/99 (${c.tonightPeak.tier.en}), ${c.tonightPeak.clearPct}% clear sky around ${c.tonightPeak.localWindow}, Kp ${c.tonightPeak.kp.toFixed(1)}. Full 24-hour low/mid/high cloud table & clear-sky backup.`)}">
   <link rel="canonical" href="${enUrl}">
   <link rel="alternate" hreflang="en" href="${enUrl}">
@@ -817,7 +817,7 @@ async function run() {
   <link rel="alternate" hreflang="x-default" href="${enUrl}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="${esc(c.en)} Aurora Forecast Tonight (${isoDate}) — ${c.tonightPeak.score}/99 (${c.tonightPeak.clearPct}% Clear)">
+  <meta property="og:title" content="${esc(c.en)} Aurora Forecast Tonight — Live Clouds &amp; Kp (${c.tonightPeak.score}/99)">
   <meta property="og:description" content="${esc(verdictEn.slice(0, 220))}">
   <meta property="og:url" content="${enUrl}">
   <meta property="og:image" content="${RADAR_BASE}/og-cover.png?v=2">
@@ -890,7 +890,7 @@ async function run() {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ohwhatif.goatcounter.com; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none';">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <title>${esc(c.zh)}（${esc(c.en)}）今晚${auroraNameZh}預報（${isoDate}）｜24 小時分層雲量與 Kp｜OhWhatIf</title>
+  <title>${esc(c.zh)}（${esc(c.en)}）今晚${auroraNameZh}預報｜即時 24 小時分層雲量與 Kp｜OhWhatIf</title>
   <meta name="description" content="${esc(`更新於 ${utcStamp}：${c.countryZh}${c.zh}今晚最佳極光觀測分數 ${c.tonightPeak.score}/99（${c.tonightPeak.tier.zh}），當地 ${c.tonightPeak.localWindow} 晴空 ${c.tonightPeak.clearPct}%、預估 Kp ${c.tonightPeak.kp.toFixed(1)}。完整 24 小時低中高分層雲量與晴空備案路線。`)}">
   <link rel="canonical" href="${zhUrl}">
   <link rel="alternate" hreflang="zh-Hant" href="${zhUrl}">
@@ -898,7 +898,7 @@ async function run() {
   <link rel="alternate" hreflang="x-default" href="${enUrl}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="${esc(c.zh)}今晚${auroraNameZh}預報（${isoDate}）｜${c.tonightPeak.score}/99・晴空 ${c.tonightPeak.clearPct}%">
+  <meta property="og:title" content="${esc(c.zh)}今晚${auroraNameZh}預報｜即時更新（${c.tonightPeak.score}/99・晴空 ${c.tonightPeak.clearPct}%）">
   <meta property="og:description" content="${esc(verdictZh.slice(0, 180))}">
   <meta property="og:url" content="${zhUrl}">
   <meta property="og:image" content="${RADAR_BASE}/og-cover.png?v=2">
