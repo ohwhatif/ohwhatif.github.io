@@ -11,7 +11,7 @@
 (function (global) {
   "use strict";
 
-  var APP_VERSION = "31.0";
+  var APP_VERSION = "31.1";
   var LAST_STATE_KEY = "pd_last_state_v1";
   var SHARE_BASE = "https://ohwhatif.com/nodrummer/";
   var VALID_KITS = { cajon: true, brush: true, folk: true, tape: true, "808": true, arena: true, zen: true };
