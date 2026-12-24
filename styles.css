@@ -606,6 +606,45 @@ body.is-cloud-hover {
   color: rgba(154, 236, 223, 0.9);
 }
 
+.spot-more {
+  display: inline-block;
+}
+
+.spot-more[open] {
+  flex-basis: 100%;
+}
+
+.spot-more-summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.spot-more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.spot-more-summary::after {
+  content: " ▾";
+  font-size: 0.72em;
+  opacity: 0.75;
+}
+
+.spot-more[open] .spot-more-summary::after {
+  content: " ▴";
+}
+
+.spot-more-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.cloud-status-beta {
+  color: rgba(130, 178, 255, 0.96);
+}
+
 .cta-arrow {
   color: var(--c-aurora);
   transition: transform 280ms var(--ease-calm);

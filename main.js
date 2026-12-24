@@ -26,6 +26,7 @@
       auroraCta: "開啟雷達",
       spotTonight: "今晚 15 城排行",
       spotGuide: "預報攻略與 App 評比",
+      spotCitiesToggle: "7 個熱門極光城市",
       spotTromso: "特羅姆瑟 Tromsø",
       spotLofoten: "羅浮敦 Lofoten",
       spotAbisko: "阿比斯庫 Abisko",
@@ -39,7 +40,10 @@
         "在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。",
       upcomingSectionLabel: "正在上發條的四個點子",
       upcomingSectionHint: "點開每一張卡片，讀讀背後的起心動念",
-      statusNext: "即將上線",
+      statusProgress: "整理中",
+      statusProto: "原型設計中",
+      statusBeta: "內測微調中",
+      statusNext: "整理中",
       statusSoon: "醞釀中",
       notePromptLife: "為什麼想翻這些小字",
       notePromptPsych: "為什麼只留這 30 秒",
@@ -49,23 +53,23 @@
       lifeSummary:
         "日常背後的小字，查給你看——90 秒就能滑完的互動小刊物。",
       lifeOrigin:
-        "每天掏錢、簽約、看新聞，背後其實都有公開的法規和數字，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？第一批快整理好了，先留個位置。",
+        "每天掏錢、簽約、看新聞，背後其實都有公開的法規和數字，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？目前正在核對第一批公開資料。",
       psychTitle: "心理與關係",
       psychSummary: "不填量表、不貼標籤，30 秒把看不見的狀態變成畫面。",
       psychOrigin:
         "現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？",
-      musicTitle: "音樂",
-      musicSummary: "手邊沒譜也沒鼓手時，替你的彈唱找到合拍的鼓點與節奏。",
+      musicTitle: "音樂 · Pocket Drummer",
+      musicSummary: "手邊沒譜也沒鼓手時，替你的彈唱本地抓拍並配出合拍鼓點。",
       musicOrigin:
-        "自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。如果能直接讓網頁聽懂你的節奏與速度，幫你配出順耳的鼓點陪你唱呢？",
+        "自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。目前正在實測 100% 瀏覽器本地端抓拍、消回音與 7 大原聲鼓組（木箱鼓、輕刷鼓等），微調完成就會公開上線。",
       gameTitle: "小遊戲",
       gameSummary: "三分鐘就能開一局的網頁小遊戲，沒教學也能直接上手。",
       gameOrigin:
         "現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。",
-      footerNote: "© 2026 OhWhatIf · 零 Cookie · 不追蹤",
+      footerNote: "© 2026 OhWhatIf · 零 Cookie · 僅匿名計次，不追蹤個人",
       pageTitle: "OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具",
       metaDescription:
-        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達，即將推出生活成分表，以及心理與關係、音樂與小遊戲。"
+        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達，音樂工具 Pocket Drummer 內測中，以及生活成分表、心理與關係與小遊戲。"
     },
     en: {
       skipLink: "Skip to main content",
@@ -84,6 +88,7 @@
       auroraCta: "Open Radar",
       spotTonight: "Tonight 15-City Ranking",
       spotGuide: "2026 Guide & App Comparison",
+      spotCitiesToggle: "7 Top Aurora Cities",
       spotTromso: "Tromsø",
       spotLofoten: "Lofoten",
       spotAbisko: "Abisko",
@@ -97,7 +102,10 @@
         "Standing outside in -10°C Nordic wind with five weather tabs open, still guessing whether to head out. Turned out clear skies matter far more than the Kp number, so I built one calm page to answer the only question that counts: should I step outside tonight?",
       upcomingSectionLabel: "Four more winding up",
       upcomingSectionHint: "Open any card to read the thought behind it",
-      statusNext: "Coming Soon",
+      statusProgress: "In Progress",
+      statusProto: "Prototyping",
+      statusBeta: "Private Beta",
+      statusNext: "In Progress",
       statusSoon: "Brewing",
       notePromptLife: "Why dig into fine print",
       notePromptPsych: "Why only 30 quiet seconds",
@@ -107,26 +115,26 @@
       lifeSummary:
         "The fine print behind everyday life, distilled into interactive 90-second reads.",
       lifeOrigin:
-        "Every everyday bill, label, and headline has public rules and real numbers behind it, just buried in fine print nobody has time to dig through. What if someone checked the facts first and turned them into a quiet, ad-free interactive read you can finish in 90 seconds? The first batch is nearly ready.",
+        "Every everyday bill, label, and headline has public rules and real numbers behind it, just buried in fine print nobody has time to dig through. What if someone checked the facts first and turned them into a quiet, ad-free interactive read you can finish in 90 seconds? Currently fact-checking the first set of public datasets.",
       psychTitle: "Psychology & Relations",
       psychSummary:
         "No quizzes or clinical labels. Just 30 quiet seconds to make an unseen state tangible.",
       psychOrigin:
         "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite: stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
-      musicTitle: "Music",
+      musicTitle: "Music · Pocket Drummer",
       musicSummary:
-        "When there's no sheet music and no drummer, find a beat that fits your song.",
+        "When there's no sheet music and no drummer, local beat tracking matches a groove to your playing.",
       musicOrigin:
-        "When you're playing and singing without sheet music, a bare metronome feels stiff, and digging through hundreds of drum presets breaks the mood. What if a browser page could listen to your tempo and groove, and quietly match a beat that plays along with you?",
+        "When you're playing and singing without sheet music, a bare metronome feels stiff, and digging through hundreds of drum presets breaks the mood. Currently in private beta tuning 100% browser-local beat tracking, echo cancellation, and 7 acoustic kits (Cajon, Brush, Folk) before public launch.",
       gameTitle: "Mini-Games",
       gameSummary:
         "Three-minute browser games you can figure out in ten seconds.",
       gameOrigin:
         "Too many modern games nag with streaks and pop-ups until playing feels like a chore. What if a tiny browser game asked for nothing? No login, no ads, three minutes while coffee brews, and you close the tab feeling lighter.",
-      footerNote: "© 2026 OhWhatIf · No cookies · No trackers",
+      footerNote: "© 2026 OhWhatIf · Zero cookies · Cookieless aggregate counts only",
       pageTitle: "OhWhatIf — Nordic Aurora Radar & Quiet Zero-Cookie Web Tools",
       metaDescription:
-        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar. Coming soon: Life Ingredients, Psychology & Relations, Music, and Mini-Games."
+        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar. In private beta: Pocket Drummer. In progress: Life Ingredients, Psychology & Relations, and Mini-Games."
     }
   };
 
@@ -332,6 +340,16 @@
     var guideLink = document.getElementById("link-aurora-guide");
     if (guideLink) {
       guideLink.setAttribute("href", currentLang === "en" ? "/aurora-guide/" : "/zh/aurora-guide/");
+    }
+    var spotLinks = document.querySelectorAll("[data-spot-slug]");
+    for (var sIdx = 0; sIdx < spotLinks.length; sIdx += 1) {
+      var slug = spotLinks[sIdx].getAttribute("data-spot-slug");
+      if (slug) {
+        spotLinks[sIdx].setAttribute(
+          "href",
+          (currentLang === "en" ? "/aurora-tonight/" : "/zh/aurora-tonight/") + slug + "/"
+        );
+      }
     }
     if (dom.metaDesc && dict.metaDescription) {
       dom.metaDesc.setAttribute("content", dict.metaDescription);

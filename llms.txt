@@ -32,12 +32,12 @@
 - [Banff, Canada｜班夫極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/banff/)
 - [Queenstown, New Zealand｜皇后鎮南極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/queenstown/)
 
-## Upcoming Works & Origin Notes
+## Works in Private Beta & Development
 
-- **生活成分表 / Life Ingredients** *(Coming Soon)*: Interactive 90-second reads looking up the fine print behind everyday life—ad-free and login-free.
-- **心理與關係 / Psychology & Relations** *(Coming Soon)*: Non-medical, zero-log 30-second interactive tools for turning an unseen inner or shared state into something tangible—then sending you back to real life.
-- **音樂 / Music**: Browser-native rhythm and drum-beat matching for playing and singing without sheet music—listen via microphone and find a groove that fits.
-- **小遊戲 / Mini-Games**: Three-minute browser games with no logins, no streaks, and no ads.
+- **音樂 / Music — Pocket Drummer (NoDrummer)** *(Private Beta — currently unlisted)*: 100% browser-local AI beat tracker (Beat This! ONNX + BeatNet + self-echo cancellation) and acoustic drum companion with 7 CC0 kits and 27 grooves (including 5/4 and 7/8). Zero audio upload.
+- **生活成分表 / Life Ingredients** *(In Progress)*: Interactive 90-second reads looking up the public fine print and datasets behind everyday life—ad-free and login-free.
+- **心理與關係 / Psychology & Relations** *(Prototyping)*: Non-medical, zero-log 30-second interactive tools for turning an unseen inner or shared state into something tangible—then sending you back to real life.
+- **小遊戲 / Mini-Games** *(Brewing)*: Three-minute browser games with no logins, no streaks, and no ads.
 
 ## Site Index & Machine-Readable Files
 

@@ -99,10 +99,10 @@
   }
   </script>
 
-  <link rel="preload" href="./styles.css?v=20261204a" as="style">
-  <link rel="preload" href="./main.js?v=20261204b" as="script">
-  <link rel="stylesheet" href="./styles.css?v=20261204a">
-  <script src="./main.js?v=20261204b" defer></script>
+  <link rel="preload" href="./styles.css?v=20261224a" as="style">
+  <link rel="preload" href="./main.js?v=20261224a" as="script">
+  <link rel="stylesheet" href="./styles.css?v=20261224a">
+  <script src="./main.js?v=20261224a" defer></script>
 </head>
 <body id="top">
   <canvas class="sky-canvas" id="sky-canvas" aria-hidden="true"></canvas>
@@ -179,17 +179,22 @@
             </a>
           </div>
 
-          <nav class="featured-spots" aria-label="熱門極光觀測城市">
+          <nav class="featured-spots" aria-label="極光即時導覽">
             <a class="spot-pill spot-pill-verify" href="/zh/aurora-tonight/" id="link-aurora-tonight" data-i18n="spotTonight">今晚 15 城排行</a>
             <a class="spot-pill spot-pill-verify" href="/zh/aurora-guide/" id="link-aurora-guide" data-i18n="spotGuide">預報攻略與 App 評比</a>
-            <a class="spot-pill" href="/nordic-aurora-radar/spots/tromso/" data-i18n="spotTromso">特羅姆瑟 Tromsø</a>
-            <a class="spot-pill" href="/nordic-aurora-radar/spots/lofoten/" data-i18n="spotLofoten">羅浮敦 Lofoten</a>
-            <a class="spot-pill" href="/nordic-aurora-radar/spots/abisko/" data-i18n="spotAbisko">阿比斯庫 Abisko</a>
-            <a class="spot-pill" href="/nordic-aurora-radar/spots/rovaniemi/" data-i18n="spotRovaniemi">羅瓦涅米 Rovaniemi</a>
-            <a class="spot-pill" href="/nordic-aurora-radar/spots/reykjavik/" data-i18n="spotReykjavik">雷克雅維克 Reykjavík</a>
-            <a class="spot-pill" href="/nordic-aurora-radar/spots/fairbanks/" data-i18n="spotFairbanks">費爾班克斯 Fairbanks</a>
-            <a class="spot-pill" href="/nordic-aurora-radar/spots/yellowknife/" data-i18n="spotYellowknife">黃刀鎮 Yellowknife</a>
             <a class="spot-pill spot-pill-verify" href="/nordic-aurora-radar/verification/" data-i18n="spotVerify">每日儀器驗證</a>
+            <details class="spot-more">
+              <summary class="spot-pill spot-more-summary" data-i18n="spotCitiesToggle">7 個熱門極光城市</summary>
+              <div class="spot-more-list">
+                <a class="spot-pill" href="/zh/aurora-tonight/tromso/" data-spot-slug="tromso" data-i18n="spotTromso">特羅姆瑟 Tromsø</a>
+                <a class="spot-pill" href="/zh/aurora-tonight/lofoten/" data-spot-slug="lofoten" data-i18n="spotLofoten">羅浮敦 Lofoten</a>
+                <a class="spot-pill" href="/zh/aurora-tonight/abisko/" data-spot-slug="abisko" data-i18n="spotAbisko">阿比斯庫 Abisko</a>
+                <a class="spot-pill" href="/zh/aurora-tonight/rovaniemi/" data-spot-slug="rovaniemi" data-i18n="spotRovaniemi">羅瓦涅米 Rovaniemi</a>
+                <a class="spot-pill" href="/zh/aurora-tonight/reykjavik/" data-spot-slug="reykjavik" data-i18n="spotReykjavik">雷克雅維克 Reykjavík</a>
+                <a class="spot-pill" href="/zh/aurora-tonight/fairbanks/" data-spot-slug="fairbanks" data-i18n="spotFairbanks">費爾班克斯 Fairbanks</a>
+                <a class="spot-pill" href="/zh/aurora-tonight/yellowknife/" data-spot-slug="yellowknife" data-i18n="spotYellowknife">黃刀鎮 Yellowknife</a>
+              </div>
+            </details>
           </nav>
 
           <div class="note-drawer is-open" data-note-drawer data-work-idx="0">
@@ -220,7 +225,7 @@
               <div class="cloud-meta">
                 <span class="cloud-meta-left">
                   <span class="cloud-dot dot-life" aria-hidden="true"></span>
-                  <span class="cloud-status cloud-status-next" data-i18n="statusNext">即將上線</span>
+                  <span class="cloud-status cloud-status-next" data-i18n="statusProgress">整理中</span>
                 </span>
                 <canvas class="card-badge-key" data-badge-kind="key" data-badge-work="1" width="116" height="60" aria-hidden="true"></canvas>
               </div>
@@ -237,7 +242,7 @@
               <div class="note-panel" id="note-life">
                 <div class="note-panel-inner">
                   <p class="note-body note-body-life" data-i18n="lifeOrigin">
-                    每天掏錢、簽約、看新聞，背後其實都有公開的法規和數字，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？第一批快整理好了，先留個位置。
+                    每天掏錢、簽約、看新聞，背後其實都有公開的法規和數字，只是字太小、表太長，沒人有空自己翻。如果有人先幫你把這些日常小字查乾淨，做成不用登入、沒廣告、滑完就懂的小刊物呢？目前正在核對第一批公開資料。
                   </p>
                 </div>
               </div>
@@ -249,7 +254,7 @@
               <div class="cloud-meta">
                 <span class="cloud-meta-left">
                   <span class="cloud-dot dot-psych" aria-hidden="true"></span>
-                  <span class="cloud-status cloud-status-psych" data-i18n="statusNext">即將上線</span>
+                  <span class="cloud-status cloud-status-psych" data-i18n="statusProto">原型設計中</span>
                 </span>
                 <canvas class="card-badge-key" data-badge-kind="key" data-badge-work="2" width="116" height="60" aria-hidden="true"></canvas>
               </div>
@@ -278,13 +283,13 @@
               <div class="cloud-meta">
                 <span class="cloud-meta-left">
                   <span class="cloud-dot dot-music" aria-hidden="true"></span>
-                  <span class="cloud-status" data-i18n="statusSoon">醞釀中</span>
+                  <span class="cloud-status cloud-status-beta" data-i18n="statusBeta">內測微調中</span>
                 </span>
                 <canvas class="card-badge-key" data-badge-kind="key" data-badge-work="3" width="116" height="60" aria-hidden="true"></canvas>
               </div>
-              <h3 class="cloud-title" data-i18n="musicTitle">音樂</h3>
+              <h3 class="cloud-title" data-i18n="musicTitle">音樂 · Pocket Drummer</h3>
               <p class="cloud-desc" data-i18n="musicSummary">
-                手邊沒譜也沒鼓手時，替你的彈唱找到合拍的鼓點與節奏。
+                手邊沒譜也沒鼓手時，替你的彈唱本地抓拍並配出合拍鼓點。
               </p>
             </div>
             <div class="note-drawer" data-note-drawer data-work-idx="3">
@@ -295,7 +300,7 @@
               <div class="note-panel" id="note-music">
                 <div class="note-panel-inner">
                   <p class="note-body note-body-music" data-i18n="musicOrigin">
-                    自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。如果能直接讓網頁聽懂你的節奏與速度，幫你配出順耳的鼓點陪你唱呢？
+                    自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。目前正在實測 100% 瀏覽器本地端抓拍、消回音與 7 大原聲鼓組（木箱鼓、輕刷鼓等），微調完成就會公開上線。
                   </p>
                 </div>
               </div>
@@ -343,7 +348,7 @@
             <li><a id="footer-rss" class="footer-mono" href="/feed.xml">RSS</a></li>
             <li><a id="footer-llms" class="footer-mono" href="/llms.txt">/llms.txt</a></li>
           </ul>
-          <p class="footer-note" data-i18n="footerNote">© 2026 OhWhatIf · 零 Cookie · 不追蹤</p>
+          <p class="footer-note" data-i18n="footerNote">© 2026 OhWhatIf · 零 Cookie · 僅匿名計次，不追蹤個人</p>
         </div>
       </div>
     </footer>

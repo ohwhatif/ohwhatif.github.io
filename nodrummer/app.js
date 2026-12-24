@@ -1389,8 +1389,8 @@
     var kName = I18N.getKitLabel(engine.kit, currentLang);
     var url = STORAGE.buildShareUrl ? STORAGE.buildShareUrl(captureJamSnapshot()) : "https://ohwhatif.com/nodrummer/";
     var body = currentLang === "en"
-      ? ("Jamming with Pocket Drummer: " + engine.bpm + " BPM · " + gName + " (" + kName + (engine.topperMode ? " · Topper" : "") + ") 🥁")
-      : ("我用《Pocket Drummer》配出這組鼓點：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 加味模式" : "") + "）🥁");
+      ? ("Jamming with Pocket Drummer (NoDrummer — free browser drum machine, no login): " + engine.bpm + " BPM · " + gName + " (" + kName + (engine.topperMode ? " · Topper" : "") + ") 🥁")
+      : ("我用《Pocket Drummer》配出這組鼓點（免登入網頁直接聽）：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 加味模式" : "") + "）🥁");
     var fullText = body + " " + url;
     function copyFallback() {
       if (navigator.clipboard && navigator.clipboard.writeText) {
