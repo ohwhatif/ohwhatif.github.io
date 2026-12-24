@@ -15,7 +15,7 @@
  * ============================================================================ */
 "use strict";
 
-var VER = "31.1";
+var VER = "31.2";
 var SHELL_CACHE = "pd-shell-v" + VER;
 var ASSET_CACHE = "pd-assets-v" + VER;
 var KEEP_CACHES = [SHELL_CACHE, ASSET_CACHE];
@@ -23,10 +23,10 @@ var KEEP_CACHES = [SHELL_CACHE, ASSET_CACHE];
 var SHELL_URLS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest",
-  "./favicon.svg",
-  "./icon-192.png",
-  "./icon-512.png",
+  "./manifest.webmanifest?v=" + VER,
+  "./favicon.svg?v=" + VER,
+  "./icon-192.png?v=" + VER,
+  "./icon-512.png?v=" + VER,
   "./styles.css?v=" + VER,
   "./grooves.js?v=" + VER,
   "./i18n.js?v=" + VER,

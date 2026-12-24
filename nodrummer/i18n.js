@@ -7,13 +7,13 @@
   "use strict";
 
   var KIT_META = {
-    cajon: { rgb: [232, 167, 84],  zh: "木箱 Cajon", en: "Cajon" },
-    brush: { rgb: [110, 169, 236], zh: "輕刷 Brush", en: "Brush" },
-    folk:  { rgb: [221, 184, 98],  zh: "民謠 Folk",  en: "Folk Kit" },
-    tape:  { rgb: [200, 182, 111], zh: "茶巾 Tape",  en: "Dead Tape" },
-    "808": { rgb: [243, 118, 64],  zh: "電音 808",   en: "808 Modern" },
-    arena: { rgb: [234, 98, 84],   zh: "現場 Arena", en: "Arena Rock" },
-    zen:   { rgb: [101, 196, 162], zh: "東方 Zen",   en: "Zen Oriental" }
+    cajon: { rgb: [245, 166, 66],  zh: "木箱 Cajon", en: "Cajon" },
+    brush: { rgb: [90, 169, 255],  zh: "輕刷 Brush", en: "Brush" },
+    folk:  { rgb: [235, 194, 88],  zh: "民謠 Folk",  en: "Folk Kit" },
+    tape:  { rgb: [203, 185, 107], zh: "茶巾 Tape",  en: "Dead Tape" },
+    "808": { rgb: [255, 92, 53],   zh: "電音 808",   en: "808 Modern" },
+    arena: { rgb: [242, 82, 82],   zh: "現場 Arena", en: "Arena Rock" },
+    zen:   { rgb: [72, 209, 168],  zh: "東方 Zen",   en: "Zen Oriental" }
   };
 
   var GROOVE_CATEGORY = {
