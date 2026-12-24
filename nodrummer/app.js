@@ -48,6 +48,26 @@
 
   var currentLang = "zh-Hant";
   var liveSyncEnabled = true;
+  var bgMixEnabled = true;
+  try {
+    var savedBgMix = window.localStorage.getItem("pd_bg_mix_v1");
+    if (savedBgMix === "0") bgMixEnabled = false;
+  } catch (_) {}
+  var visualThemeMode = "auto";
+  try {
+    var savedTheme = window.localStorage.getItem("pd_theme_mode_v1");
+    if (savedTheme && { auto: 1, amber: 1, bluenote: 1, "808": 1, emerald: 1, burgundy: 1 }[savedTheme]) {
+      visualThemeMode = savedTheme;
+    }
+  } catch (_) {}
+  var THEME_ORDER = ["auto", "amber", "bluenote", "808", "emerald", "burgundy"];
+  var THEME_META_HEX = {
+    amber: "#0c0b0a",
+    bluenote: "#080c15",
+    "808": "#09090b",
+    emerald: "#0a0d0c",
+    burgundy: "#110a0c"
+  };
   var saveStateTimer = 0;
   var isRestoringState = false;
   var extraSeedsRequested = false;
@@ -72,6 +92,7 @@
   var isListening = false;
   var isRefining = false;
   var isLiveFollowing = false;
+  var isTabAudioSession = false;
   var micStream = null;
   var micSource = null;
   var micPreampNode = null;
@@ -99,10 +120,62 @@
     if (el) el.textContent = msg;
   }
 
+  function resolveVisualTheme() {
+    if (visualThemeMode !== "auto") return visualThemeMode;
+    var kit = (engine && engine.kit) || "cajon";
+    if (kit === "brush") return "bluenote";
+    if (kit === "808") return "808";
+    if (kit === "zen") return "emerald";
+    if (kit === "arena") return "burgundy";
+    var gId = selectedGroove && selectedGroove.id;
+    var cat = (gId && I18N && I18N.GROOVE_CATEGORY && I18N.GROOVE_CATEGORY[gId]) || "";
+    if (cat === "jazzlatin") return "bluenote";
+    if (cat === "electro") return "808";
+    if (cat === "zenmeter") return "emerald";
+    return "amber";
+  }
+
+  function applyVisualTheme(mode, announce) {
+    if (mode && { auto: 1, amber: 1, bluenote: 1, "808": 1, emerald: 1, burgundy: 1 }[mode]) {
+      visualThemeMode = mode;
+      try { window.localStorage.setItem("pd_theme_mode_v1", visualThemeMode); } catch (_) {}
+    }
+    var resolved = resolveVisualTheme();
+    document.body.setAttribute("data-visual-theme", resolved);
+    document.body.setAttribute("data-theme-mode", visualThemeMode);
+    var metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme && THEME_META_HEX[resolved]) {
+      metaTheme.setAttribute("content", THEME_META_HEX[resolved]);
+    }
+    var swBtns = document.querySelectorAll("[data-theme-opt]");
+    for (var i = 0; i < swBtns.length; i += 1) {
+      var active = swBtns[i].getAttribute("data-theme-opt") === visualThemeMode;
+      swBtns[i].classList.toggle("is-active", active);
+      swBtns[i].setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    if (stageView && stageView.ensureLoop) stageView.ensureLoop();
+    if (announce) {
+      var keyMap = {
+        auto: "themeAuto",
+        amber: "themeAmber",
+        bluenote: "themeBluenote",
+        "808": "theme808",
+        emerald: "themeEmerald",
+        burgundy: "themeBurgundy"
+      };
+      var lbl = t(keyMap[visualThemeMode] || "themeAuto");
+      var resolvedLbl = t(keyMap[resolved] || "themeAmber");
+      setStatus(visualThemeMode === "auto"
+        ? (lbl + " · " + resolvedLbl)
+        : lbl);
+    }
+  }
+
   function setAudioSessionType(mode) {
     try {
       if (navigator && navigator.audioSession && "type" in navigator.audioSession) {
-        navigator.audioSession.type = mode;
+        var effective = (mode === "playback" && bgMixEnabled) ? "ambient" : mode;
+        navigator.audioSession.type = effective;
       }
     } catch (_) {}
   }
@@ -675,6 +748,7 @@
     if (activeBtn && activeBtn.parentElement && activeBtn.parentElement.scrollWidth > activeBtn.parentElement.clientWidth + 4) {
       try { activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
     }
+    applyVisualTheme();
     stageView.updateHud();
     stageView.ensureLoop();
     if (previewTap && !engine.isPlaying) {
@@ -747,6 +821,7 @@
     selectedGroove = groove;
     engine.setGroove(groove);
     if (autoSwitchKit && groove.defaultKit) setKitUI(groove.defaultKit, false);
+    applyVisualTheme();
     stageView.renderBeatStrip();
     updateBpmDisplay();
     stageView.updateHud();
@@ -1109,7 +1184,8 @@
     refineAndApplyLocked(finalState, session, (performance.now() - t0) / 1000, true, capMs, micSessionGen);
   }
 
-  function startListening() {
+  function startListening(opts) {
+    var wantTabAudio = Boolean(opts && opts.tabAudio);
     if (isStartingMic) return;
     if (isListening) {
       finishListeningAndMatch();
@@ -1124,7 +1200,12 @@
     if (isLiveFollowing) cleanupMic();
     speechRetryCount = 0;
     hideAbstainCard();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (wantTabAudio) {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== "function") {
+        setStatus(t("statusTabAudioError"));
+        return;
+      }
+    } else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setStatus(t("statusMicError"));
       return;
     }
@@ -1135,14 +1216,28 @@
 
     var myMicGen = ++micSessionGen;
     isStartingMic = true;
-    setAudioSessionType("play-and-record");
+    isTabAudioSession = wantTabAudio;
+    setAudioSessionType(wantTabAudio ? "playback" : "play-and-record");
 
-    var streamPromise = navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-    }).catch(function (err) {
-      if (err && (err.name === "NotAllowedError" || err.name === "SecurityError" || err.name === "NotFoundError")) throw err;
-      return navigator.mediaDevices.getUserMedia({ audio: true });
-    });
+    var streamPromise = wantTabAudio
+      ? navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        }).then(function (stream) {
+          var aTracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
+          if (!aTracks.length) {
+            var allT = stream.getTracks();
+            for (var ti = 0; ti < allT.length; ti += 1) allT[ti].stop();
+            throw new Error("no-tab-audio");
+          }
+          return stream;
+        })
+      : navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        }).catch(function (err) {
+          if (err && (err.name === "NotAllowedError" || err.name === "SecurityError" || err.name === "NotFoundError")) throw err;
+          return navigator.mediaDevices.getUserMedia({ audio: true });
+        });
 
     var ctxWorkletPromise = engine.ensureContext().then(function () {
       bindAudioContextResilience();
@@ -1186,7 +1281,7 @@
           };
         }
 
-        micPreampGain = AUDIO_CFG.preampInit;
+        micPreampGain = wantTabAudio ? 1.2 : AUDIO_CFG.preampInit;
         micSmoothPeak = 0;
         liveClipStreak = 0;
         lastAgcPerfMs = performance.now();
@@ -1326,7 +1421,7 @@
         micSource.connect(micPreampNode);
         micPreampNode.connect(micProcessor, 0, 0);
         if (exporter && exporter.isRecording()) exporter.attachExtraNode(micSource, true);
-        if (useWorklet && engine.master) {
+        if (useWorklet && engine.master && !wantTabAudio) {
           try {
             engine.master.connect(micProcessor, 0, 1);
             micRefConnected = true;
@@ -1345,7 +1440,7 @@
         if (btn) btn.classList.add("is-recording");
         if (lbl) lbl.textContent = t("listenStop");
 
-        var initWait = t("statusWaiting");
+        var initWait = t(wantTabAudio ? "statusTabAudioListening" : "statusWaiting");
         setStatus(initWait);
         stageView.updateLockMeter(true, initWait, "-- BPM · 0%", 0);
         stageView.updateMicMeter(0.02, micPreampGain);
@@ -1355,7 +1450,7 @@
     }).catch(function () {
       if (myMicGen !== micSessionGen) return;
       cleanupMic();
-      setStatus(t("statusMicError"));
+      setStatus(t(wantTabAudio ? "statusTabAudioError" : "statusMicError"));
     });
   }
 
@@ -1758,12 +1853,6 @@
         wasmPaths: "./vendor/",
         workerUrl: NEURAL_WORKER_URL,
         modelName: "beat-this-small0-int8"
-      }).then(function (ok) {
-        if (!ok) return;
-        var saveData = Boolean(navigator && navigator.connection && navigator.connection.saveData);
-        if (!saveData) {
-          setTimeout(triggerExtraSeeds, 1200);
-        }
       });
     }
 
@@ -1774,8 +1863,83 @@
     }
     var shareBtn = document.getElementById("btn-share");
     if (shareBtn) shareBtn.addEventListener("click", shareCurrentJam);
-    document.getElementById("btn-listen").addEventListener("click", startListening);
+    document.getElementById("btn-listen").addEventListener("click", function () { startListening(); });
     document.getElementById("btn-tap").addEventListener("click", handleTap);
+
+    /* Native 1P More Action Sheet & Quick Theme Switcher */
+    var moreBackdrop = document.getElementById("more-sheet-backdrop");
+    var moreBtn = document.getElementById("btn-more");
+    var moreCloseBtn = document.getElementById("btn-more-close");
+    function setMoreSheetOpen(open) {
+      if (!moreBackdrop) return;
+      moreBackdrop.hidden = !open;
+      document.body.classList.toggle("is-sheet-open", Boolean(open));
+      if (moreBtn) moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    if (moreBtn && moreBackdrop) {
+      moreBtn.addEventListener("click", function () { setMoreSheetOpen(moreBackdrop.hidden); });
+      moreBackdrop.addEventListener("click", function (ev) {
+        if (ev.target === moreBackdrop) setMoreSheetOpen(false);
+      });
+    }
+    if (moreCloseBtn) {
+      moreCloseBtn.addEventListener("click", function () { setMoreSheetOpen(false); });
+    }
+    window.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && moreBackdrop && !moreBackdrop.hidden) setMoreSheetOpen(false);
+    });
+
+    /* Auto-close sheet after picking file, tab audio, or share */
+    var sheetCloseTriggers = document.querySelectorAll("[data-close-sheet]");
+    for (var sct = 0; sct < sheetCloseTriggers.length; sct += 1) {
+      sheetCloseTriggers[sct].addEventListener("click", function () { setMoreSheetOpen(false); });
+    }
+
+    /* Musical Visual Theme Swatches & 1-Tap Quick Cycle */
+    var themeBtns = document.querySelectorAll("[data-theme-opt]");
+    for (var thi = 0; thi < themeBtns.length; thi += 1) {
+      themeBtns[thi].addEventListener("click", function (ev) {
+        applyVisualTheme(ev.currentTarget.getAttribute("data-theme-opt"), true);
+      });
+    }
+    var themeQuickBtn = document.getElementById("btn-theme-quick");
+    if (themeQuickBtn) {
+      themeQuickBtn.addEventListener("click", function () {
+        var curIdx = THEME_ORDER.indexOf(visualThemeMode);
+        var nextMode = THEME_ORDER[(curIdx + 1) % THEME_ORDER.length];
+        applyVisualTheme(nextMode, true);
+      });
+    }
+    applyVisualTheme();
+
+    /* Background Music Mixing (iOS/Android Ambient AudioSession) */
+    var bgMixBtn = document.getElementById("btn-bg-mix");
+    if (bgMixBtn) {
+      bgMixBtn.classList.toggle("is-active", bgMixEnabled);
+      bgMixBtn.setAttribute("aria-pressed", bgMixEnabled ? "true" : "false");
+      bgMixBtn.addEventListener("click", function () {
+        bgMixEnabled = !bgMixEnabled;
+        try { window.localStorage.setItem("pd_bg_mix_v1", bgMixEnabled ? "1" : "0"); } catch (_) {}
+        bgMixBtn.classList.toggle("is-active", bgMixEnabled);
+        bgMixBtn.setAttribute("aria-pressed", bgMixEnabled ? "true" : "false");
+        if (!isListening && !isLiveFollowing) setAudioSessionType("playback");
+        setStatus(t(bgMixEnabled ? "statusBgMixOn" : "statusBgMixOff"));
+      });
+    }
+
+    /* Desktop Tab Audio Follow (Chrome / Edge getDisplayMedia) */
+    var tabAudioBtn = document.getElementById("btn-tab-audio");
+    var isTouchMobile = /Android|iPhone|iPad|iPod/i.test((navigator && navigator.userAgent) || "");
+    var supportsTabAudio = Boolean(!isTouchMobile && navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === "function");
+    if (tabAudioBtn) {
+      tabAudioBtn.hidden = !supportsTabAudio;
+      if (supportsTabAudio) {
+        tabAudioBtn.addEventListener("click", function () {
+          setMoreSheetOpen(false);
+          startListening({ tabAudio: true });
+        });
+      }
+    }
 
     /* Crate & Tune Drawers */
     var crateBtn = document.getElementById("btn-all-grooves");
@@ -1904,6 +2068,7 @@
       btnAbstainTap.addEventListener("click", function () {
         hideAbstainCard();
         tapTimes = [];
+        setMoreSheetOpen(true);
         setStatus(t("statusTapReady"));
         var tapBtn = document.getElementById("btn-tap");
         if (tapBtn) tapBtn.focus();

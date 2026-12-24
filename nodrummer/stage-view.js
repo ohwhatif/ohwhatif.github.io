@@ -417,6 +417,91 @@
         return;
       }
 
+      function getActiveTheme() {
+        return (document.body && document.body.getAttribute("data-visual-theme")) || "amber";
+      }
+
+      function getStageGeometry(cssW, cssH, theme) {
+        var padLeftCss = 40;
+        var padRightCss = 12;
+        var topYCss = theme === "emerald" ? 24 : 14;
+        var hasWaveRibbon = (theme === "bluenote" || theme === "burgundy");
+        var botYCss = hasWaveRibbon ? Math.max(topYCss + 68, cssH - 32) : (cssH - 14);
+        return {
+          padLeft: padLeftCss,
+          padRight: padRightCss,
+          topY: topYCss,
+          botY: botYCss,
+          hasWaveRibbon: hasWaveRibbon
+        };
+      }
+
+      function drawLaneIcon(c, key, cx, cy, scale, strokeCol, fillCol) {
+        c.save();
+        c.strokeStyle = strokeCol;
+        c.fillStyle = fillCol || strokeCol;
+        c.lineWidth = 1.45 * scale;
+        c.lineCap = "round";
+        c.lineJoin = "round";
+        if (key === "hat") {
+          /* Hi-Hat Cymbal */
+          c.beginPath();
+          c.moveTo(cx - 8 * scale, cy + 0.5 * scale);
+          c.quadraticCurveTo(cx, cy - 3.6 * scale, cx + 8 * scale, cy + 0.5 * scale);
+          c.stroke();
+          c.beginPath();
+          c.moveTo(cx - 5.5 * scale, cy + 1.8 * scale);
+          c.lineTo(cx + 5.5 * scale, cy + 1.8 * scale);
+          c.moveTo(cx, cy - 4.8 * scale);
+          c.lineTo(cx, cy + 5.5 * scale);
+          c.stroke();
+        } else if (key === "rim") {
+          /* Tambourine / Percussion Ring */
+          c.beginPath();
+          c.ellipse(cx, cy, 6.2 * scale, 4.4 * scale, -0.35, 0, Math.PI * 2);
+          c.stroke();
+          var jPts = [[-4.2, -1.8], [0.6, -4.1], [4.5, -0.4]];
+          for (var ji = 0; ji < jPts.length; ji += 1) {
+            c.beginPath();
+            c.arc(cx + jPts[ji][0] * scale, cy + jPts[ji][1] * scale, 1.15 * scale, 0, Math.PI * 2);
+            c.fill();
+          }
+        } else if (key === "snare") {
+          /* Snare Drum Cylinder */
+          c.beginPath();
+          c.ellipse(cx, cy - 2.6 * scale, 6.5 * scale, 2.5 * scale, 0, 0, Math.PI * 2);
+          c.stroke();
+          c.beginPath();
+          c.moveTo(cx - 6.5 * scale, cy - 2.6 * scale);
+          c.lineTo(cx - 6.5 * scale, cy + 3.2 * scale);
+          c.quadraticCurveTo(cx, cy + 6.0 * scale, cx + 6.5 * scale, cy + 3.2 * scale);
+          c.lineTo(cx + 6.5 * scale, cy - 2.6 * scale);
+          c.stroke();
+          c.beginPath();
+          c.moveTo(cx - 2.2 * scale, cy - 0.1 * scale);
+          c.lineTo(cx - 2.2 * scale, cy + 4.3 * scale);
+          c.moveTo(cx + 2.2 * scale, cy - 0.1 * scale);
+          c.lineTo(cx + 2.2 * scale, cy + 4.3 * scale);
+          c.stroke();
+        } else {
+          /* Kick Drum + Spurs */
+          c.beginPath();
+          c.arc(cx, cy - 0.4 * scale, 6.0 * scale, 0, Math.PI * 2);
+          c.stroke();
+          c.beginPath();
+          c.arc(cx, cy - 0.4 * scale, 1.45 * scale, 0, Math.PI * 2);
+          c.fill();
+          c.beginPath();
+          c.moveTo(cx - 4.5 * scale, cy + 4.6 * scale);
+          c.lineTo(cx - 6.5 * scale, cy + 6.6 * scale);
+          c.moveTo(cx + 4.5 * scale, cy + 4.6 * scale);
+          c.lineTo(cx + 6.5 * scale, cy + 6.6 * scale);
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      var theme = getActiveTheme();
       var grooves = getGrooves();
       var g = getSelectedGroove() || grooves[0];
       var steps = (g && g.steps) ? g.steps : 16;
@@ -425,65 +510,113 @@
       var secKey = state.fillActive ? "fill" : (engine.section === "chorus" ? "chorus" : "verse");
       var bank = g ? g[secKey] : null;
 
-      var padLeft = 44 * dpr, padRight = 14 * dpr;
-      var topY = 14 * dpr, botY = h - 14 * dpr;
+      var geom = getStageGeometry(w / dpr, h / dpr, theme);
+      var padLeft = geom.padLeft * dpr;
+      var padRight = geom.padRight * dpr;
+      var topY = geom.topY * dpr;
+      var botY = geom.botY * dpr;
       var innerW = w - padLeft - padRight;
-      var innerH = Math.max(40, botY - topY);
+      var innerH = Math.max(48, botY - topY);
       var colW = innerW / steps;
+      var laneH = innerH / 4;
 
-      var bloomAmt = Math.min(0.32, state.kickPulse * 0.22 + state.crashPulse * 0.16);
-      if (bloomAmt > 0.005) {
-        var bgBloom = ctx.createRadialGradient(w * 0.5, botY, 6, w * 0.5, h * 0.65, w * 0.55);
-        bgBloom.addColorStop(0, "rgba(" + rC + "," + gC + "," + bC + "," + bloomAmt.toFixed(3) + ")");
-        bgBloom.addColorStop(1, "rgba(" + rC + "," + gC + "," + bC + ",0)");
+      var themePrimary = {
+        amber:    [242, 159, 56],
+        bluenote: [232, 184, 92],
+        "808":    [255, 87, 34],
+        emerald:  [50, 224, 156],
+        burgundy: [242, 106, 82]
+      }[theme] || rgb;
+
+      /* Subtle acoustic breathing bloom on kick/crash */
+      var bloomAmt = Math.min(0.24, state.kickPulse * 0.16 + state.crashPulse * 0.12);
+      if (bloomAmt > 0.006) {
+        var bgBloom = ctx.createRadialGradient(w * 0.5, botY, 6, w * 0.5, h * 0.58, w * 0.52);
+        bgBloom.addColorStop(0, "rgba(" + themePrimary[0] + "," + themePrimary[1] + "," + themePrimary[2] + "," + bloomAmt.toFixed(3) + ")");
+        bgBloom.addColorStop(1, "rgba(" + themePrimary[0] + "," + themePrimary[1] + "," + themePrimary[2] + ",0)");
         ctx.fillStyle = bgBloom;
         ctx.fillRect(0, 0, w, h);
       }
 
-      for (var s0 = 0; s0 < steps; s0 += 1) {
-        if (s0 % spb === 0) {
-          var bx = padLeft + s0 * colW;
-          ctx.strokeStyle = s0 === 0 ? "rgba(244, 236, 224, 0.16)" : "rgba(244, 236, 224, 0.065)";
-          ctx.lineWidth = dpr;
-          ctx.beginPath();
-          ctx.moveTo(bx, topY);
-          ctx.lineTo(bx, botY);
-          ctx.stroke();
+      /* Studio Emerald: crisp bar-beat ruler ticks (1 2 3 4 ...) along top */
+      if (theme === "emerald") {
+        ctx.font = "600 " + Math.round(10 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (var bIdx = 0; bIdx < bpb; bIdx += 1) {
+          var stepOfBeat = Math.min(steps - 1, bIdx * spb);
+          var beatCenterX = padLeft + (stepOfBeat + 0.5) * colW;
+          ctx.fillStyle = bIdx === 0 ? "rgba(244, 184, 64, 0.92)" : "rgba(235, 244, 240, 0.55)";
+          ctx.fillText(String(bIdx + 1), beatCenterX, 11 * dpr);
         }
       }
 
-      if (engine.isPlaying && state.step >= 0) {
-        var sinceStep = Math.max(0, performance.now() - state.lastStepMs);
-        var subFrac = Math.min(0.99, sinceStep / Math.max(40, state.stepDurMs));
-        var playheadFrac = ((state.step + subFrac) % steps) / steps;
-        var px = padLeft + playheadFrac * innerW;
-
-        var beamGrad = ctx.createLinearGradient(px - 28 * dpr, 0, px + 6 * dpr, 0);
-        beamGrad.addColorStop(0, "rgba(" + rC + "," + gC + "," + bC + ", 0)");
-        beamGrad.addColorStop(0.85, "rgba(" + rC + "," + gC + "," + bC + ", 0.18)");
-        beamGrad.addColorStop(1, "rgba(" + rC + "," + gC + "," + bC + ", 0.04)");
-        ctx.fillStyle = beamGrad;
-        ctx.fillRect(Math.max(padLeft, px - 28 * dpr), topY - 4 * dpr, 34 * dpr, innerH + 8 * dpr);
-
-        ctx.strokeStyle = "rgba(" + rC + "," + gC + "," + bC + ", 0.78)";
-        ctx.lineWidth = 1.6 * dpr;
-        ctx.beginPath();
-        ctx.moveTo(px, topY - 4 * dpr);
-        ctx.lineTo(px, botY + 4 * dpr);
-        ctx.stroke();
+      /* Vertical beat guides (subtle, theme-tailored) */
+      if (theme !== "burgundy") {
+        for (var s0 = 0; s0 < steps; s0 += 1) {
+          if (s0 % spb === 0) {
+            var bx = padLeft + s0 * colW;
+            ctx.strokeStyle = s0 === 0
+              ? "rgba(255, 255, 255, 0.14)"
+              : "rgba(255, 255, 255, 0.055)";
+            ctx.lineWidth = dpr;
+            ctx.beginPath();
+            ctx.moveTo(bx, topY);
+            ctx.lineTo(bx, botY);
+            ctx.stroke();
+          }
+        }
       }
 
-      var isZh = getLang() !== "en";
-      var laneDefs = [
-        { key: "hat",   label: isZh ? "鈸" : "HAT", yFrac: 0.14, color: engine.topperMode ? [87, 203, 152] : [208, 201, 190], dimInTopper: false },
-        { key: "rim",   label: isZh ? "邊" : "RIM", yFrac: 0.39, color: engine.topperMode ? [126, 227, 180] : [180, 174, 165], dimInTopper: false },
-        { key: "snare", label: isZh ? "小" : "SNR", yFrac: 0.64, color: [244, 239, 230], dimInTopper: true },
-        { key: "kick",  label: isZh ? "大" : "KIK", yFrac: 0.89, color: rgb, dimInTopper: true }
+      /* Theme-curated lane palettes */
+      var lanePalettes = {
+        amber: {
+          hat:   [228, 198, 142],
+          rim:   [208, 178, 132],
+          snare: [246, 241, 231],
+          kick:  [242, 159, 56]
+        },
+        bluenote: {
+          hat:   [232, 184, 92],
+          rim:   [232, 184, 92],
+          snare: [246, 248, 252],
+          kick:  [74, 144, 255]
+        },
+        "808": {
+          hat:   [245, 242, 234],
+          rim:   [255, 179, 0],
+          snare: [245, 242, 234],
+          kick:  [255, 87, 34]
+        },
+        emerald: {
+          hat:   [228, 238, 234],
+          rim:   [50, 224, 156],
+          snare: [242, 247, 244],
+          kick:  [50, 224, 156]
+        },
+        burgundy: {
+          hat:   [242, 106, 82],
+          rim:   [247, 239, 226],
+          snare: [247, 239, 226],
+          kick:  [242, 106, 82]
+        }
+      }[theme] || {
+        hat: [208, 201, 190], rim: [180, 174, 165], snare: [244, 239, 230], kick: rgb
+      };
+
+      var triad808 = [
+        [255, 87, 34],   /* Beat 1: TR-808 International Orange */
+        [255, 179, 0],   /* Beat 2: TR-808 Warm Amber */
+        [245, 242, 234], /* Beat 3: TR-808 Studio Cream */
+        [255, 112, 67]   /* Beat 4: TR-808 Vermilion */
       ];
 
-      ctx.font = "600 " + Math.round(10.5 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.textBaseline = "middle";
-      ctx.textAlign = "right";
+      var laneDefs = [
+        { key: "hat",   yFrac: 0.125, color: engine.topperMode ? [72, 209, 160] : lanePalettes.hat,   dimInTopper: false },
+        { key: "rim",   yFrac: 0.375, color: engine.topperMode ? [116, 226, 186] : lanePalettes.rim,  dimInTopper: false },
+        { key: "snare", yFrac: 0.625, color: lanePalettes.snare, dimInTopper: true },
+        { key: "kick",  yFrac: 0.875, color: lanePalettes.kick,  dimInTopper: true }
+      ];
 
       for (var li = 0; li < laneDefs.length; li += 1) {
         var ld = laneDefs[li];
@@ -492,15 +625,30 @@
         var userMuted = Boolean(engine.voiceMutes && engine.voiceMutes[ld.key]);
         var mutedLane = Boolean((engine.topperMode && ld.dimInTopper) || userMuted || (engine.breakMuted && engine.isPlaying));
 
-        ctx.fillStyle = mutedLane ? "rgba(244, 236, 224, 0.28)" : "rgba(244, 236, 224, 0.72)";
-        ctx.fillText(ld.label, padLeft - 10 * dpr, ly + 0.5 * dpr);
+        /* Crisp Minimal Drum Vector Icon on left rail */
+        var icoAlpha = mutedLane ? 0.22 : (ld.key === "hat" && theme === "bluenote" ? 0.92 : 0.66);
+        var icoColor = (ld.key === "hat" && theme === "bluenote" && !mutedLane)
+          ? "rgba(232, 184, 92, 0.92)"
+          : ("rgba(242, 240, 236, " + icoAlpha + ")");
+        drawLaneIcon(ctx, ld.key, padLeft * 0.48, ly, dpr, icoColor, icoColor);
 
-        ctx.strokeStyle = mutedLane ? "rgba(244, 236, 224, 0.04)" : "rgba(244, 236, 224, 0.07)";
-        ctx.lineWidth = dpr;
-        ctx.beginPath();
-        ctx.moveTo(padLeft, ly);
-        ctx.lineTo(w - padRight, ly);
-        ctx.stroke();
+        /* Lane rail line */
+        if (theme === "burgundy") {
+          /* Velvet track groove */
+          var railH = 5.2 * dpr;
+          ctx.fillStyle = mutedLane ? "rgba(255, 242, 236, 0.03)" : "rgba(255, 242, 236, 0.075)";
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(padLeft, ly - railH * 0.5, innerW, railH, railH * 0.5);
+          else ctx.rect(padLeft, ly - railH * 0.5, innerW, railH);
+          ctx.fill();
+        } else if (theme !== "808" && theme !== "bluenote") {
+          ctx.strokeStyle = mutedLane ? "rgba(255, 255, 255, 0.03)" : "rgba(255, 255, 255, 0.055)";
+          ctx.lineWidth = dpr;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, ly);
+          ctx.lineTo(w - padRight, ly);
+          ctx.stroke();
+        }
 
         for (var si = 0; si < steps; si += 1) {
           var vel = 0;
@@ -519,50 +667,198 @@
           }
           var cx = padLeft + (si + 0.5) * colW;
           var isCurStep = engine.isPlaying && state.step === si;
+          var isBeatOne = si === 0;
+          var isGhost = vel > 0.01 && vel <= 0.42;
+          var isAccent = vel >= 0.88;
 
-          if (vel <= 0.01) {
-            ctx.fillStyle = "rgba(244, 236, 224, 0.09)";
+          /* ---- THEME 1: TR-808 Backlit Translucent Drum Keys ---- */
+          if (theme === "808") {
+            var beatGroup = Math.floor(si / spb) % 4;
+            var tc = triad808[beatGroup];
+            var keyW = Math.max(4 * dpr, colW * 0.72);
+            var keyH = Math.max(12 * dpr, laneH * 0.70);
+            var kx = cx - keyW * 0.5;
+            var ky = ly - keyH * 0.5;
+            var kr = Math.min(4 * dpr, keyW * 0.28);
+
+            /* Translucent housing */
+            ctx.fillStyle = "rgba(" + tc[0] + "," + tc[1] + "," + tc[2] + "," + (mutedLane ? "0.04" : "0.12") + ")";
             ctx.beginPath();
-            ctx.arc(cx, ly, 1.5 * dpr, 0, Math.PI * 2);
+            if (typeof ctx.roundRect === "function") ctx.roundRect(kx, ky, keyW, keyH, kr);
+            else ctx.rect(kx, ky, keyW, keyH);
+            ctx.fill();
+
+            if (vel > 0.01 && !mutedLane) {
+              var litH = ld.key === "kick"
+                ? keyH * (0.55 + vel * 0.45)
+                : Math.max(4.5 * dpr, keyH * (0.28 + vel * 0.58));
+              var litAlpha = isCurStep ? 1.0 : (0.52 + vel * 0.46);
+              ctx.fillStyle = "rgba(" + tc[0] + "," + tc[1] + "," + tc[2] + "," + litAlpha.toFixed(3) + ")";
+              ctx.beginPath();
+              if (typeof ctx.roundRect === "function") ctx.roundRect(kx, ky + keyH - litH, keyW, litH, kr);
+              else ctx.rect(kx, ky + keyH - litH, keyW, litH);
+              ctx.fill();
+              if (isCurStep) {
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+                ctx.lineWidth = 1.2 * dpr;
+                ctx.stroke();
+              }
+            }
+            continue;
+          }
+
+          /* ---- THEME 2: Blue Note Tall Vertical Jazz Bars ---- */
+          if (theme === "bluenote") {
+            var slotW = Math.max(4 * dpr, colW * 0.56);
+            var slotH = Math.max(12 * dpr, laneH * 0.68);
+            ctx.fillStyle = "rgba(180, 204, 240, 0.08)";
+            ctx.beginPath();
+            if (typeof ctx.roundRect === "function") ctx.roundRect(cx - slotW * 0.5, ly - slotH * 0.5, slotW, slotH, slotW * 0.5);
+            else ctx.rect(cx - slotW * 0.5, ly - slotH * 0.5, slotW, slotH);
+            ctx.fill();
+
+            if (vel > 0.01) {
+              var bnCol = (ld.key === "hat" && si % spb === 0 && si > 0 && si % (spb * 2) === 0)
+                ? [74, 144, 255]
+                : ld.color;
+              var barH = Math.max(slotW, slotH * (0.36 + vel * 0.64));
+              if (isCurStep && !mutedLane) barH = Math.min(laneH * 0.86, barH * 1.16);
+              var bnAlpha = mutedLane ? 0.14 : (isCurStep ? 1.0 : (0.45 + vel * 0.52));
+              ctx.fillStyle = "rgba(" + bnCol[0] + "," + bnCol[1] + "," + bnCol[2] + "," + bnAlpha.toFixed(3) + ")";
+              ctx.beginPath();
+              if (typeof ctx.roundRect === "function") ctx.roundRect(cx - slotW * 0.5, ly - barH * 0.5, slotW, barH, slotW * 0.5);
+              else ctx.rect(cx - slotW * 0.5, ly - barH * 0.5, slotW, barH);
+              ctx.fill();
+            }
+            continue;
+          }
+
+          /* ---- THEME 3: Studio Console VU Emerald Horizontal Pills ---- */
+          if (theme === "emerald") {
+            if (vel <= 0.01) {
+              ctx.fillStyle = "rgba(235, 245, 240, 0.12)";
+              ctx.beginPath();
+              ctx.arc(cx, ly, 2.2 * dpr, 0, Math.PI * 2);
+              ctx.fill();
+              continue;
+            }
+            var emCol = (isBeatOne && !mutedLane) ? [244, 184, 64] : ld.color;
+            var pillW = Math.min(colW * 0.78, (isGhost ? 6.5 : (8.5 + vel * 6.5)) * dpr);
+            var pillH = (isGhost ? 4.4 : 7.0) * dpr;
+            if (isCurStep && !mutedLane) { pillW *= 1.15; pillH *= 1.22; }
+            var emAlpha = mutedLane ? 0.14 : (isCurStep ? 1.0 : (0.48 + vel * 0.50));
+            ctx.fillStyle = "rgba(" + emCol[0] + "," + emCol[1] + "," + emCol[2] + "," + emAlpha.toFixed(3) + ")";
+            ctx.beginPath();
+            if (typeof ctx.roundRect === "function") ctx.roundRect(cx - pillW * 0.5, ly - pillH * 0.5, pillW, pillH, pillH * 0.5);
+            else ctx.rect(cx - pillW * 0.5, ly - pillH * 0.5, pillW, pillH);
             ctx.fill();
             continue;
           }
 
-          var alpha = mutedLane ? 0.12 : (isCurStep ? 1.0 : (0.30 + vel * 0.54));
-          var radX = Math.min(colW * 0.34, (3.6 + vel * 4.6) * dpr);
-          var radY = (ld.key === "kick" ? (3.2 + vel * 3.8) : (2.2 + vel * 2.8)) * dpr;
-          if (isCurStep && !mutedLane) { radX *= 1.24; radY *= 1.28; }
-
-          var isGhost = vel <= 0.42;
-          var isAccent = vel >= 0.90;
-          ctx.beginPath();
-          if (typeof ctx.roundRect === "function") ctx.roundRect(cx - radX, ly - radY, radX * 2, radY * 2, radY);
-          else ctx.rect(cx - radX, ly - radY, radX * 2, radY * 2);
-          if (isGhost && !mutedLane) {
-            ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.22)";
-            ctx.fill();
-            ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.72)";
-            ctx.lineWidth = 1.2 * dpr;
-            ctx.stroke();
-          } else {
-            ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + "," + alpha.toFixed(3) + ")";
-            ctx.fill();
-            if (isAccent && !mutedLane) {
-              ctx.strokeStyle = "rgba(255, 250, 240, 0.82)";
-              ctx.lineWidth = 1.3 * dpr;
+          /* ---- THEME 4: Velvet Burgundy Wide Track Sliders + Concentric Glow ---- */
+          if (theme === "burgundy") {
+            if (vel <= 0.01) continue;
+            var bgCol = (si % (spb * 2) === 0) ? [242, 106, 82] : [247, 239, 226];
+            var slW = Math.min(colW * 0.86, (9.5 + vel * 7.5) * dpr);
+            var slH = (6.2 + vel * 2.4) * dpr;
+            if (isCurStep && !mutedLane) { slW *= 1.16; slH *= 1.2; }
+            var bgAlpha = mutedLane ? 0.14 : (isCurStep ? 1.0 : (0.50 + vel * 0.48));
+            if ((isAccent || isCurStep) && !mutedLane) {
+              ctx.strokeStyle = "rgba(" + bgCol[0] + "," + bgCol[1] + "," + bgCol[2] + ", 0.28)";
+              ctx.lineWidth = 1.2 * dpr;
+              ctx.beginPath();
+              ctx.arc(cx, ly, slH * 1.45, 0, Math.PI * 2);
               ctx.stroke();
             }
+            ctx.fillStyle = "rgba(" + bgCol[0] + "," + bgCol[1] + "," + bgCol[2] + "," + bgAlpha.toFixed(3) + ")";
+            ctx.beginPath();
+            if (typeof ctx.roundRect === "function") ctx.roundRect(cx - slW * 0.5, ly - slH * 0.5, slW, slH, slH * 0.5);
+            else ctx.rect(cx - slW * 0.5, ly - slH * 0.5, slW, slH);
+            ctx.fill();
+            continue;
           }
 
-          if (isCurStep && !mutedLane) {
-            ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.24)";
+          /* ---- THEME 5 (Default): Tube Amber Acoustic Sculpted Sequencer ---- */
+          if (vel <= 0.01) {
+            ctx.fillStyle = "rgba(246, 241, 231, 0.10)";
             ctx.beginPath();
-            ctx.arc(cx, ly, radX * 1.9, 0, Math.PI * 2);
+            ctx.arc(cx, ly, 1.7 * dpr, 0, Math.PI * 2);
             ctx.fill();
+            continue;
+          }
+          var ambAlpha = mutedLane ? 0.14 : (isCurStep ? 1.0 : (0.38 + vel * 0.58));
+          if (ld.key === "hat") {
+            /* Crisp Brushed-Brass '+' Hi-Hat Ticks */
+            var tickR = (isAccent ? 4.4 : 3.4) * dpr * (isCurStep && !mutedLane ? 1.28 : 1);
+            ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + "," + ambAlpha.toFixed(3) + ")";
+            ctx.lineWidth = (isAccent ? 1.9 : 1.35) * dpr;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(cx - tickR, ly);
+            ctx.lineTo(cx + tickR, ly);
+            ctx.moveTo(cx, ly - tickR);
+            ctx.lineTo(cx, ly + tickR);
+            ctx.stroke();
+          } else if (ld.key === "kick") {
+            /* Sculpted Vacuum-Tube Vertical Amber Capsules + Double Acoustic Halo */
+            var capW = Math.min(colW * 0.52, (4.8 + vel * 3.8) * dpr);
+            var capH = Math.min(laneH * 0.72, (7.5 + vel * 6.5) * dpr);
+            if (isCurStep && !mutedLane) { capW *= 1.18; capH *= 1.16; }
+            if ((isAccent || isCurStep) && !mutedLane) {
+              ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.34)";
+              ctx.lineWidth = 1.2 * dpr;
+              ctx.beginPath();
+              if (typeof ctx.roundRect === "function") ctx.roundRect(cx - capW * 0.5 - 3 * dpr, ly - capH * 0.5 - 3 * dpr, capW + 6 * dpr, capH + 6 * dpr, (capW + 6 * dpr) * 0.5);
+              else ctx.rect(cx - capW * 0.5 - 3 * dpr, ly - capH * 0.5 - 3 * dpr, capW + 6 * dpr, capH + 6 * dpr);
+              ctx.stroke();
+            }
+            ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + "," + ambAlpha.toFixed(3) + ")";
+            ctx.beginPath();
+            if (typeof ctx.roundRect === "function") ctx.roundRect(cx - capW * 0.5, ly - capH * 0.5, capW, capH, capW * 0.5);
+            else ctx.rect(cx - capW * 0.5, ly - capH * 0.5, capW, capH);
+            ctx.fill();
+          } else {
+            /* Warm Ivory Snare / Rim Dots */
+            var dotR = (2.6 + vel * 3.2) * dpr * (isCurStep && !mutedLane ? 1.26 : 1);
+            ctx.beginPath();
+            ctx.arc(cx, ly, dotR, 0, Math.PI * 2);
+            if (isGhost && !mutedLane) {
+              ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.20)";
+              ctx.fill();
+              ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.72)";
+              ctx.lineWidth = 1.15 * dpr;
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + "," + ambAlpha.toFixed(3) + ")";
+              ctx.fill();
+            }
           }
         }
       }
 
+      /* Vertical Playhead Beam */
+      if (engine.isPlaying && state.step >= 0) {
+        var sinceStep = Math.max(0, performance.now() - state.lastStepMs);
+        var subFrac = Math.min(0.99, sinceStep / Math.max(40, state.stepDurMs));
+        var playheadFrac = ((state.step + subFrac) % steps) / steps;
+        var px = padLeft + playheadFrac * innerW;
+
+        var beamGrad = ctx.createLinearGradient(px - 24 * dpr, 0, px + 6 * dpr, 0);
+        beamGrad.addColorStop(0, "rgba(" + themePrimary[0] + "," + themePrimary[1] + "," + themePrimary[2] + ", 0)");
+        beamGrad.addColorStop(0.86, "rgba(" + themePrimary[0] + "," + themePrimary[1] + "," + themePrimary[2] + ", 0.16)");
+        beamGrad.addColorStop(1, "rgba(" + themePrimary[0] + "," + themePrimary[1] + "," + themePrimary[2] + ", 0.03)");
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(Math.max(padLeft, px - 24 * dpr), topY - 4 * dpr, 30 * dpr, innerH + 8 * dpr);
+
+        ctx.strokeStyle = "rgba(" + themePrimary[0] + "," + themePrimary[1] + "," + themePrimary[2] + ", 0.88)";
+        ctx.lineWidth = (theme === "808" ? 2.0 : 1.6) * dpr;
+        ctx.beginPath();
+        ctx.moveTo(px, topY - 4 * dpr);
+        ctx.lineTo(px, botY + 4 * dpr);
+        ctx.stroke();
+      }
+
+      /* Acoustic Ripple Rings */
       for (var ri = state.ripples.length - 1; ri >= 0; ri -= 1) {
         var rp = state.ripples[ri];
         rp.r += 0.014;
@@ -575,10 +871,37 @@
         var ry = topY + rp.ny * innerH;
         var rad = rp.r * Math.min(w, h * 2.2);
         ctx.strokeStyle = "rgba(" + rp.rgb[0] + "," + rp.rgb[1] + "," + rp.rgb[2] + "," + rp.alpha.toFixed(3) + ")";
-        ctx.lineWidth = 1.6 * dpr;
+        ctx.lineWidth = 1.5 * dpr;
         ctx.beginPath();
         ctx.arc(rx, ry, rad, 0, Math.PI * 2);
         ctx.stroke();
+      }
+
+      /* Blue Note & Velvet Burgundy: Expressive Bottom Acoustic Spectrum Ribbon */
+      if (geom.hasWaveRibbon) {
+        var ribY = botY + (h - botY) * 0.52;
+        var ribMaxH = Math.max(6 * dpr, (h - botY) * 0.40);
+        var ribBars = 52;
+        var ribGap = innerW / ribBars;
+        var ribCol = theme === "bluenote" ? [74, 144, 255] : [247, 239, 226];
+        var energy = 0.28 + Math.min(0.72, state.kickPulse * 0.65 + state.snarePulse * 0.45 + state.hatPulse * 0.2);
+        var phaseT = engine.isPlaying ? (performance.now() * 0.0045) : 0.6;
+        for (var bi = 0; bi < ribBars; bi += 1) {
+          var bf = bi / (ribBars - 1);
+          var env = Math.sin(bf * Math.PI);
+          var wave = Math.abs(Math.sin(bf * 19.0 + phaseT) * Math.cos(bf * 7.5 - phaseT * 0.6));
+          var liveMod = (isLiveFollowing() && engine.isPlaying && liveWaveData.length > 8)
+            ? Math.min(1, Math.abs(liveWaveData[Math.floor(bf * (liveWaveData.length - 1))]) * 6.5)
+            : 0;
+          var bh = Math.max(2 * dpr, (0.14 + (wave * energy + liveMod * 0.6) * env) * ribMaxH);
+          var rxPos = padLeft + bi * ribGap + ribGap * 0.25;
+          var rw = Math.max(1.5 * dpr, ribGap * 0.46);
+          ctx.fillStyle = "rgba(" + ribCol[0] + "," + ribCol[1] + "," + ribCol[2] + "," + (0.24 + env * 0.52).toFixed(2) + ")";
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(rxPos, ribY - bh, rw, bh * 2, rw * 0.5);
+          else ctx.rect(rxPos, ribY - bh, rw, bh * 2);
+          ctx.fill();
+        }
       }
 
       /* LiveSync Full-Duplex Mic Whisper + Cyan Live Music Beat LED */
@@ -590,18 +913,20 @@
         if (musicLed) {
           musicLed.classList.toggle("is-lit", Boolean(tel && tel.mode !== "holding" && tel.musicPulse >= 0.25));
         }
-        var mBoost = tel && tel.musicPulse > 0.2 ? (0.36 + tel.musicPulse * 0.48) : 0.36;
-        ctx.strokeStyle = "rgba(76, 217, 192, " + Math.min(0.85, mBoost).toFixed(2) + ")";
-        ctx.lineWidth = (tel && tel.musicPulse > 0.25 ? 2.0 : 1.3) * dpr;
-        ctx.beginPath();
-        var baseY = h - 8 * dpr;
-        for (var mi = 0; mi < liveWaveData.length; mi += 2) {
-          var mx = padLeft + (mi / (liveWaveData.length - 1)) * innerW;
-          var my = baseY + Math.tanh(liveWaveData[mi] * 9.0) * (5.5 * dpr);
-          if (mi === 0) ctx.moveTo(mx, my);
-          else ctx.lineTo(mx, my);
+        if (!geom.hasWaveRibbon) {
+          var mBoost = tel && tel.musicPulse > 0.2 ? (0.36 + tel.musicPulse * 0.48) : 0.36;
+          ctx.strokeStyle = "rgba(76, 217, 192, " + Math.min(0.85, mBoost).toFixed(2) + ")";
+          ctx.lineWidth = (tel && tel.musicPulse > 0.25 ? 2.0 : 1.3) * dpr;
+          ctx.beginPath();
+          var baseY = h - 7 * dpr;
+          for (var mi = 0; mi < liveWaveData.length; mi += 2) {
+            var mx = padLeft + (mi / (liveWaveData.length - 1)) * innerW;
+            var my = baseY + Math.tanh(liveWaveData[mi] * 9.0) * (5.0 * dpr);
+            if (mi === 0) ctx.moveTo(mx, my);
+            else ctx.lineTo(mx, my);
+          }
+          ctx.stroke();
         }
-        ctx.stroke();
       } else {
         var musicLedOff = document.getElementById("pulse-music");
         if (musicLedOff) musicLedOff.classList.remove("is-lit");
@@ -624,17 +949,21 @@
         var xCss = ev.clientX - rect.left;
         var yCss = ev.clientY - rect.top;
 
-        var padLeftCss = 44, padRightCss = 14, topYCss = 14, botYCss = cssH - 14;
+        var theme = (document.body && document.body.getAttribute("data-visual-theme")) || "amber";
+        var padLeftCss = 40, padRightCss = 12;
+        var topYCss = theme === "emerald" ? 24 : 14;
+        var hasWaveRibbon = (theme === "bluenote" || theme === "burgundy");
+        var botYCss = hasWaveRibbon ? Math.max(topYCss + 68, cssH - 32) : (cssH - 14);
         var innerW = Math.max(1, cssW - padLeftCss - padRightCss);
         var innerH = Math.max(20, botYCss - topYCss);
         var ny = Math.max(0, Math.min(1, (yCss - topYCss) / innerH));
 
         var kitRgb = i18n.getKitRgb(engine.kit);
         var lanes = [
-          { key: "hat",   yFrac: 0.14, rgb: [208, 201, 190] },
-          { key: "rim",   yFrac: 0.39, rgb: kitRgb },
-          { key: "snare", yFrac: 0.64, rgb: [244, 239, 230] },
-          { key: "kick",  yFrac: 0.89, rgb: kitRgb }
+          { key: "hat",   yFrac: 0.125, rgb: [228, 198, 142] },
+          { key: "rim",   yFrac: 0.375, rgb: kitRgb },
+          { key: "snare", yFrac: 0.625, rgb: [246, 241, 231] },
+          { key: "kick",  yFrac: 0.875, rgb: kitRgb }
         ];
         var bestLane = lanes[3], bestDist = 99;
         for (var li = 0; li < lanes.length; li += 1) {

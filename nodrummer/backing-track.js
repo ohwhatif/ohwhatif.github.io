@@ -44,6 +44,7 @@
     var anchorSec = 0;       /* Detected downbeat time inside track */
     var offsetMs = 0;        /* User fine trim in ms (NEVER baked into pausedBufSec!) */
     var volume = 0.72;
+    var muted = false;
     var lowCutOn = false;
     var followBpm = true;
     var keepPitch = true;
@@ -90,7 +91,7 @@
       hpfNode.frequency.value = lowCutOn ? 145 : 10;
       hpfNode.Q.value = 0.707;
       gainNode = ctx.createGain();
-      gainNode.gain.value = volume;
+      gainNode.gain.value = muted ? 0 : volume;
       outputNode = ctx.createGain();
       outputNode.gain.value = 1.0;
       hpfNode.connect(gainNode);
@@ -329,8 +330,12 @@
         ? clamp(detectedAnchorSec, 0, Math.max(0, durationSec - 0.5))
         : 0;
       offsetMs = 0;
+      muted = false;
       pausedBufSec = anchorSec;
-      if (buffer || fileUrl) ensureBus();
+      if (buffer || fileUrl) {
+        ensureBus();
+        if (gainNode && engine && engine.ctx) gainNode.gain.setTargetAtTime(volume, engine.ctx.currentTime, 0.01);
+      }
       updateUI();
       if (typeof onTrackChanged === "function") onTrackChanged(Boolean(buffer || fileUrl));
     }
@@ -343,6 +348,7 @@
       fileName = "";
       anchorSec = 0;
       offsetMs = 0;
+      muted = false;
       pausedBufSec = 0;
       updateUI();
       if (typeof onTrackChanged === "function") onTrackChanged(false);
@@ -449,6 +455,15 @@
         lpfBtn.classList.toggle("is-active", lowCutOn);
         lpfBtn.setAttribute("aria-pressed", lowCutOn ? "true" : "false");
       }
+      var muteBtn = document.getElementById("btn-backing-mute");
+      if (muteBtn) {
+        var isEn = getLang() === "en";
+        muteBtn.classList.toggle("is-active", muted);
+        muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+        muteBtn.textContent = muted
+          ? (isEn ? "Drums Solo" : "已靜音・獨奏鼓")
+          : (isEn ? "Mute Track" : "切掉原曲");
+      }
       updateRateBadge();
       updateProgressUI();
     }
@@ -458,9 +473,23 @@
       if (volEl) {
         volEl.addEventListener("input", function () {
           volume = clamp((Number(volEl.value) || 0) / 100, 0, 1);
-          if (gainNode && engine && engine.ctx) {
-            gainNode.gain.setTargetAtTime(volume, engine.ctx.currentTime, 0.02);
+          if (volume > 0 && muted) {
+            muted = false;
+            updateUI();
           }
+          if (gainNode && engine && engine.ctx) {
+            gainNode.gain.setTargetAtTime(muted ? 0 : volume, engine.ctx.currentTime, 0.02);
+          }
+        });
+      }
+      var muteBtn = document.getElementById("btn-backing-mute");
+      if (muteBtn) {
+        muteBtn.addEventListener("click", function () {
+          muted = !muted;
+          if (gainNode && engine && engine.ctx) {
+            gainNode.gain.setTargetAtTime(muted ? 0 : volume, engine.ctx.currentTime, 0.025);
+          }
+          updateUI();
         });
       }
       var hpfBtn = document.getElementById("btn-backing-hpf");

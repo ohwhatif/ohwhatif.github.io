@@ -15,68 +15,84 @@
     content="Pocket Drummer (NoDrummer / 鼓手沒來)：對著麥克風彈唱或播一段音樂，本地端 AI 自動抓拍並配出 7 大原聲鼓組與 27 種曲風（含 5/4、7/8）。純瀏覽器本地運算，零上傳、免登入。"
   >
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0b0c10">
-  <link rel="manifest" href="./manifest.webmanifest?v=31.2">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=31.2">
-  <link rel="apple-touch-icon" href="./icon-192.png?v=31.2">
-  <link rel="stylesheet" href="./styles.css?v=31.2">
-  <script src="./storage-share.js?v=31.2" defer></script>
-  <script src="./grooves.js?v=31.2" defer></script>
-  <script src="./i18n.js?v=31.2" defer></script>
+  <meta name="theme-color" content="#0c0b0a">
+  <link rel="manifest" href="./manifest.webmanifest?v=32.0">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=32.0">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=32.0">
+  <link rel="stylesheet" href="./styles.css?v=32.0">
+  <script src="./storage-share.js?v=32.0" defer></script>
+  <script src="./grooves.js?v=32.0" defer></script>
+  <script src="./i18n.js?v=32.0" defer></script>
   <script src="./vendor/ort.wasm.min.js" defer></script>
-  <script src="./neural-beatthis.js?v=31.2" defer></script>
-  <script src="./neural-beatnet.js?v=31.2" defer></script>
-  <script src="./analyzer-dsp.js?v=31.2" defer></script>
-  <script src="./analyzer-style.js?v=31.2" defer></script>
-  <script src="./analyzer-viterbi.js?v=31.2" defer></script>
-  <script src="./audio-analyzer.js?v=31.2" defer></script>
-  <script src="./drum-samples.js?v=31.2" defer></script>
-  <script src="./drum-engine.js?v=31.2" defer></script>
-  <script src="./sync-aec.js?v=31.2" defer></script>
-  <script src="./live-sync.js?v=31.2" defer></script>
-  <script src="./sync-bridge.js?v=31.2" defer></script>
-  <script src="./calibrator.js?v=31.2" defer></script>
-  <script src="./stage-view.js?v=31.2" defer></script>
-  <script src="./backing-track.js?v=31.2" defer></script>
-  <script src="./setlist.js?v=31.2" defer></script>
-  <script src="./recorder-export.js?v=31.2" defer></script>
-  <script src="./studio-console.js?v=31.2" defer></script>
-  <script src="./app.js?v=31.2" defer></script>
+  <script src="./neural-beatthis.js?v=32.0" defer></script>
+  <script src="./neural-beatnet.js?v=32.0" defer></script>
+  <script src="./analyzer-dsp.js?v=32.0" defer></script>
+  <script src="./analyzer-style.js?v=32.0" defer></script>
+  <script src="./analyzer-viterbi.js?v=32.0" defer></script>
+  <script src="./audio-analyzer.js?v=32.0" defer></script>
+  <script src="./drum-samples.js?v=32.0" defer></script>
+  <script src="./drum-engine.js?v=32.0" defer></script>
+  <script src="./sync-aec.js?v=32.0" defer></script>
+  <script src="./live-sync.js?v=32.0" defer></script>
+  <script src="./sync-bridge.js?v=32.0" defer></script>
+  <script src="./calibrator.js?v=32.0" defer></script>
+  <script src="./stage-view.js?v=32.0" defer></script>
+  <script src="./backing-track.js?v=32.0" defer></script>
+  <script src="./setlist.js?v=32.0" defer></script>
+  <script src="./recorder-export.js?v=32.0" defer></script>
+  <script src="./studio-console.js?v=32.0" defer></script>
+  <script src="./app.js?v=32.0" defer></script>
 </head>
-<body data-theme-kit="cajon" data-app-tab="play" data-groove-sub="recommended" data-inspector-tab="grooves">
-  <div class="ambient-stage-bg" aria-hidden="true"></div>
+<body data-theme-kit="cajon" data-visual-theme="amber" data-theme-mode="auto" data-app-tab="play" data-groove-sub="recommended" data-inspector-tab="grooves">
 
-  <!-- 1P Frosted Sticky Top Navigation Bar -->
+  <!-- Ultra-Clean 1P Top Navigation Bar -->
   <header class="app-header">
     <div class="header-inner">
-      <div class="brand-group">
-        <img class="brand-icon" src="./favicon.svg?v=31.2" alt="" width="28" height="28">
-        <div class="brand-text">
-          <h1 class="brand-name">Pocket Drummer</h1>
-          <div class="engine-pill" id="engine-pill" aria-live="polite" data-i18n-title="titleEngine" title="首次載入本地 AI 模型（離線快取後秒開）；暖機期間仍可直接播放鼓點或敲拍定速">
-            <span class="engine-dot" id="engine-dot" aria-hidden="true"></span>
-            <span id="engine-label">AI 引擎暖機中…</span>
-          </div>
+      <!-- Left: Quick Theme Morph Swatch (Mobile) / Brand Mark (Desktop) -->
+      <div class="header-left">
+        <button type="button" class="hdr-circle-btn theme-quick-btn" id="btn-theme-quick" data-i18n-aria="ariaThemeQuick" aria-label="切換音樂視覺主題">
+          <span class="theme-orb" aria-hidden="true"></span>
+        </button>
+        <div class="desktop-brand">
+          <img class="brand-icon" src="./favicon.svg?v=32.0" alt="" width="26" height="26">
+          <span class="brand-name">Pocket Drummer</span>
         </div>
       </div>
 
-      <div class="header-actions">
-        <button type="button" class="hdr-btn hdr-rec" id="btn-record" aria-pressed="false" data-i18n-title="titleRecord" title="錄下鼓聲與目前原曲或麥克風（純本機下載）">
-          <span class="rec-mini-dot" aria-hidden="true"></span>
-          <span id="record-label" data-i18n="recordBtn">錄音</span>
-        </button>
-
-        <button type="button" class="hdr-btn" id="btn-share" data-i18n-title="titleShare" title="分享這組鼓點設定（含 BPM、曲風、鼓組與自訂格）">
-          <svg class="ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-            <path d="M11 2.5a2 2 0 1 1 1.6 3.2L6.9 8.5a2 2 0 0 1 0 .9l5.7 2.8a2 2 0 1 1-.6 1.3L6.3 10.7a2 2 0 1 1 0-5.4l5.7-2.8c0-.1 0-.1 0 0Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Center: Pure Apple 1P Groove + Kit Title Selector -->
+      <button type="button" class="groove-title-btn" id="stage-groove-btn" data-i18n-aria="ariaGrooveJump" aria-label="前往曲風與歌單">
+        <span class="groove-title-row">
+          <span class="groove-title-name" id="stage-groove-name">民謠木吉他八分</span>
+          <svg class="chev-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span class="hdr-btn-txt" data-i18n="shareBtn">分享</span>
-        </button>
+        </span>
+        <span class="groove-title-sub" id="stage-kit-chip">木箱 Cajon</span>
+      </button>
+
+      <!-- Right: Desktop Theme Dots + Clean "..." Action Sheet Trigger -->
+      <div class="header-right">
+        <div class="desktop-theme-dots" role="group" data-i18n-aria="ariaThemeQuick" aria-label="切換音樂視覺主題">
+          <button type="button" class="t-dot t-dot-auto is-active" data-theme-opt="auto" aria-pressed="true" title="Auto"></button>
+          <button type="button" class="t-dot t-dot-amber" data-theme-opt="amber" aria-pressed="false" title="Tube Amber"></button>
+          <button type="button" class="t-dot t-dot-bluenote" data-theme-opt="bluenote" aria-pressed="false" title="Blue Note"></button>
+          <button type="button" class="t-dot t-dot-808" data-theme-opt="808" aria-pressed="false" title="TR-808"></button>
+          <button type="button" class="t-dot t-dot-emerald" data-theme-opt="emerald" aria-pressed="false" title="Studio VU"></button>
+          <button type="button" class="t-dot t-dot-burgundy" data-theme-opt="burgundy" aria-pressed="false" title="Velvet"></button>
+        </div>
 
         <div class="lang-seg header-lang-seg" role="group" data-i18n-aria="ariaLang" aria-label="切換語言" id="lang-group">
           <button type="button" class="lang-opt" data-lang="zh-Hant" aria-pressed="true">繁中</button>
           <button type="button" class="lang-opt" data-lang="en" aria-pressed="false">EN</button>
         </div>
+
+        <button type="button" class="hdr-circle-btn" id="btn-more" aria-expanded="false" aria-controls="more-sheet-backdrop" data-i18n-aria="ariaMore" aria-label="更多工具與主題切換">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <circle cx="4.5" cy="10" r="1.55" fill="currentColor"/>
+            <circle cx="10" cy="10" r="1.55" fill="currentColor"/>
+            <circle cx="15.5" cy="10" r="1.55" fill="currentColor"/>
+          </svg>
+        </button>
       </div>
     </div>
   </header>
@@ -84,23 +100,19 @@
   <div class="app-shell">
     <main class="app-main">
       <!-- ================================================================
-           TAB 1 (Mobile) / LEFT STAGE (Desktop): LIVE PLAY DECK
+           TAB 1 (Mobile) / LEFT STAGE (Desktop): PURE INSTRUMENT DECK
            ================================================================ -->
       <section class="play-panel" data-tab-panel="play" aria-label="Live Stage">
-        <!-- Smoked-Glass Interactive Rhythm Stage -->
+        <!-- Living Music-Reactive Rhythm Stage (Zero Clutter) -->
         <div class="stage-viewport" id="stage-viewport">
-          <div class="stage-hud-top">
-            <div class="stage-hud-left">
-              <button type="button" class="stage-groove-btn" id="stage-groove-btn" data-i18n-aria="ariaGrooveJump" aria-label="前往曲風與歌單">
-                <span class="stage-groove-badge" id="stage-groove-name">民謠木吉他八分</span>
-                <span class="stage-chev" aria-hidden="true">▾</span>
-              </button>
-              <span class="stage-kit-chip" id="stage-kit-chip">木箱 Cajon</span>
+          <div class="stage-meta-bar">
+            <div class="stage-meta-left">
               <span class="stage-mode-chip" id="stage-mode-chip" hidden>加味</span>
-              <span class="stage-bar-chip" id="stage-bar-chip" hidden>BAR 01</span>
-            </div>
-            <div class="stage-hud-right">
+              <span class="stage-bar-chip" id="stage-bar-chip" hidden>BAR 1/8</span>
               <span class="sync-pill" id="sync-pill" hidden></span>
+            </div>
+            <div class="stage-meta-right">
+              <button type="button" class="stage-reset-btn" id="btn-reset-edits" hidden data-i18n="resetEditsBtn">↺ 還原鼓點</button>
               <div class="beat-strip" id="beat-strip" aria-hidden="true"></div>
             </div>
           </div>
@@ -109,15 +121,10 @@
             class="wave-canvas"
             id="wave-canvas"
             width="920"
-            height="168"
+            height="220"
             data-i18n-aria="ariaStage"
             aria-label="即時節奏舞台，點擊任一格可即時增減鼓點並試聽"
           ></canvas>
-
-          <div class="stage-caption-row">
-            <span class="stage-tap-hint" id="stage-tap-hint" data-i18n="stageTapHint">連點切力度：休止 · 鬼音 · 正常 · 重音</span>
-            <button type="button" class="stage-reset-btn" id="btn-reset-edits" hidden data-i18n="resetEditsBtn">↺ 還原鼓點</button>
-          </div>
 
           <div class="sync-scope" id="sync-scope" hidden>
             <div class="sync-pulses" aria-hidden="true">
@@ -160,7 +167,7 @@
             </div>
           </div>
 
-          <!-- Sync-Played Imported Backing Track Bar -->
+          <!-- Imported Backing Track Bar (With 1-Tap Mute Track -> Drums Solo!) -->
           <div class="backing-bar" id="backing-bar" hidden>
             <div class="backing-row backing-top">
               <span class="backing-name" id="backing-name">track.mp3</span>
@@ -169,6 +176,7 @@
               <button type="button" class="tune-btn backing-close" id="btn-backing-clear" aria-label="Remove track">×</button>
             </div>
             <div class="backing-row backing-controls">
+              <button type="button" class="tune-btn backing-mute-btn" id="btn-backing-mute" aria-pressed="false">切掉原曲</button>
               <label class="mini-slider-wrap" for="backing-vol">
                 <span class="tune-label" data-i18n="backingVolLabel">原曲</span>
                 <input type="range" id="backing-vol" class="mini-slider" min="0" max="100" value="72" aria-label="Track volume">
@@ -187,7 +195,7 @@
             </div>
           </div>
 
-          <!-- In-Page Jam Recording Take Preview Bar -->
+          <!-- Jam Recording Preview Bar -->
           <div class="rec-preview-bar" id="rec-preview-bar" hidden>
             <button type="button" class="tune-btn is-active rec-preview-play" id="btn-rec-play" aria-pressed="false">▶ 試聽 0:00</button>
             <span class="rec-preview-meta" id="rec-preview-meta">pocket-drummer.webm</span>
@@ -199,139 +207,63 @@
           </div>
         </div>
 
-        <!-- Primary 1P Transport Dock -->
-        <div class="transport-stack">
-          <div class="transport-hero-row">
-            <button type="button" class="btn-listen-hero" id="btn-listen">
-              <span class="rec-ring" aria-hidden="true"><span class="rec-dot" id="rec-dot"></span></span>
-              <span id="listen-label" data-i18n="listenStart">聽歌配鼓</span>
-            </button>
+        <!-- Sculptural Giant BPM Focal Centerpiece (Drag to Glide!) -->
+        <div class="tempo-hero" id="tempo-dial">
+          <button type="button" class="tempo-circle" id="btn-bpm-down" data-i18n-aria="ariaDown" aria-label="降速 1 BPM">
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+              <path d="M5 10h10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+          </button>
 
-            <button type="button" class="btn-play" id="btn-play" aria-pressed="false">
-              <svg class="play-ico ico-play" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-                <path d="M4 2.8L13.2 8 4 13.2V2.8Z" fill="currentColor"/>
-              </svg>
-              <svg class="play-ico ico-stop" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-                <rect x="3.5" y="3.5" width="9" height="9" rx="1.8" fill="currentColor"/>
-              </svg>
-              <span id="play-label" data-i18n="playBtn">播放</span>
-            </button>
+          <div class="bpm-readout" id="bpm-dial" data-i18n-title="titleBpmDial" title="左右或上下拖曳可滑順調速">
+            <span class="bpm-num" id="bpm-num">96</span>
+            <span class="bpm-unit">BPM</span>
           </div>
 
-          <div class="transport-tempo-row">
-            <!-- Tactile 1P Tempo Capsule (all buttons >= 44x44px) -->
-            <div class="tempo-dial" id="tempo-dial">
-              <button type="button" class="dial-chip" id="btn-half" data-i18n-aria="ariaHalf" aria-label="半速 0.5 倍">0.5×</button>
-              <button type="button" class="dial-round" id="btn-bpm-down" data-i18n-aria="ariaDown" aria-label="降速 1 BPM">−</button>
-              <div class="bpm-readout" id="bpm-dial" data-i18n-title="titleBpmDial" title="左右或上下拖曳可滑順調速">
-                <span class="bpm-num" id="bpm-num">96</span>
-                <span class="bpm-unit">BPM</span>
-              </div>
-              <button type="button" class="dial-round" id="btn-bpm-up" data-i18n-aria="ariaUp" aria-label="加速 1 BPM">+</button>
-              <button type="button" class="dial-chip" id="btn-double" data-i18n-aria="ariaDouble" aria-label="倍速 2 倍">2×</button>
-            </div>
-
-            <div class="transport-utils">
-              <button type="button" class="btn-util-pill" id="btn-tap" data-i18n-title="titleTap" title="依心中節拍連敲 4 下定速（快捷鍵 T）">
-                <svg class="ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-                  <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.45"/>
-                  <circle cx="8" cy="8" r="1.9" fill="currentColor"/>
-                </svg>
-                <span data-i18n="tapBtn">敲拍</span>
-              </button>
-
-              <button type="button" class="btn-util-pill" id="btn-file" data-i18n-title="titleFile" title="匯入本地 MP3 / WAV 音檔分析抓拍">
-                <svg class="ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-                  <path d="M2.5 11.5v1.2A1.3 1.3 0 0 0 3.8 14h8.4a1.3 1.3 0 0 0 1.3-1.3v-1.2M8 2.5v7.8M5 5.6L8 2.5l3 3.1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span data-i18n="fileBtn">匯入音檔</span>
-              </button>
-              <input type="file" id="audio-file-input" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
-            </div>
-          </div>
+          <button type="button" class="tempo-circle" id="btn-bpm-up" data-i18n-aria="ariaUp" aria-label="加速 1 BPM">
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+              <path d="M10 5v10M5 10h10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+          </button>
         </div>
 
-        <!-- 7-Kit Material Swatch Rail -->
-        <div class="kit-section">
-          <div class="kit-rail" role="group" data-i18n-aria="ariaKits" aria-label="鼓組音色">
-            <button type="button" class="kit-chip is-active" data-kit="cajon" aria-pressed="true">
-              <span class="kit-swatch swatch-cajon" aria-hidden="true"></span>
-              <span class="kit-main" data-i18n="kitCajon">木箱 Cajon</span>
-              <span class="kit-sub" data-i18n="kitCajonSub">溫暖原木</span>
-            </button>
-            <button type="button" class="kit-chip" data-kit="brush" aria-pressed="false">
-              <span class="kit-swatch swatch-brush" aria-hidden="true"></span>
-              <span class="kit-main" data-i18n="kitBrush">輕刷 Brush</span>
-              <span class="kit-sub" data-i18n="kitBrushSub">爵士絲刷</span>
-            </button>
-            <button type="button" class="kit-chip" data-kit="folk" aria-pressed="false">
-              <span class="kit-swatch swatch-folk" aria-hidden="true"></span>
-              <span class="kit-main" data-i18n="kitFolk">民謠 Folk</span>
-              <span class="kit-sub" data-i18n="kitFolkSub">原聲套鼓</span>
-            </button>
-            <button type="button" class="kit-chip" data-kit="tape" aria-pressed="false">
-              <span class="kit-swatch swatch-tape" aria-hidden="true"></span>
-              <span class="kit-main" data-i18n="kitTape">茶巾 Tape</span>
-              <span class="kit-sub" data-i18n="kitTapeSub">復古暖乾</span>
-            </button>
-            <button type="button" class="kit-chip" data-kit="808" aria-pressed="false">
-              <span class="kit-swatch swatch-808" aria-hidden="true"></span>
-              <span class="kit-main" data-i18n="kit808">電音 808</span>
-              <span class="kit-sub" data-i18n="kit808Sub">次低頻拍</span>
-            </button>
-            <button type="button" class="kit-chip" data-kit="arena" aria-pressed="false">
-              <span class="kit-swatch swatch-arena" aria-hidden="true"></span>
-              <span class="kit-main" data-i18n="kitArena">現場 Arena</span>
-              <span class="kit-sub" data-i18n="kitArenaSub">搖滾炸場</span>
-            </button>
-            <button type="button" class="kit-chip" data-kit="zen" aria-pressed="false">
-              <span class="kit-swatch swatch-zen" aria-hidden="true"></span>
-              <span class="kit-main" data-i18n="kitZen">東方 Zen</span>
-              <span class="kit-sub" data-i18n="kitZenSub">堂鼓木魚</span>
-            </button>
-          </div>
+        <!-- Primary 1P Pill Transport -->
+        <div class="transport-hero-row">
+          <button type="button" class="btn-listen-hero" id="btn-listen">
+            <svg class="wave-btn-ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+              <path d="M3.5 10v0M6.8 6.5v7M10 4v12M13.2 6.5v7M16.5 10v0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span id="listen-label" data-i18n="listenStart">聽歌配鼓</span>
+          </button>
+
+          <button type="button" class="btn-play" id="btn-play" aria-pressed="false">
+            <svg class="play-ico ico-play" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <path d="M4.2 2.6L13.2 8 4.2 13.4V2.6Z" fill="currentColor"/>
+            </svg>
+            <svg class="play-ico ico-stop" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <rect x="3.5" y="3.5" width="9" height="9" rx="1.8" fill="currentColor"/>
+            </svg>
+            <span id="play-label" data-i18n="playBtn">播放</span>
+          </button>
         </div>
 
-        <!-- Thumb-Zone 2x2 (Mobile) / 4-Up (Desktop) Performance Pads -->
-        <div class="pad-row" role="group" data-i18n-aria="ariaPads" aria-label="彈唱段落切換">
+        <!-- Sleek Single-Row Section Control (Zero Subtitles, Zero Keyboard Clutter!) -->
+        <div class="section-seg" role="group" data-i18n-aria="ariaPads" aria-label="彈唱段落切換">
           <button type="button" class="live-pad is-active" id="pad-verse" data-section="verse" aria-pressed="true">
-            <span class="pad-top">
-              <span class="pad-led" aria-hidden="true"></span>
-              <span class="pad-kicker">1</span>
-            </span>
-            <span class="pad-name" data-i18n="padVerse">主歌・收斂</span>
-            <span class="pad-hint" data-i18n="padVerseHint">留白給歌聲與吉他</span>
+            <span class="pad-name" data-i18n="padVerse">主歌</span>
           </button>
-
           <button type="button" class="live-pad" id="pad-chorus" data-section="chorus" aria-pressed="false">
-            <span class="pad-top">
-              <span class="pad-led" aria-hidden="true"></span>
-              <span class="pad-kicker">2</span>
-            </span>
-            <span class="pad-name" data-i18n="padChorus">副歌・推起來</span>
-            <span class="pad-hint" data-i18n="padChorusHint">加重反拍與切分律動</span>
+            <span class="pad-name" data-i18n="padChorus">副歌</span>
           </button>
-
           <button type="button" class="live-pad live-pad-fill" id="pad-fill">
-            <span class="pad-top">
-              <span class="pad-led" aria-hidden="true"></span>
-              <span class="pad-kicker">F</span>
-            </span>
-            <span class="pad-name" data-i18n="padFill">過門 Fill</span>
-            <span class="pad-hint" data-i18n="padFillHint">小節尾順接進下一段</span>
+            <span class="pad-name" data-i18n="padFill">過門</span>
           </button>
-
           <button type="button" class="live-pad live-pad-outro" id="pad-outro">
-            <span class="pad-top">
-              <span class="pad-led" aria-hidden="true"></span>
-              <span class="pad-kicker">E</span>
-            </span>
-            <span class="pad-name" data-i18n="padOutro">尾奏 Outro</span>
-            <span class="pad-hint" data-i18n="padOutroHint">過門後鈸聲收尾</span>
+            <span class="pad-name" data-i18n="padOutro">尾奏</span>
           </button>
         </div>
 
-        <!-- Concise Live Status Strip & Abstention Rescue Card -->
+        <!-- Quiet Status Whisper & Rescue Cards -->
         <div class="status-strip">
           <p class="status-line" id="status-line" aria-live="polite" data-i18n="statusIdle">
             準備好了。按下「聽歌配鼓」後直接彈唱或播歌，最快 3 秒自動鎖定。
@@ -357,10 +289,9 @@
       </section>
 
       <!-- ================================================================
-           RIGHT WORKSTATION INSPECTOR (Desktop) / TABS 2 & 3 (Mobile)
+           RIGHT WORKSTATION (Desktop) / TABS 2 & 3 (Mobile)
            ================================================================ -->
       <aside class="app-inspector">
-        <!-- Desktop 1P Segmented Inspector Control -->
         <div class="inspector-seg" role="tablist" aria-label="Inspector sections">
           <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" data-inspector-btn="grooves" data-i18n="tabGrooves">曲風</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-inspector-btn="setlist">
@@ -370,9 +301,45 @@
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-inspector-btn="studio" data-i18n="tabStudio">控台</button>
         </div>
 
-        <!-- TAB 2 (Mobile): GROOVES & SETLIST -->
+        <!-- TAB 2: KITS, GROOVES & SETLIST -->
         <section class="inspector-panel matches-deck" id="matches-deck" data-tab-panel="grooves" aria-labelledby="matches-heading">
-          <!-- Mobile iOS Segmented Sub-Tab Control -->
+          <!-- 7 Acoustic & Electronic Kits Strip -->
+          <div class="kit-section">
+            <div class="panel-header kit-head">
+              <h2 class="panel-title" data-i18n="kitsHeading">鼓組音色</h2>
+            </div>
+            <div class="kit-rail" role="group" data-i18n-aria="ariaKits" aria-label="鼓組音色">
+              <button type="button" class="kit-chip is-active" data-kit="cajon" aria-pressed="true">
+                <span class="kit-swatch swatch-cajon" aria-hidden="true"></span>
+                <span class="kit-main" data-i18n="kitCajon">木箱 Cajon</span>
+              </button>
+              <button type="button" class="kit-chip" data-kit="brush" aria-pressed="false">
+                <span class="kit-swatch swatch-brush" aria-hidden="true"></span>
+                <span class="kit-main" data-i18n="kitBrush">輕刷 Brush</span>
+              </button>
+              <button type="button" class="kit-chip" data-kit="folk" aria-pressed="false">
+                <span class="kit-swatch swatch-folk" aria-hidden="true"></span>
+                <span class="kit-main" data-i18n="kitFolk">民謠 Folk</span>
+              </button>
+              <button type="button" class="kit-chip" data-kit="tape" aria-pressed="false">
+                <span class="kit-swatch swatch-tape" aria-hidden="true"></span>
+                <span class="kit-main" data-i18n="kitTape">茶巾 Tape</span>
+              </button>
+              <button type="button" class="kit-chip" data-kit="808" aria-pressed="false">
+                <span class="kit-swatch swatch-808" aria-hidden="true"></span>
+                <span class="kit-main" data-i18n="kit808">電音 808</span>
+              </button>
+              <button type="button" class="kit-chip" data-kit="arena" aria-pressed="false">
+                <span class="kit-swatch swatch-arena" aria-hidden="true"></span>
+                <span class="kit-main" data-i18n="kitArena">現場 Arena</span>
+              </button>
+              <button type="button" class="kit-chip" data-kit="zen" aria-pressed="false">
+                <span class="kit-swatch swatch-zen" aria-hidden="true"></span>
+                <span class="kit-main" data-i18n="kitZen">東方 Zen</span>
+              </button>
+            </div>
+          </div>
+
           <div class="sub-seg" role="tablist" aria-label="Groove library">
             <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" data-groove-sub-btn="recommended" data-i18n="segTop3">推薦 3 組</button>
             <button type="button" class="seg-btn" role="tab" aria-selected="false" data-groove-sub-btn="all" data-i18n="segAll27">全部 27</button>
@@ -382,7 +349,6 @@
             </button>
           </div>
 
-          <!-- Sub-view A: AI Top 3 Matches -->
           <div class="groove-subview subview-recommended">
             <div class="panel-header">
               <h2 class="panel-title" id="matches-heading" data-i18n="matchesTitle">為這段節奏挑出的 3 組鼓手</h2>
@@ -391,7 +357,6 @@
             <div class="match-list" id="match-list" role="radiogroup" aria-label="Recommended grooves"></div>
           </div>
 
-          <!-- Sub-view B: All 27 Grooves Crate (No nested scrollbar on mobile!) -->
           <div class="groove-subview subview-all" id="all-grooves-drawer">
             <div class="panel-header desktop-crate-head">
               <h2 class="panel-title" data-i18n="allGroovesBtn">探索全部 27 曲風</h2>
@@ -400,7 +365,6 @@
             <div class="crate-grid" id="crate-grid"></div>
           </div>
 
-          <!-- Sub-view C: Personal Setlist -->
           <div class="groove-subview subview-setlist" id="setlist-drawer">
             <div class="panel-header">
               <h2 class="panel-title" data-i18n="setlistTitle">我的歌單</h2>
@@ -420,8 +384,42 @@
           </div>
         </section>
 
-        <!-- TAB 3 (Mobile) / STUDIO TAB (Desktop): 1P INSET GROUPED STUDIO CONTROLS -->
+        <!-- TAB 3: STUDIO CONSOLE (THEMES, MIXING, MODES, LATENCY) -->
         <section class="inspector-panel console-deck" id="console-deck" data-tab-panel="studio" aria-labelledby="console-heading">
+          <!-- Group Card 0: Signature Musical Visual Theme Switcher -->
+          <div class="group-card">
+            <div class="group-card-head">
+              <h2 class="group-card-title" data-i18n="themeSectionTitle">音樂視覺主題</h2>
+            </div>
+            <p class="theme-desc" data-i18n="themeAutoSub">依曲風與鼓組自動換裝，可隨時手切</p>
+            <div class="theme-grid" role="group" data-i18n-aria="ariaThemeQuick" aria-label="切換音樂視覺主題">
+              <button type="button" class="theme-pill is-active" data-theme-opt="auto" aria-pressed="true">
+                <span class="t-swatch t-dot-auto" aria-hidden="true"></span>
+                <span data-i18n="themeAuto">隨音樂</span>
+              </button>
+              <button type="button" class="theme-pill" data-theme-opt="amber" aria-pressed="false">
+                <span class="t-swatch t-dot-amber" aria-hidden="true"></span>
+                <span data-i18n="themeAmber">真空管琥珀</span>
+              </button>
+              <button type="button" class="theme-pill" data-theme-opt="bluenote" aria-pressed="false">
+                <span class="t-swatch t-dot-bluenote" aria-hidden="true"></span>
+                <span data-i18n="themeBluenote">藍調夜色</span>
+              </button>
+              <button type="button" class="theme-pill" data-theme-opt="808" aria-pressed="false">
+                <span class="t-swatch t-dot-808" aria-hidden="true"></span>
+                <span data-i18n="theme808">TR-808</span>
+              </button>
+              <button type="button" class="theme-pill" data-theme-opt="emerald" aria-pressed="false">
+                <span class="t-swatch t-dot-emerald" aria-hidden="true"></span>
+                <span data-i18n="themeEmerald">錄音室翡翠</span>
+              </button>
+              <button type="button" class="theme-pill" data-theme-opt="burgundy" aria-pressed="false">
+                <span class="t-swatch t-dot-burgundy" aria-hidden="true"></span>
+                <span data-i18n="themeBurgundy">絲絨紅酒</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Group Card 1: Master Volume & Performance Modes -->
           <div class="group-card">
             <div class="group-card-head">
@@ -435,6 +433,14 @@
             </label>
 
             <div class="settings-list">
+              <button type="button" class="setting-row is-active" id="btn-bg-mix" aria-pressed="true">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="bgMixBtn">背景音樂混音</span>
+                  <span class="setting-sub" data-i18n="bgMixSub">播鼓不中斷手機音樂，關掉原曲鼓聲繼續打</span>
+                </span>
+                <span class="ios-switch" aria-hidden="true"></span>
+              </button>
+
               <button type="button" class="setting-row is-active" id="btn-live-sync" aria-pressed="true">
                 <span class="setting-copy">
                   <span class="setting-name" data-i18n="liveSyncBtn">動態跟拍</span>
@@ -612,7 +618,7 @@
             </div>
           </div>
 
-          <!-- Group Card 5: Language & About (Mobile primary language switch + Attribution) -->
+          <!-- Group Card 5: Language & About -->
           <div class="group-card pref-card">
             <div class="group-card-head">
               <h2 class="group-card-title" data-i18n="prefTitle">語言與關於</h2>
@@ -637,7 +643,108 @@
     </footer>
   </div>
 
-  <!-- Mobile Floating Now-Playing Mini-Bar (visible on Grooves & Studio tabs) -->
+  <!-- Native 1P Bottom Action Sheet ("..." More Tools & Musical Skins) -->
+  <div class="sheet-backdrop" id="more-sheet-backdrop" hidden>
+    <div class="action-sheet" role="dialog" aria-modal="true" aria-labelledby="more-sheet-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="more-sheet-title" data-i18n="moreSheetTitle">更多工具</h2>
+        <button type="button" class="sheet-done-btn" id="btn-more-close" data-i18n="moreSheetDone">完成</button>
+      </div>
+
+      <!-- Musical Skin Swatches inside Sheet -->
+      <div class="sheet-block">
+        <div class="sheet-label" data-i18n="themeSectionTitle">音樂視覺主題</div>
+        <div class="theme-grid" role="group" data-i18n-aria="ariaThemeQuick" aria-label="切換音樂視覺主題">
+          <button type="button" class="theme-pill is-active" data-theme-opt="auto" aria-pressed="true">
+            <span class="t-swatch t-dot-auto" aria-hidden="true"></span>
+            <span data-i18n="themeAuto">隨音樂</span>
+          </button>
+          <button type="button" class="theme-pill" data-theme-opt="amber" aria-pressed="false">
+            <span class="t-swatch t-dot-amber" aria-hidden="true"></span>
+            <span data-i18n="themeAmber">真空管琥珀</span>
+          </button>
+          <button type="button" class="theme-pill" data-theme-opt="bluenote" aria-pressed="false">
+            <span class="t-swatch t-dot-bluenote" aria-hidden="true"></span>
+            <span data-i18n="themeBluenote">藍調夜色</span>
+          </button>
+          <button type="button" class="theme-pill" data-theme-opt="808" aria-pressed="false">
+            <span class="t-swatch t-dot-808" aria-hidden="true"></span>
+            <span data-i18n="theme808">TR-808</span>
+          </button>
+          <button type="button" class="theme-pill" data-theme-opt="emerald" aria-pressed="false">
+            <span class="t-swatch t-dot-emerald" aria-hidden="true"></span>
+            <span data-i18n="themeEmerald">錄音室翡翠</span>
+          </button>
+          <button type="button" class="theme-pill" data-theme-opt="burgundy" aria-pressed="false">
+            <span class="t-swatch t-dot-burgundy" aria-hidden="true"></span>
+            <span data-i18n="themeBurgundy">絲絨紅酒</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Core Quick Tools -->
+      <div class="sheet-block">
+        <div class="sheet-label" data-i18n="quickActionsTitle">快速操作</div>
+        <div class="sheet-tools-grid">
+          <button type="button" class="sheet-tool-btn" id="btn-tap" data-i18n-title="titleTap" title="依心中節拍連敲 4 下定速（快捷鍵 T）">
+            <svg class="ico" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+              <circle cx="9" cy="9" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <circle cx="9" cy="9" r="2.2" fill="currentColor"/>
+            </svg>
+            <span data-i18n="tapBtn">敲拍</span>
+          </button>
+
+          <button type="button" class="sheet-tool-btn" id="btn-file" data-close-sheet data-i18n-title="titleFile" title="匯入本地 MP3 / WAV 音檔分析抓拍">
+            <svg class="ico" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+              <path d="M3 12.5v1.4A1.6 1.6 0 0 0 4.6 15.5h8.8a1.6 1.6 0 0 0 1.6-1.6v-1.4M9 3v8.4M5.8 6.4L9 3l3.2 3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-i18n="fileBtn">匯入音檔</span>
+          </button>
+          <input type="file" id="audio-file-input" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+
+          <button type="button" class="sheet-tool-btn sheet-rec-btn" id="btn-record" aria-pressed="false" data-i18n-title="titleRecord" title="錄下鼓聲與目前原曲或麥克風（純本機下載）">
+            <span class="rec-mini-dot" aria-hidden="true"></span>
+            <span id="record-label" data-i18n="recordBtn">錄音</span>
+          </button>
+
+          <button type="button" class="sheet-tool-btn" id="btn-share" data-close-sheet data-i18n-title="titleShare" title="分享這組鼓點設定（含 BPM、曲風、鼓組與自訂格）">
+            <svg class="ico" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+              <path d="M12.5 3.2a2.2 2.2 0 1 1 1.7 3.5L7.8 9.6a2.2 2.2 0 0 1 0 .9l6.4 3a2.2 2.2 0 1 1-.6 1.4L7.1 11.9a2.2 2.2 0 1 1 0-5.8l6.4-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-i18n="shareBtn">分享</span>
+          </button>
+        </div>
+
+        <!-- Desktop-only Direct Tab Audio Follow -->
+        <button type="button" class="sheet-wide-btn" id="btn-tab-audio" hidden>
+          <span class="setting-copy">
+            <span class="setting-name" data-i18n="tabAudioBtn">抓分頁音訊</span>
+            <span class="setting-sub" data-i18n="tabAudioSub">零麥克風直連 YouTube / Spotify 分頁，原曲暫停鼓聲續打</span>
+          </span>
+        </button>
+
+        <!-- Half / Double Tempo Scale -->
+        <div class="sheet-scale-row">
+          <span class="sheet-scale-lbl" data-i18n="tempoToolsLabel">倍速微調</span>
+          <div class="sheet-scale-btns">
+            <button type="button" class="row-pill-btn" id="btn-half" data-i18n-aria="ariaHalf" aria-label="半速 0.5 倍">0.5×</button>
+            <button type="button" class="row-pill-btn" id="btn-double" data-i18n-aria="ariaDouble" aria-label="倍速 2 倍">2×</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiet Engine Telemetry (Out of main screen sight!) -->
+      <div class="sheet-foot">
+        <div class="engine-pill" id="engine-pill" aria-live="polite" data-i18n-title="titleEngine" title="首次載入本地 AI 模型（離線快取後秒開）；暖機期間仍可直接播放鼓點或敲拍定速">
+          <span class="engine-dot" id="engine-dot" aria-hidden="true"></span>
+          <span id="engine-label">AI 引擎暖機中…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Floating Now-Playing Mini-Bar (on Grooves & Studio tabs) -->
   <div class="mini-player" id="mini-player">
     <button type="button" class="mini-player-info" id="mini-player-info">
       <span class="mini-dot" aria-hidden="true"></span>
@@ -656,22 +763,21 @@
     </button>
   </div>
 
-  <!-- Mobile 1P Frosted 3-Tab Bottom Navigation Bar -->
+  <!-- Mobile Minimal 1P 3-Tab Frosted Bottom Bar -->
   <nav class="tabbar" role="tablist" data-i18n-aria="ariaNav" aria-label="主功能導覽">
     <button type="button" class="tabbar-btn is-active" role="tab" aria-selected="true" data-nav-tab="play">
       <svg class="tab-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-        <rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2.1" fill="currentColor"/>
-        <rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
-        <rect x="3.5" y="13.3" width="7.2" height="7.2" rx="2.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
-        <rect x="13.3" y="13.3" width="7.2" height="7.2" rx="2.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <ellipse cx="12" cy="11.5" rx="7.5" ry="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M4.5 11.5v5.2c0 1.8 3.4 3.3 7.5 3.3s7.5-1.5 7.5-3.3v-5.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M8.5 14.3v4.8M15.5 14.3v4.8M6.5 5l5 5.2M17.5 5l-5 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
       </svg>
       <span class="tab-lbl" data-i18n="tabPlay">演奏</span>
     </button>
 
     <button type="button" class="tabbar-btn" role="tab" aria-selected="false" data-nav-tab="grooves">
       <svg class="tab-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-        <path d="M4 7h11M4 12h11M4 17h7M18 16V7l3-1v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="16.2" cy="16.5" r="2.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M4 7h10M4 12h10M4 17h6M17.5 16.5V6.5l3-1v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="15.5" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
       </svg>
       <span class="tab-lbl" data-i18n="tabGrooves">曲風</span>
     </button>
