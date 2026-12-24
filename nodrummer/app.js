@@ -620,6 +620,7 @@
       flipBtn.textContent = selectedGroove.steps === 16 ? t("flipPhaseBtn") : t("flipPhaseTriple");
     }
     stageView.state.stepDurMs = Math.max(45, engine.getStepDurationSec() * 1000);
+    stageView.updateHud();
     if (backingTrack) backingTrack.updateBpmSync();
     studioConsole.updateTrainerUI();
     scheduleSaveState();
@@ -649,8 +650,10 @@
   function setPlayUI(playing) {
     var btn = document.getElementById("btn-play");
     var lbl = document.getElementById("play-label");
+    var miniBtn = document.getElementById("btn-mini-play");
     document.body.classList.toggle("is-playing", Boolean(playing));
     if (btn) btn.setAttribute("aria-pressed", playing ? "true" : "false");
+    if (miniBtn) miniBtn.setAttribute("aria-pressed", playing ? "true" : "false");
     if (lbl) lbl.textContent = playing ? t("stopBtn") : t("playBtn");
     if (!playing) stageView.resetPlaybackVisuals();
     stageView.updateHud();
@@ -835,8 +838,7 @@
 
   function renderCrateGrid() {
     var grid = document.getElementById("crate-grid");
-    var drawer = document.getElementById("all-grooves-drawer");
-    if (!grid || !drawer || drawer.hidden) return;
+    if (!grid) return;
     while (grid.firstChild) grid.removeChild(grid.firstChild);
 
     for (var i = 0; i < grooves.length; i += 1) {
@@ -1412,11 +1414,22 @@
   function applyLang(lang) {
     currentLang = I18N.COPY[lang] ? lang : "zh-Hant";
     document.documentElement.lang = currentLang;
+    if (I18N.COPY[currentLang].pageTitle) document.title = I18N.COPY[currentLang].pageTitle;
 
     var nodes = document.querySelectorAll("[data-i18n]");
     for (var i = 0; i < nodes.length; i += 1) {
       var k = nodes[i].getAttribute("data-i18n");
       if (k && I18N.COPY[currentLang][k]) nodes[i].textContent = I18N.COPY[currentLang][k];
+    }
+    var ariaNodes = document.querySelectorAll("[data-i18n-aria]");
+    for (var ai = 0; ai < ariaNodes.length; ai += 1) {
+      var ak = ariaNodes[ai].getAttribute("data-i18n-aria");
+      if (ak && I18N.COPY[currentLang][ak]) ariaNodes[ai].setAttribute("aria-label", I18N.COPY[currentLang][ak]);
+    }
+    var titleNodes = document.querySelectorAll("[data-i18n-title]");
+    for (var ti = 0; ti < titleNodes.length; ti += 1) {
+      var tk = titleNodes[ti].getAttribute("data-i18n-title");
+      if (tk && I18N.COPY[currentLang][tk]) titleNodes[ti].setAttribute("title", I18N.COPY[currentLang][tk]);
     }
     var btns = document.querySelectorAll("[data-lang]");
     for (var j = 0; j < btns.length; j += 1) {
@@ -1786,6 +1799,102 @@
         tuneBtn.setAttribute("aria-expanded", opening ? "true" : "false");
       });
     }
+
+    /* 1P iOS / Android Tab Bar, Grooves Segmented Control & Desktop Inspector */
+    function setAppTab(tab) {
+      var next = (tab === "grooves" || tab === "studio") ? tab : "play";
+      document.body.setAttribute("data-app-tab", next);
+      var navBtns = document.querySelectorAll("[data-nav-tab]");
+      for (var ni = 0; ni < navBtns.length; ni += 1) {
+        var active = navBtns[ni].getAttribute("data-nav-tab") === next;
+        navBtns[ni].classList.toggle("is-active", active);
+        navBtns[ni].setAttribute("aria-selected", active ? "true" : "false");
+      }
+      if (next === "play") {
+        window.requestAnimationFrame(function () { stageView.ensureLoop(); });
+      } else if (next === "grooves") {
+        renderCrateFilters();
+        renderCrateGrid();
+        if (setlist) setlist.render();
+      } else if (next === "studio") {
+        if (studioConsole) studioConsole.syncUI();
+        if (calibrator) calibrator.updateUI();
+      }
+      if (window.innerWidth < 1024) {
+        try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (_) { window.scrollTo(0, 0); }
+      }
+    }
+
+    function setGrooveSub(sub) {
+      var next = (sub === "all" || sub === "setlist") ? sub : "recommended";
+      document.body.setAttribute("data-groove-sub", next);
+      var subBtns = document.querySelectorAll("[data-groove-sub-btn]");
+      for (var si = 0; si < subBtns.length; si += 1) {
+        var active = subBtns[si].getAttribute("data-groove-sub-btn") === next;
+        subBtns[si].classList.toggle("is-active", active);
+        subBtns[si].setAttribute("aria-selected", active ? "true" : "false");
+      }
+      if (next === "all") { renderCrateFilters(); renderCrateGrid(); }
+      if (next === "setlist" && setlist) setlist.render();
+    }
+
+    function setInspectorTab(tab) {
+      var next = (tab === "setlist" || tab === "studio") ? tab : "grooves";
+      document.body.setAttribute("data-inspector-tab", next);
+      var insBtns = document.querySelectorAll("[data-inspector-btn]");
+      for (var ii = 0; ii < insBtns.length; ii += 1) {
+        var active = insBtns[ii].getAttribute("data-inspector-btn") === next;
+        insBtns[ii].classList.toggle("is-active", active);
+        insBtns[ii].setAttribute("aria-selected", active ? "true" : "false");
+      }
+      if (next === "grooves") { renderCrateFilters(); renderCrateGrid(); }
+      if (next === "setlist" && setlist) setlist.render();
+      if (next === "studio") {
+        if (studioConsole) studioConsole.syncUI();
+        if (calibrator) calibrator.updateUI();
+      }
+    }
+
+    var navTabBtns = document.querySelectorAll("[data-nav-tab]");
+    for (var nbi = 0; nbi < navTabBtns.length; nbi += 1) {
+      navTabBtns[nbi].addEventListener("click", function (ev) {
+        setAppTab(ev.currentTarget.getAttribute("data-nav-tab"));
+      });
+    }
+    var grooveSubBtns = document.querySelectorAll("[data-groove-sub-btn]");
+    for (var gbi = 0; gbi < grooveSubBtns.length; gbi += 1) {
+      grooveSubBtns[gbi].addEventListener("click", function (ev) {
+        setGrooveSub(ev.currentTarget.getAttribute("data-groove-sub-btn"));
+      });
+    }
+    var inspectorBtns = document.querySelectorAll("[data-inspector-btn]");
+    for (var ibi = 0; ibi < inspectorBtns.length; ibi += 1) {
+      inspectorBtns[ibi].addEventListener("click", function (ev) {
+        setInspectorTab(ev.currentTarget.getAttribute("data-inspector-btn"));
+      });
+    }
+    var stageGrooveBtn = document.getElementById("stage-groove-btn");
+    if (stageGrooveBtn) {
+      stageGrooveBtn.addEventListener("click", function () {
+        if (window.innerWidth < 1024) setAppTab("grooves");
+        else setInspectorTab("grooves");
+      });
+    }
+    var miniPlayerInfo = document.getElementById("mini-player-info");
+    if (miniPlayerInfo) {
+      miniPlayerInfo.addEventListener("click", function () { setAppTab("play"); });
+    }
+    var miniPlayBtn = document.getElementById("btn-mini-play");
+    if (miniPlayBtn) {
+      miniPlayBtn.addEventListener("click", function () {
+        var playBtn = document.getElementById("btn-play");
+        if (playBtn) playBtn.click();
+      });
+    }
+    renderCrateFilters();
+    renderCrateGrid();
+    if (studioConsole) studioConsole.syncUI();
+    if (setlist) setlist.render();
 
     /* Topper Hint & Abstain Card */
     var topperHint = document.getElementById("topper-hint");

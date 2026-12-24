@@ -69,10 +69,10 @@
     }
 
     function updateCountBadge() {
-      var badge = document.getElementById("setlist-count");
-      if (badge) {
-        badge.textContent = String(songs.length);
-        badge.hidden = songs.length === 0;
+      var badges = document.querySelectorAll("#setlist-count, .js-setlist-count");
+      for (var i = 0; i < badges.length; i += 1) {
+        badges[i].textContent = String(songs.length);
+        badges[i].hidden = songs.length === 0;
       }
     }
 

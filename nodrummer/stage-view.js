@@ -62,6 +62,12 @@
 
       if (gEl && groove) gEl.textContent = (groove.name && groove.name[lang]) || groove.id;
       if (kEl) kEl.textContent = i18n.getKitLabel(engine.kit, lang);
+      var miniG = document.getElementById("mini-groove");
+      if (miniG && groove) miniG.textContent = (groove.name && groove.name[lang]) || groove.id;
+      var miniMeta = document.getElementById("mini-meta");
+      if (miniMeta && groove) {
+        miniMeta.textContent = i18n.getKitLabel(engine.kit, lang) + " · " + engine.bpm + " BPM";
+      }
       if (mEl) {
         if (engine.breakMuted && engine.isPlaying) {
           mEl.hidden = false;
@@ -419,8 +425,8 @@
       var secKey = state.fillActive ? "fill" : (engine.section === "chorus" ? "chorus" : "verse");
       var bank = g ? g[secKey] : null;
 
-      var padLeft = 42 * dpr, padRight = 16 * dpr;
-      var topY = 16 * dpr, botY = h - 18 * dpr;
+      var padLeft = 44 * dpr, padRight = 14 * dpr;
+      var topY = 14 * dpr, botY = h - 14 * dpr;
       var innerW = w - padLeft - padRight;
       var innerH = Math.max(40, botY - topY);
       var colW = innerW / steps;
@@ -437,7 +443,7 @@
       for (var s0 = 0; s0 < steps; s0 += 1) {
         if (s0 % spb === 0) {
           var bx = padLeft + s0 * colW;
-          ctx.strokeStyle = s0 === 0 ? "rgba(244, 236, 224, 0.14)" : "rgba(244, 236, 224, 0.055)";
+          ctx.strokeStyle = s0 === 0 ? "rgba(244, 236, 224, 0.16)" : "rgba(244, 236, 224, 0.065)";
           ctx.lineWidth = dpr;
           ctx.beginPath();
           ctx.moveTo(bx, topY);
@@ -459,7 +465,7 @@
         ctx.fillStyle = beamGrad;
         ctx.fillRect(Math.max(padLeft, px - 28 * dpr), topY - 4 * dpr, 34 * dpr, innerH + 8 * dpr);
 
-        ctx.strokeStyle = "rgba(" + rC + "," + gC + "," + bC + ", 0.72)";
+        ctx.strokeStyle = "rgba(" + rC + "," + gC + "," + bC + ", 0.78)";
         ctx.lineWidth = 1.6 * dpr;
         ctx.beginPath();
         ctx.moveTo(px, topY - 4 * dpr);
@@ -475,7 +481,7 @@
         { key: "kick",  label: isZh ? "大" : "KIK", yFrac: 0.89, color: rgb, dimInTopper: true }
       ];
 
-      ctx.font = "600 " + Math.round(9.5 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.font = "600 " + Math.round(10.5 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textBaseline = "middle";
       ctx.textAlign = "right";
 
@@ -486,10 +492,10 @@
         var userMuted = Boolean(engine.voiceMutes && engine.voiceMutes[ld.key]);
         var mutedLane = Boolean((engine.topperMode && ld.dimInTopper) || userMuted || (engine.breakMuted && engine.isPlaying));
 
-        ctx.fillStyle = mutedLane ? "rgba(244, 236, 224, 0.14)" : "rgba(244, 236, 224, 0.34)";
+        ctx.fillStyle = mutedLane ? "rgba(244, 236, 224, 0.28)" : "rgba(244, 236, 224, 0.72)";
         ctx.fillText(ld.label, padLeft - 10 * dpr, ly + 0.5 * dpr);
 
-        ctx.strokeStyle = mutedLane ? "rgba(244, 236, 224, 0.03)" : "rgba(244, 236, 224, 0.055)";
+        ctx.strokeStyle = mutedLane ? "rgba(244, 236, 224, 0.04)" : "rgba(244, 236, 224, 0.07)";
         ctx.lineWidth = dpr;
         ctx.beginPath();
         ctx.moveTo(padLeft, ly);
@@ -618,7 +624,7 @@
         var xCss = ev.clientX - rect.left;
         var yCss = ev.clientY - rect.top;
 
-        var padLeftCss = 42, padRightCss = 16, topYCss = 16, botYCss = cssH - 18;
+        var padLeftCss = 44, padRightCss = 14, topYCss = 14, botYCss = cssH - 14;
         var innerW = Math.max(1, cssW - padLeftCss - padRightCss);
         var innerH = Math.max(20, botYCss - topYCss);
         var ny = Math.max(0, Math.min(1, (yCss - topYCss) / innerH));
