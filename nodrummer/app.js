@@ -153,6 +153,18 @@
       swBtns[i].classList.toggle("is-active", active);
       swBtns[i].setAttribute("aria-pressed", active ? "true" : "false");
     }
+    var quickLbl = document.getElementById("theme-quick-label");
+    if (quickLbl) {
+      var shortKeyMap = {
+        auto: "themeShortAuto",
+        amber: "themeShortAmber",
+        bluenote: "themeShortBluenote",
+        "808": "themeShort808",
+        emerald: "themeShortEmerald",
+        burgundy: "themeShortBurgundy"
+      };
+      quickLbl.textContent = t(shortKeyMap[visualThemeMode] || "themeShortAuto");
+    }
     if (stageView && stageView.ensureLoop) stageView.ensureLoop();
     if (announce) {
       var keyMap = {
@@ -418,6 +430,7 @@
     liveSync: liveSync,
     getTelemetry: function () { return liveSync ? liveSync.getVisualTelemetry() : null; },
     onStepEdited: function () { scheduleSaveState(); },
+    onFeelStageTap: function () { handleTap(); },
     i18n: I18N,
     getLang: function () { return currentLang; },
     t: t,
@@ -724,10 +737,14 @@
     var btn = document.getElementById("btn-play");
     var lbl = document.getElementById("play-label");
     var miniBtn = document.getElementById("btn-mini-play");
+    var outroPad = document.getElementById("pad-outro");
+    var syncQuickBtn = document.getElementById("btn-sync-one-quick");
     document.body.classList.toggle("is-playing", Boolean(playing));
     if (btn) btn.setAttribute("aria-pressed", playing ? "true" : "false");
     if (miniBtn) miniBtn.setAttribute("aria-pressed", playing ? "true" : "false");
     if (lbl) lbl.textContent = playing ? t("stopBtn") : t("playBtn");
+    if (outroPad) outroPad.disabled = !playing;
+    if (syncQuickBtn) syncQuickBtn.hidden = !playing;
     if (!playing) stageView.resetPlaybackVisuals();
     stageView.updateHud();
     stageView.ensureLoop();
@@ -1463,8 +1480,11 @@
     tapTimes.push(now);
     if (tapTimes.length > 8) tapTimes.shift();
 
-    stageView.spawnRipple(0.5, 0.6, 0.7, I18N.getKitRgb(engine.kit));
+    stageView.spawnRipple(0.5, 0.5, 0.78, I18N.getKitRgb(engine.kit));
     if (tapTimes.length < 4) {
+      if (!engine.isPlaying) {
+        engine.previewVoice("rim", 0.72).catch(function () {});
+      }
       setStatus(t("statusTapHint", { count: tapTimes.length }));
       return;
     }
@@ -1479,6 +1499,9 @@
     engine.setBpm(res.analysis.bpm, { foldOctave: true });
     selectGroove(currentMatches[0].groove, false);
     setStatus(t("statusTapDone", { bpm: engine.bpm }));
+    if (!engine.isPlaying) {
+      startPlaybackWithBacking({ leadSec: 0.03, allowCountIn: false });
+    }
   }
 
   function shareCurrentJam() {
@@ -1538,6 +1561,7 @@
     }
 
     setPlayUI(engine.isPlaying);
+    applyVisualTheme();
     stageView.updateHud();
     renderMatchCards();
     renderCrateFilters();
@@ -1870,6 +1894,7 @@
     var moreBackdrop = document.getElementById("more-sheet-backdrop");
     var moreBtn = document.getElementById("btn-more");
     var moreCloseBtn = document.getElementById("btn-more-close");
+    var quickKitsBtn = document.getElementById("btn-quick-kits");
     function setMoreSheetOpen(open) {
       if (!moreBackdrop) return;
       moreBackdrop.hidden = !open;
@@ -1882,12 +1907,49 @@
         if (ev.target === moreBackdrop) setMoreSheetOpen(false);
       });
     }
+    if (quickKitsBtn && moreBackdrop) {
+      quickKitsBtn.addEventListener("click", function () { setMoreSheetOpen(true); });
+    }
     if (moreCloseBtn) {
       moreCloseBtn.addEventListener("click", function () { setMoreSheetOpen(false); });
     }
     window.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape" && moreBackdrop && !moreBackdrop.hidden) setMoreSheetOpen(false);
     });
+
+    /* Stage Display Mode Toggle: Beginner-First Pulse ("feel") vs Pro Sequencer ("grid") */
+    function setStageViewMode(mode) {
+      var next = mode === "grid" ? "grid" : "feel";
+      document.body.setAttribute("data-stage-view", next);
+      try { window.localStorage.setItem("pd_stage_view_v1", next); } catch (_) {}
+      var viewBtns = document.querySelectorAll("[data-stage-view-btn]");
+      for (var vi = 0; vi < viewBtns.length; vi += 1) {
+        var active = viewBtns[vi].getAttribute("data-stage-view-btn") === next;
+        viewBtns[vi].classList.toggle("is-active", active);
+        viewBtns[vi].setAttribute("aria-pressed", active ? "true" : "false");
+      }
+      stageView.ensureLoop();
+    }
+    var savedStageView = "feel";
+    try {
+      var sv = window.localStorage.getItem("pd_stage_view_v1");
+      if (sv === "grid" || sv === "feel") savedStageView = sv;
+    } catch (_) {}
+    setStageViewMode(savedStageView);
+    var stageViewBtns = document.querySelectorAll("[data-stage-view-btn]");
+    for (var svbi = 0; svbi < stageViewBtns.length; svbi += 1) {
+      stageViewBtns[svbi].addEventListener("click", function (ev) {
+        setStageViewMode(ev.currentTarget.getAttribute("data-stage-view-btn"));
+      });
+    }
+
+    var syncOneQuickBtn = document.getElementById("btn-sync-one-quick");
+    if (syncOneQuickBtn) {
+      syncOneQuickBtn.addEventListener("click", function () {
+        var mainSync = document.getElementById("btn-sync-one");
+        if (mainSync) mainSync.click();
+      });
+    }
 
     /* Auto-close sheet after picking file, tab audio, or share */
     var sheetCloseTriggers = document.querySelectorAll("[data-close-sheet]");
@@ -2068,7 +2130,6 @@
       btnAbstainTap.addEventListener("click", function () {
         hideAbstainCard();
         tapTimes = [];
-        setMoreSheetOpen(true);
         setStatus(t("statusTapReady"));
         var tapBtn = document.getElementById("btn-tap");
         if (tapBtn) tapBtn.focus();

@@ -258,25 +258,51 @@ select:focus-visible {
   transform: scale(0.94);
 }
 
-/* Living Theme Orb Indicator (shows current musical theme color) */
+/* Self-Explanatory Labeled Theme Pill (Mobile Top-Left, >=44px hit height) */
+.theme-quick-btn {
+  min-height: 44px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 180ms var(--ease), color 180ms var(--ease), transform 110ms var(--ease);
+}
+
+.theme-quick-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.theme-quick-btn:active {
+  transform: scale(0.95);
+}
+
 .theme-orb {
-  width: 16px;
-  height: 16px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
+  flex-shrink: 0;
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.22);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.24);
   transition: background-color 280ms var(--ease), box-shadow 280ms var(--ease);
 }
 
 body[data-theme-mode="auto"] .theme-orb {
   background: conic-gradient(from 0deg, #f09630, #e5b354, #30dc98, #4a90ff, #ff5722, #f09630);
-  box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
 }
 
 /* Centered Pure Apple 1P Groove & Kit Title */
 .groove-title-btn {
   min-height: 46px;
-  padding: 2px 10px;
+  padding: 2px 6px;
   border-radius: var(--r-md);
   display: flex;
   flex-direction: column;
@@ -295,12 +321,12 @@ body[data-theme-mode="auto"] .theme-orb {
 .groove-title-row {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  max-width: 230px;
+  gap: 4px;
+  max-width: 192px;
 }
 
 .groove-title-name {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -315,7 +341,7 @@ body[data-theme-mode="auto"] .theme-orb {
 }
 
 .groove-title-sub {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 500;
   color: var(--ink-muted);
   white-space: nowrap;
@@ -339,7 +365,7 @@ body[data-theme-mode="auto"] .theme-orb {
 .play-panel {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 15px;
 }
 
 .app-inspector {
@@ -380,10 +406,10 @@ body[data-theme-mode="auto"] .theme-orb {
   background: var(--stage-bg);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  padding: 10px 10px 10px;
+  padding: 4px 10px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   transition: background-color 320ms var(--ease), border-color 320ms var(--ease);
 }
 
@@ -392,8 +418,8 @@ body[data-theme-mode="auto"] .theme-orb {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 16px;
-  padding: 0 4px;
+  min-height: 44px;
+  padding: 0 2px;
 }
 
 .stage-meta-left,
@@ -401,6 +427,63 @@ body[data-theme-mode="auto"] .theme-orb {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+
+/* Optical slim 30px Feel/Grid Toggle with full 44x48px accessible hit targets */
+.stage-view-seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.stage-view-seg::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  bottom: 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-recessed);
+  pointer-events: none;
+}
+
+.stage-view-btn {
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
+  min-width: 48px;
+  padding: 0 11px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: color 160ms var(--ease);
+}
+
+.stage-view-btn::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 9px;
+  bottom: 9px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  z-index: -1;
+  transition: background-color 180ms var(--ease);
+}
+
+.stage-view-btn.is-active {
+  color: var(--ink);
+}
+
+.stage-view-btn.is-active::before {
+  background: var(--surface-2);
 }
 
 .stage-mode-chip,
@@ -442,19 +525,20 @@ body[data-theme-mode="auto"] .theme-orb {
 }
 
 .stage-reset-btn {
-  min-height: 28px;
+  min-height: 44px;
   padding: 0 10px;
   border-radius: var(--r-pill);
-  background: rgba(var(--accent-rgb), 0.16);
   color: var(--accent);
   font-size: 0.72rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .beat-strip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding-right: 4px;
 }
 
 .beat-led {
@@ -483,10 +567,22 @@ body[data-theme-mode="auto"] .theme-orb {
 .wave-canvas {
   display: block;
   width: 100%;
-  height: 224px;
+  height: 186px;
   border-radius: 14px;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.stage-grid-hint {
+  margin: 0;
+  padding-top: 2px;
+  text-align: center;
+  font-size: 0.70rem;
+  color: var(--ink-faint);
+}
+
+body[data-stage-view="feel"] .stage-grid-hint {
+  display: none;
 }
 
 /* Live Sync Scope, Mic Lock Meter, Backing Bar, Rec Preview Bar */
@@ -706,12 +802,12 @@ body[data-theme-mode="auto"] .theme-orb {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 8px 8px;
+  padding: 2px 8px;
 }
 
 .tempo-circle {
-  width: 52px;
-  height: 52px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   background: var(--surface);
   color: var(--ink);
@@ -732,7 +828,7 @@ body[data-theme-mode="auto"] .theme-orb {
 
 .bpm-readout {
   flex: 1;
-  min-height: 76px;
+  min-height: 68px;
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
@@ -749,7 +845,7 @@ body[data-theme-mode="auto"] .theme-orb {
 }
 
 .bpm-num {
-  font-size: 4.4rem;
+  font-size: 4.1rem;
   font-weight: 700;
   line-height: 0.96;
   letter-spacing: -0.045em;
@@ -758,18 +854,18 @@ body[data-theme-mode="auto"] .theme-orb {
 }
 
 .bpm-unit {
-  font-size: 0.92rem;
+  font-size: 0.90rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--ink-muted);
 }
 
 /* ============================================================================
- * 5. PRIMARY 1P PILL TRANSPORT & SINGLE-ROW SECTION CONTROL
+ * 5. PRIMARY 1P PILL TRANSPORT, SPLIT PERFORMANCE BAR & QUICK STRIP
  * ============================================================================ */
 .transport-hero-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 0.95fr 1.05fr;
   gap: 12px;
 }
 
@@ -786,16 +882,22 @@ body[data-theme-mode="auto"] .theme-orb {
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  transition: transform 110ms var(--ease), background-color 240ms var(--ease), color 240ms var(--ease), opacity 160ms var(--ease);
+  transition: transform 110ms var(--ease), background-color 240ms var(--ease), color 240ms var(--ease), border-color 240ms var(--ease), opacity 160ms var(--ease);
 }
 
+/* Secondary Elevated Instrument Pill (Vibrant Soundwave Icon) */
 .btn-listen-hero {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+}
+
+.btn-listen-hero .wave-btn-ico {
+  color: var(--accent);
 }
 
 .btn-listen-hero:hover {
-  opacity: 0.92;
+  background: var(--surface-2);
 }
 
 .btn-listen-hero:active,
@@ -805,8 +907,13 @@ body[data-theme-mode="auto"] .theme-orb {
 
 .btn-listen-hero.is-recording {
   background: var(--coral);
+  border-color: transparent;
   color: #ffffff;
   animation: pulseBtn 1.2s ease-in-out infinite;
+}
+
+.btn-listen-hero.is-recording .wave-btn-ico {
+  color: #ffffff;
 }
 
 @keyframes pulseBtn {
@@ -814,26 +921,39 @@ body[data-theme-mode="auto"] .theme-orb {
   50% { box-shadow: 0 0 0 8px rgba(255, 90, 74, 0); }
 }
 
+/* Unmistakable #1 Solid Accent Primary Play CTA (flips to high-contrast Ivory Stop while playing) */
 .btn-play {
-  background: var(--play-bg);
-  color: var(--play-ink);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .btn-play:hover {
   opacity: 0.92;
 }
 
+body.is-playing .btn-play {
+  background: var(--play-bg);
+  color: var(--play-ink);
+}
+
 .btn-play .ico-stop { display: none; }
 body.is-playing .btn-play .ico-play { display: none; }
 body.is-playing .btn-play .ico-stop { display: block; }
 
-/* Single-Row Apple 1P Segmented Section Bar (Zero Subtitles, Zero Clutter!) */
-.section-seg {
+/* True 1P Mental Model Split: [Verse | Chorus] State Toggle + [Fill] [End] Momentary Actions */
+.perf-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 15px;
+  grid-template-columns: 1.06fr 0.94fr;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.section-state-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 14px;
   background: var(--surface);
   transition: background-color 280ms var(--ease);
 }
@@ -846,7 +966,7 @@ body.is-playing .btn-play .ico-stop { display: block; }
   align-items: center;
   justify-content: center;
   color: var(--ink-muted);
-  font-size: 0.90rem;
+  font-size: 0.88rem;
   font-weight: 600;
   white-space: nowrap;
   transition: background-color 180ms var(--ease), color 180ms var(--ease), transform 100ms var(--ease);
@@ -872,13 +992,98 @@ body[data-visual-theme="808"] .live-pad.is-active {
   color: #0b0b0e;
 }
 
-.live-pad.is-armed {
+.live-pad.is-beat-thump {
+  transform: scale(0.985);
+}
+
+.section-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.live-act-btn {
+  min-height: 50px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease), opacity 180ms var(--ease), transform 100ms var(--ease);
+}
+
+.live-act-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.live-act-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.live-act-btn.is-armed {
   background: var(--accent);
+  border-color: transparent;
   color: var(--accent-ink);
 }
 
-.live-pad.is-beat-thump {
-  transform: scale(0.985);
+.live-act-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+/* Quiet 1-Tap Play Quick Strip (Tap Tempo, Kits, Audio File, Live Sync 1) */
+.play-quick-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.quick-pill {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease), transform 100ms var(--ease);
+}
+
+.quick-pill:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.quick-pill:active {
+  transform: scale(0.96);
+}
+
+.quick-kit-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.quick-pill-accent {
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.36);
+  color: var(--accent);
 }
 
 /* Subtle Status Whisper & Abstain Rescue */
@@ -1317,6 +1522,70 @@ body[data-visual-theme="808"] .live-pad.is-active {
   transition: background-color 280ms var(--ease);
 }
 
+details.studio-fold {
+  padding: 0;
+  gap: 0;
+}
+
+.fold-summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 54px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  user-select: none;
+  border-radius: var(--r-lg);
+  transition: background-color 160ms var(--ease);
+}
+
+.fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.fold-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fold-chev {
+  width: 8px;
+  height: 8px;
+  border-right: 1.8px solid var(--ink-muted);
+  border-bottom: 1.8px solid var(--ink-muted);
+  transform: rotate(-45deg);
+  transition: transform 180ms var(--ease);
+  flex-shrink: 0;
+}
+
+details.studio-fold[open] .fold-chev {
+  transform: rotate(45deg);
+}
+
+.fold-body {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fold-body > .settings-list {
+  border-top: 0;
+}
+
+.fold-subhead {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .group-card-head {
   display: flex;
   align-items: center;
@@ -1705,6 +1974,12 @@ input[type="range"]:disabled { opacity: 0.36; cursor: not-allowed; }
   letter-spacing: 0.02em;
 }
 
+.sheet-kit-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
 .sheet-tools-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1909,6 +2184,10 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
 
   .theme-quick-btn {
     display: none;
+  }
+
+  .groove-title-row {
+    max-width: 320px;
   }
 
   .desktop-brand {

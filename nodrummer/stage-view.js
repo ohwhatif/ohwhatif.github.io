@@ -23,6 +23,7 @@
     var liveSync = deps.liveSync;
     var getTelemetry = deps.getTelemetry;
     var onStepEdited = deps.onStepEdited;
+    var onFeelStageTap = deps.onFeelStageTap;
     var i18n = deps.i18n;
     var getLang = deps.getLang;
     var t = deps.t;
@@ -502,6 +503,7 @@
       }
 
       var theme = getActiveTheme();
+      var stageViewMode = (document.body && document.body.getAttribute("data-stage-view")) || "feel";
       var grooves = getGrooves();
       var g = getSelectedGroove() || grooves[0];
       var steps = (g && g.steps) ? g.steps : 16;
@@ -510,6 +512,194 @@
       var secKey = state.fillActive ? "fill" : (engine.section === "chorus" ? "chorus" : "verse");
       var bank = g ? g[secKey] : null;
 
+      var themePrimary = {
+        amber:    [242, 159, 56],
+        bluenote: [232, 184, 92],
+        "808":    [255, 87, 34],
+        emerald:  [50, 224, 156],
+        burgundy: [242, 106, 82]
+      }[theme] || rgb;
+
+      /* ======================================================================
+       * MODE A: BEGINNER-FIRST LIVING MUSICAL PULSE STAGE ("feel" — Default!)
+       * Large unmistakable 1-2-3-4 beat stations + theme-unique audio motion.
+       * Tapping anywhere on the Feel stage acts as an instant Tap Tempo pad!
+       * ====================================================================== */
+      if (stageViewMode === "feel") {
+        var curBeatIdx = (engine.isPlaying && state.step >= 0)
+          ? (Math.floor(state.step / spb) % bpb)
+          : -1;
+        var fBloom = Math.min(0.28, state.kickPulse * 0.22 + state.snarePulse * 0.14 + state.crashPulse * 0.14);
+        if (fBloom > 0.008) {
+          var fGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 8, w * 0.5, h * 0.48, w * 0.48);
+          fGrad.addColorStop(0, "rgba(" + themePrimary[0] + "," + themePrimary[1] + "," + themePrimary[2] + "," + fBloom.toFixed(3) + ")");
+          fGrad.addColorStop(1, "rgba(" + themePrimary[0] + "," + themePrimary[1] + "," + themePrimary[2] + ",0)");
+          ctx.fillStyle = fGrad;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        var triadFeel = [
+          [255, 87, 34],
+          [255, 179, 0],
+          [245, 242, 234],
+          [255, 112, 67]
+        ];
+        var padXFeel = Math.max(22 * dpr, w * 0.08);
+        var spanFeel = w - padXFeel * 2;
+        var cellWFeel = spanFeel / bpb;
+        var centerYFeel = h * 0.43;
+
+        /* Connective musical rail behind beat stations */
+        if (theme === "burgundy" || theme === "amber") {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(padXFeel + cellWFeel * 0.5, centerYFeel);
+          ctx.lineTo(w - padXFeel - cellWFeel * 0.5, centerYFeel);
+          ctx.stroke();
+        }
+
+        for (var fb = 0; fb < bpb; fb += 1) {
+          var fcx = padXFeel + (fb + 0.5) * cellWFeel;
+          var isOne = fb === 0;
+          var isLit = curBeatIdx === fb;
+          var pulseBoost = isLit ? (0.14 + state.kickPulse * 0.16 + state.snarePulse * 0.12) : 0;
+
+          if (theme === "808") {
+            /* Iconic TR-808 oversized backlit square keys */
+            var kCol = triadFeel[fb % 4];
+            var kSize = Math.min(cellWFeel * 0.72, 54 * dpr) * (1 + pulseBoost * 0.45);
+            var kx0 = fcx - kSize * 0.5;
+            var ky0 = centerYFeel - kSize * 0.5;
+            ctx.fillStyle = "rgba(" + kCol[0] + "," + kCol[1] + "," + kCol[2] + "," + (isLit ? "0.96" : (isOne ? "0.28" : "0.15")) + ")";
+            ctx.beginPath();
+            if (typeof ctx.roundRect === "function") ctx.roundRect(kx0, ky0, kSize, kSize, 11 * dpr);
+            else ctx.rect(kx0, ky0, kSize, kSize);
+            ctx.fill();
+            /* Bottom LED bar inside keycap */
+            ctx.fillStyle = isLit ? "#ffffff" : ("rgba(" + kCol[0] + "," + kCol[1] + "," + kCol[2] + ", 0.85)");
+            ctx.beginPath();
+            if (typeof ctx.roundRect === "function") ctx.roundRect(kx0 + kSize * 0.22, ky0 + kSize - 9 * dpr, kSize * 0.56, 4 * dpr, 2 * dpr);
+            else ctx.rect(kx0 + kSize * 0.22, ky0 + kSize - 9 * dpr, kSize * 0.56, 4 * dpr);
+            ctx.fill();
+            ctx.font = "700 " + Math.round(14 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = isLit ? "#0b0b0e" : "rgba(255,255,255,0.72)";
+            ctx.fillText(String(fb + 1), fcx, centerYFeel - 2 * dpr);
+          } else if (theme === "emerald") {
+            /* Analog Studio VU Vertical Meter Columns */
+            var vuW = Math.min(cellWFeel * 0.50, 34 * dpr);
+            var vuMaxH = 62 * dpr;
+            var vuCol = isOne ? [244, 184, 64] : [50, 224, 156];
+            var segs = 6;
+            var segGap = 3.2 * dpr;
+            var segH = (vuMaxH - segGap * (segs - 1)) / segs;
+            var litSegs = isLit ? 6 : (isOne ? 2 : 1);
+            for (var sv = 0; sv < segs; sv += 1) {
+              var sy = centerYFeel + vuMaxH * 0.5 - (sv + 1) * segH - sv * segGap;
+              var segOn = sv < litSegs;
+              ctx.fillStyle = segOn
+                ? ("rgba(" + vuCol[0] + "," + vuCol[1] + "," + vuCol[2] + "," + (isLit ? "0.95" : "0.45") + ")")
+                : "rgba(232, 245, 239, 0.09)";
+              ctx.beginPath();
+              if (typeof ctx.roundRect === "function") ctx.roundRect(fcx - vuW * 0.5, sy, vuW, segH, 3 * dpr);
+              else ctx.rect(fcx - vuW * 0.5, sy, vuW, segH);
+              ctx.fill();
+            }
+            ctx.font = "600 " + Math.round(11 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = isLit ? "#ffffff" : "rgba(232, 245, 239, 0.55)";
+            ctx.fillText(String(fb + 1), fcx, centerYFeel + vuMaxH * 0.5 + 14 * dpr);
+          } else {
+            /* Tube Amber, Blue Note, Velvet Burgundy: Sculpted Acoustic Beat Orbs */
+            var orbCol = theme === "bluenote"
+              ? (isOne ? [232, 184, 92] : [74, 144, 255])
+              : (isOne ? themePrimary : (theme === "burgundy" ? [247, 239, 226] : [246, 241, 231]));
+            var baseR = Math.min(cellWFeel * 0.30, (isOne ? 24 : 20) * dpr);
+            var drawR = baseR * (1 + pulseBoost);
+            if (isLit || isOne) {
+              ctx.strokeStyle = "rgba(" + orbCol[0] + "," + orbCol[1] + "," + orbCol[2] + "," + (isLit ? "0.48" : "0.22") + ")";
+              ctx.lineWidth = (isLit ? 2.0 : 1.3) * dpr;
+              ctx.beginPath();
+              ctx.arc(fcx, centerYFeel, drawR + (isLit ? 8 : 5) * dpr, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.fillStyle = "rgba(" + orbCol[0] + "," + orbCol[1] + "," + orbCol[2] + "," + (isLit ? "0.96" : (isOne ? "0.28" : "0.14")) + ")";
+            ctx.beginPath();
+            ctx.arc(fcx, centerYFeel, drawR, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.font = "700 " + Math.round(14 * dpr) + "px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = isLit ? (theme === "bluenote" && !isOne ? "#ffffff" : "#12100e") : "rgba(246, 241, 231, 0.72)";
+            ctx.fillText(String(fb + 1), fcx, centerYFeel + 0.5 * dpr);
+          }
+        }
+
+        /* Acoustic live waveform ribbon underneath the beat stations */
+        var fRibY = h * 0.78;
+        var fRibMaxH = 12 * dpr;
+        var fBars = 48;
+        var fSpan = w - 40 * dpr;
+        var fGap = fSpan / fBars;
+        var fWaveCol = theme === "bluenote" ? [74, 144, 255] : themePrimary;
+        var fEnergy = engine.isPlaying
+          ? (0.30 + Math.min(0.70, state.kickPulse * 0.65 + state.snarePulse * 0.50 + state.hatPulse * 0.25))
+          : 0.22;
+        var fPhase = engine.isPlaying ? (performance.now() * 0.005) : 0.8;
+        for (var fbi = 0; fbi < fBars; fbi += 1) {
+          var fbf = fbi / (fBars - 1);
+          var fEnv = Math.sin(fbf * Math.PI);
+          var fWv = Math.abs(Math.sin(fbf * 16.0 + fPhase) * Math.cos(fbf * 6.5 - fPhase * 0.5));
+          var fBh = Math.max(1.8 * dpr, (0.12 + fWv * fEnergy * fEnv) * fRibMaxH);
+          var fRx = 20 * dpr + fbi * fGap + fGap * 0.25;
+          var fRw = Math.max(1.6 * dpr, fGap * 0.48);
+          ctx.fillStyle = "rgba(" + fWaveCol[0] + "," + fWaveCol[1] + "," + fWaveCol[2] + "," + (0.20 + fEnv * (engine.isPlaying ? 0.55 : 0.30)).toFixed(2) + ")";
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(fRx, fRibY - fBh, fRw, fBh * 2, fRw * 0.5);
+          else ctx.rect(fRx, fRibY - fBh, fRw, fBh * 2);
+          ctx.fill();
+        }
+
+        /* Gentle idle tap-tempo invite at bottom (disappears while playing!) */
+        if (!engine.isPlaying) {
+          ctx.font = "500 " + Math.round(11 * dpr) + "px -apple-system, BlinkMacSystemFont, PingFang TC, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "rgba(246, 241, 231, 0.42)";
+          var feelHint = getLang() === "en" ? "Tap anywhere here to set tempo" : "輕點這裡跟著拍子敲 4 下定速";
+          ctx.fillText(feelHint, w * 0.5, h - 14 * dpr);
+        }
+
+        /* Expanding acoustic ripples on tap or beat */
+        for (var fri = state.ripples.length - 1; fri >= 0; fri -= 1) {
+          var frp = state.ripples[fri];
+          frp.r += 0.015;
+          frp.alpha *= 0.89;
+          if (frp.alpha < 0.025 || frp.r > 0.26) {
+            state.ripples.splice(fri, 1);
+            continue;
+          }
+          ctx.strokeStyle = "rgba(" + frp.rgb[0] + "," + frp.rgb[1] + "," + frp.rgb[2] + "," + frp.alpha.toFixed(3) + ")";
+          ctx.lineWidth = 1.6 * dpr;
+          ctx.beginPath();
+          ctx.arc(frp.nx * w, frp.ny * h, frp.r * Math.min(w, h * 2.0), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        var feelAlive = isListening() || engine.isPlaying || state.ripples.length > 0 ||
+          state.kickPulse > 0.02 || state.snarePulse > 0.02 || state.crashPulse > 0.02;
+        if (feelAlive) waveRaf = window.requestAnimationFrame(drawFrame);
+        else waveRaf = 0;
+        return;
+      }
+
+      /* ======================================================================
+       * MODE B: PRO INTERACTIVE 4-LANE SEQUENCER ("grid")
+       * ====================================================================== */
       var geom = getStageGeometry(w / dpr, h / dpr, theme);
       var padLeft = geom.padLeft * dpr;
       var padRight = geom.padRight * dpr;
@@ -519,14 +709,6 @@
       var innerH = Math.max(48, botY - topY);
       var colW = innerW / steps;
       var laneH = innerH / 4;
-
-      var themePrimary = {
-        amber:    [242, 159, 56],
-        bluenote: [232, 184, 92],
-        "808":    [255, 87, 34],
-        emerald:  [50, 224, 156],
-        burgundy: [242, 106, 82]
-      }[theme] || rgb;
 
       /* Subtle acoustic breathing bloom on kick/crash */
       var bloomAmt = Math.min(0.24, state.kickPulse * 0.16 + state.crashPulse * 0.12);
@@ -611,11 +793,12 @@
         [255, 112, 67]   /* Beat 4: TR-808 Vermilion */
       ];
 
+      var isZhGrid = getLang() !== "en";
       var laneDefs = [
-        { key: "hat",   yFrac: 0.125, color: engine.topperMode ? [72, 209, 160] : lanePalettes.hat,   dimInTopper: false },
-        { key: "rim",   yFrac: 0.375, color: engine.topperMode ? [116, 226, 186] : lanePalettes.rim,  dimInTopper: false },
-        { key: "snare", yFrac: 0.625, color: lanePalettes.snare, dimInTopper: true },
-        { key: "kick",  yFrac: 0.875, color: lanePalettes.kick,  dimInTopper: true }
+        { key: "hat",   label: isZhGrid ? "鈸" : "HAT", yFrac: 0.125, color: engine.topperMode ? [72, 209, 160] : lanePalettes.hat,   dimInTopper: false },
+        { key: "rim",   label: isZhGrid ? "邊" : "RIM", yFrac: 0.375, color: engine.topperMode ? [116, 226, 186] : lanePalettes.rim,  dimInTopper: false },
+        { key: "snare", label: isZhGrid ? "小" : "SNR", yFrac: 0.625, color: lanePalettes.snare, dimInTopper: true },
+        { key: "kick",  label: isZhGrid ? "大" : "KIK", yFrac: 0.875, color: lanePalettes.kick,  dimInTopper: true }
       ];
 
       for (var li = 0; li < laneDefs.length; li += 1) {
@@ -625,12 +808,17 @@
         var userMuted = Boolean(engine.voiceMutes && engine.voiceMutes[ld.key]);
         var mutedLane = Boolean((engine.topperMode && ld.dimInTopper) || userMuted || (engine.breakMuted && engine.isPlaying));
 
-        /* Crisp Minimal Drum Vector Icon on left rail */
-        var icoAlpha = mutedLane ? 0.22 : (ld.key === "hat" && theme === "bluenote" ? 0.92 : 0.66);
+        /* Crisp Minimal Drum Vector Icon + Micro-Label so beginners & pros both read it instantly */
+        var icoAlpha = mutedLane ? 0.22 : (ld.key === "hat" && theme === "bluenote" ? 0.92 : 0.72);
         var icoColor = (ld.key === "hat" && theme === "bluenote" && !mutedLane)
           ? "rgba(232, 184, 92, 0.92)"
           : ("rgba(242, 240, 236, " + icoAlpha + ")");
-        drawLaneIcon(ctx, ld.key, padLeft * 0.48, ly, dpr, icoColor, icoColor);
+        drawLaneIcon(ctx, ld.key, padLeft * 0.48, ly - 5 * dpr, dpr * 0.86, icoColor, icoColor);
+        ctx.font = "600 " + Math.round(8.5 * dpr) + "px -apple-system, BlinkMacSystemFont, PingFang TC, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = mutedLane ? "rgba(242, 240, 236, 0.20)" : "rgba(242, 240, 236, 0.52)";
+        ctx.fillText(ld.label, padLeft * 0.48, ly + 8.5 * dpr);
 
         /* Lane rail line */
         if (theme === "burgundy") {
@@ -948,6 +1136,16 @@
         var cssH = Math.max(1, rect.height);
         var xCss = ev.clientX - rect.left;
         var yCss = ev.clientY - rect.top;
+
+        var viewMode = (document.body && document.body.getAttribute("data-stage-view")) || "feel";
+        if (viewMode === "feel") {
+          var feelNx = Math.max(0.05, Math.min(0.95, xCss / cssW));
+          var feelNy = Math.max(0.08, Math.min(0.92, yCss / cssH));
+          spawnRipple(feelNx, feelNy, 0.92, i18n.getKitRgb(engine.kit));
+          if (typeof onFeelStageTap === "function") onFeelStageTap();
+          ensureLoop();
+          return;
+        }
 
         var theme = (document.body && document.body.getAttribute("data-visual-theme")) || "amber";
         var padLeftCss = 40, padRightCss = 12;
