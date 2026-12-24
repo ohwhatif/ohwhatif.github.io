@@ -786,12 +786,12 @@
             ctx.fill();
             continue;
           }
-          var ambAlpha = mutedLane ? 0.14 : (isCurStep ? 1.0 : (0.38 + vel * 0.58));
+          var ambAlpha = mutedLane ? 0.14 : (isCurStep ? 1.0 : (0.50 + vel * 0.48));
           if (ld.key === "hat") {
             /* Crisp Brushed-Brass '+' Hi-Hat Ticks */
-            var tickR = (isAccent ? 4.4 : 3.4) * dpr * (isCurStep && !mutedLane ? 1.28 : 1);
+            var tickR = (isAccent ? 4.8 : 3.9) * dpr * (isCurStep && !mutedLane ? 1.28 : 1);
             ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + "," + ambAlpha.toFixed(3) + ")";
-            ctx.lineWidth = (isAccent ? 1.9 : 1.35) * dpr;
+            ctx.lineWidth = (isAccent ? 2.0 : 1.5) * dpr;
             ctx.lineCap = "round";
             ctx.beginPath();
             ctx.moveTo(cx - tickR, ly);
@@ -801,15 +801,15 @@
             ctx.stroke();
           } else if (ld.key === "kick") {
             /* Sculpted Vacuum-Tube Vertical Amber Capsules + Double Acoustic Halo */
-            var capW = Math.min(colW * 0.52, (4.8 + vel * 3.8) * dpr);
-            var capH = Math.min(laneH * 0.72, (7.5 + vel * 6.5) * dpr);
-            if (isCurStep && !mutedLane) { capW *= 1.18; capH *= 1.16; }
-            if ((isAccent || isCurStep) && !mutedLane) {
+            var capW = Math.min(colW * 0.58, (5.8 + vel * 4.4) * dpr);
+            var capH = Math.min(laneH * 0.76, (9.2 + vel * 7.2) * dpr);
+            if (isCurStep && !mutedLane) { capW *= 1.16; capH *= 1.14; }
+            if ((vel >= 0.72 || isCurStep) && !mutedLane) {
               ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.34)";
-              ctx.lineWidth = 1.2 * dpr;
+              ctx.lineWidth = 1.25 * dpr;
               ctx.beginPath();
-              if (typeof ctx.roundRect === "function") ctx.roundRect(cx - capW * 0.5 - 3 * dpr, ly - capH * 0.5 - 3 * dpr, capW + 6 * dpr, capH + 6 * dpr, (capW + 6 * dpr) * 0.5);
-              else ctx.rect(cx - capW * 0.5 - 3 * dpr, ly - capH * 0.5 - 3 * dpr, capW + 6 * dpr, capH + 6 * dpr);
+              if (typeof ctx.roundRect === "function") ctx.roundRect(cx - capW * 0.5 - 3.2 * dpr, ly - capH * 0.5 - 3.2 * dpr, capW + 6.4 * dpr, capH + 6.4 * dpr, (capW + 6.4 * dpr) * 0.5);
+              else ctx.rect(cx - capW * 0.5 - 3.2 * dpr, ly - capH * 0.5 - 3.2 * dpr, capW + 6.4 * dpr, capH + 6.4 * dpr);
               ctx.stroke();
             }
             ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + "," + ambAlpha.toFixed(3) + ")";
@@ -819,14 +819,14 @@
             ctx.fill();
           } else {
             /* Warm Ivory Snare / Rim Dots */
-            var dotR = (2.6 + vel * 3.2) * dpr * (isCurStep && !mutedLane ? 1.26 : 1);
+            var dotR = (3.1 + vel * 3.4) * dpr * (isCurStep && !mutedLane ? 1.24 : 1);
             ctx.beginPath();
             ctx.arc(cx, ly, dotR, 0, Math.PI * 2);
             if (isGhost && !mutedLane) {
-              ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.20)";
+              ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.24)";
               ctx.fill();
-              ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.72)";
-              ctx.lineWidth = 1.15 * dpr;
+              ctx.strokeStyle = "rgba(" + lr + "," + lg + "," + lb + ", 0.78)";
+              ctx.lineWidth = 1.2 * dpr;
               ctx.stroke();
             } else {
               ctx.fillStyle = "rgba(" + lr + "," + lg + "," + lb + "," + ambAlpha.toFixed(3) + ")";

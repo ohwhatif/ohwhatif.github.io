@@ -339,7 +339,7 @@ body[data-theme-mode="auto"] .theme-orb {
 .play-panel {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 22px;
 }
 
 .app-inspector {
@@ -355,7 +355,8 @@ body[data-theme-mode="auto"] .theme-orb {
 }
 
 @media (max-width: 1023px) {
-  .inspector-seg { display: none !important; }
+  .inspector-seg,
+  .header-lang-seg { display: none !important; }
   body[data-app-tab="play"] .app-inspector { display: none; }
   body[data-app-tab="grooves"] .play-panel,
   body[data-app-tab="grooves"] #console-deck { display: none; }
@@ -482,7 +483,7 @@ body[data-theme-mode="auto"] .theme-orb {
 .wave-canvas {
   display: block;
   width: 100%;
-  height: 204px;
+  height: 224px;
   border-radius: 14px;
   cursor: pointer;
   touch-action: manipulation;
