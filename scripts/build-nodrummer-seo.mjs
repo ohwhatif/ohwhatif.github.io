@@ -297,8 +297,11 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
   <meta property="og:title" content="${esc(isEn ? p.enTitle : p.zhTitle)}">
   <meta property="og:description" content="${esc(isEn ? p.enLead : p.zhLead)}">
   <meta property="og:url" content="${selfUrl}">
-  <meta property="og:image" content="${SITE}/og-image.png?v=20261129c">
+  <meta property="og:image" content="${SITE}/nodrummer/og-image.png?v=34.0">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="${SITE}/nodrummer/og-image.png?v=34.0">
   <link rel="stylesheet" href="/aurora-pages.css">
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
@@ -324,7 +327,7 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
         <div class="kpi-grid">
           <div class="kpi"><span>${isEn ? 'Preset Groove' : '預設曲風'}</span><strong>${esc(grooveName)}</strong><small>${esc(meter)} · ${bpmMin}–${bpmMax} BPM</small></div>
           <div class="kpi"><span>${isEn ? 'Acoustic Kit (CC0)' : '原聲鼓組（CC0 實錄）'}</span><strong>${esc(kitLabel)}</strong><small>${isEn ? '25 phase-aligned studio samples' : '25 組相位對齊真實鼓取樣'}</small></div>
-          <div class="kpi"><span>${isEn ? 'Live Controls' : '單手現場切換'}</span><strong>1 · 2 · F · E</strong><small>${isEn ? 'Verse · Chorus · Fill · Outro + Pedal' : '主歌・副歌・過門・尾奏＋踏板'}</small></div>
+          <div class="kpi"><span>${isEn ? 'Live Controls' : '單手現場切換'}</span><strong>1 · 2 · F · E</strong><small>${isEn ? 'Verse · Chorus · Fill · End + Pedal' : '主歌・副歌・過門・收尾＋踏板'}</small></div>
           <div class="kpi"><span>${isEn ? 'Export & Practice' : '練習與匯出'}</span><strong>.MID · .WAV</strong><small>${isEn ? 'Speed Trainer + Pitch-Keep Track' : '漸進練速＋保調匯入原曲'}</small></div>
         </div>
       </section>
@@ -351,7 +354,7 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
         <a href="/">OhWhatIf Studio</a>
         <a href="/nodrummer/?lang=${isEn ? 'en' : 'zh'}">Pocket Drummer (NoDrummer)</a>
         <a href="${isEn ? '/aurora-tonight/' : '/zh/aurora-tonight/'}">${isEn ? 'Nordic Aurora Radar' : '極光即時雷達'}</a>
-        <a href="/llms.txt">/llms.txt</a>
+        <a href="/nodrummer/llms.txt">/nodrummer/llms.txt</a>
       </div>
       <span>© 2026 OhWhatIf · ${isEn ? 'Zero Cookies · 100% Local Audio · Beat This! (MIT) · BeatNet (CC BY 4.0) · VCSL (CC0)' : '零 Cookie · 本地音訊零上傳 · 開源授權取樣'}</span>
     </footer>
@@ -394,18 +397,116 @@ async function run() {
     return;
   }
 
-  // Publish mode: unlock robots.txt & nodrummer/index.html, and extend sitemap-home.xml
+  const isoDate = new Date().toISOString().slice(0, 10);
+
+  // 1. Unlock robots.txt
   const robotsPath = path.join(ROOT, 'robots.txt');
   const robots = fs.readFileSync(robotsPath, 'utf8').replace(/^Disallow:\s*\/nodrummer\/\r?\n/m, '');
   fs.writeFileSync(robotsPath, robots, 'utf8');
 
+  // 2. Ensure nodrummer/index.html is indexable
   const ndHtmlPath = path.join(ROOT, 'nodrummer', 'index.html');
   const ndHtml = fs.readFileSync(ndHtmlPath, 'utf8')
-    .replace(/<meta name="robots" content="noindex,\s*nofollow">/i, '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">\n  <link rel="canonical" href="https://ohwhatif.com/nodrummer/">');
+    .replace(/<meta name="robots" content="noindex,\s*nofollow">/i, '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">');
   fs.writeFileSync(ndHtmlPath, ndHtml, 'utf8');
+
+  // 3. Generate dedicated nodrummer/sitemap.xml (25 URLs with hreflang, independent of 3-hourly Aurora workflow!)
+  const presetBlocks = PRESET_PAGES.flatMap(p => {
+    const enU = `${SITE}/drum-beats/${p.slug}/`;
+    const zhU = `${SITE}/zh/drum-beats/${p.slug}/`;
+    return [
+      `  <url>
+    <loc>${enU}</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="${enU}"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="${zhU}"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${enU}"/>
+    <lastmod>${isoDate}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>`,
+      `  <url>
+    <loc>${zhU}</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="${zhU}"/>
+    <xhtml:link rel="alternate" hreflang="en" href="${enU}"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${enU}"/>
+    <lastmod>${isoDate}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>`
+    ];
+  }).join('\n');
+
+  const nodrummerSitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>${APP_URL}</loc>
+    <lastmod>${isoDate}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+${presetBlocks}
+</urlset>
+`;
+  fs.writeFileSync(path.join(ROOT, 'nodrummer', 'sitemap.xml'), nodrummerSitemap, 'utf8');
+
+  // 4. Register nodrummer/sitemap.xml inside top-level sitemap.xml
+  const sitemapIndexPath = path.join(ROOT, 'sitemap.xml');
+  const sitemapIndex = `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>${SITE}/sitemap-home.xml</loc>
+    <lastmod>${isoDate}</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>${SITE}/nordic-aurora-radar/sitemap.xml</loc>
+    <lastmod>${isoDate}</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>${SITE}/nodrummer/sitemap.xml</loc>
+    <lastmod>${isoDate}</lastmod>
+  </sitemap>
+</sitemapindex>
+`;
+  fs.writeFileSync(sitemapIndexPath, sitemapIndex, 'utf8');
+
+  // 5. Generate dedicated nodrummer/llms.txt for AI Search Engines (GEO)
+  const llmsLines = PRESET_PAGES.map(p =>
+    `- [${p.enH1}](${SITE}/drum-beats/${p.slug}/) / [${p.zhH1}](${SITE}/zh/drum-beats/${p.slug}/)`
+  ).join('\n');
+  const nodrummerLlms = `# Pocket Drummer (NoDrummer｜鼓手沒來)
+
+> Free, 100% browser-local AI live drummer and acoustic drum companion by OhWhatIf. Zero audio upload, zero cookies, no login, works offline as a PWA on phone, tablet, and desktop.
+
+## Live App & Core Capabilities
+
+- **Live App**: [https://ohwhatif.com/nodrummer/](https://ohwhatif.com/nodrummer/)
+- **Local AI Beat Tracking**: Runs ONNX WASM Beat This! (MIT) + BeatNet (CC BY 4.0) + hybrid PBFDAF/Wiener acoustic echo cancellation entirely inside your browser—zero microphone audio or tracks ever leave your device.
+- **27 Musical Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five), and 7/8 (Prog) across Acoustic Folk, Pop/Rock, Jazz/Latin, 808/Hip-Hop, and Zen/Odd-Meter styles.
+- **7 Real CC0 & Studio Drum Kits**: Cajon, Brush, Folk Kit, Dead Tape, 808 Modern, Arena Rock, and Zen Oriental (25 phase-aligned VCSL CC0 acoustic samples).
+- **Beginner-First + Pro Dual Stage**: Defaults to an intuitive 1-2-3-4 living pulse stage (tap 4 beats anywhere on stage to set tempo and auto-start) with a 1-tap toggle to an editable 4-lane 16-step sequencer.
+- **5 Music-Reactive Visual Skins**: Tube Amber, Blue Note, TR-808, Studio VU Emerald, and Velvet Burgundy—auto-morphing with your active kit/groove or user-locked.
+- **Follow Any Song Workflow**: Mobile Background Music Mixing (ambient audio session), imported backing track player with pitch preservation + 1-tap Mute Track, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.
+- **Practice & Studio Tools**: One-hand Verse / Chorus / Fill / End performance controls (plus Bluetooth foot-pedal support), 4-lane mixer, Swing & Room sliders, Speed Trainer, Latency Calibration (Auto-Ping & 8-Tap), 100-song local Setlist, live jam recorder, and GM \`.MID\` / stereo \`.WAV\` export.
+
+## Preset Drum Backing Tracks & Tools (EN / 繁體中文)
+
+${llmsLines}
+
+## Technical & Privacy Notes
+
+- 100% client-side execution; zero audio upload, zero login, zero cookies.
+- Sitemap: [https://ohwhatif.com/nodrummer/sitemap.xml](https://ohwhatif.com/nodrummer/sitemap.xml)
+- Studio Index: [https://ohwhatif.com/llms.txt](https://ohwhatif.com/llms.txt)
+`;
+  fs.writeFileSync(path.join(ROOT, 'nodrummer', 'llms.txt'), nodrummerLlms, 'utf8');
+  console.log('[build-nodrummer-seo] Wrote nodrummer/sitemap.xml (25 URLs), nodrummer/llms.txt, updated sitemap.xml & robots.txt.');
 
   if (pingIndexNow) {
     const urls = [
+      `${SITE}/`,
+      `${SITE}/llms.txt`,
+      `${SITE}/nodrummer/llms.txt`,
       APP_URL,
       ...PRESET_PAGES.flatMap(p => [`${SITE}/drum-beats/${p.slug}/`, `${SITE}/zh/drum-beats/${p.slug}/`])
     ];

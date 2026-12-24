@@ -38,7 +38,7 @@
       notePromptLive: "零下十度那一晚發生了什麼",
       auroraOrigin:
         "在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。",
-      upcomingSectionLabel: "正在上發條的四個點子",
+      upcomingSectionLabel: "正在上發條的三個點子",
       upcomingSectionHint: "點開每一張卡片，讀讀背後的起心動念",
       statusProgress: "整理中",
       statusProto: "原型設計中",
@@ -59,17 +59,31 @@
       psychOrigin:
         "現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？",
       musicTitle: "音樂 · Pocket Drummer",
-      musicSummary: "手邊沒譜也沒鼓手時，替你的彈唱本地抓拍並配出合拍鼓點。",
+      musicSummary: "手邊沒譜也沒鼓手時，100% 本地 AI 聽歌抓拍並配出 27 種原聲鼓點與 5 套音樂動態皮膚。",
+      musicCta: "開啟鼓手",
+      drumBpm: "聽歌測 BPM",
+      drumCajon: "木箱鼓吉他伴奏",
+      drum54: "5/4 五拍爵士",
+      drumMoreToggle: "更多 9 種免費鼓點",
+      drum78: "7/8 前衛奇數拍",
+      drum68: "6/8 抒情慢歌",
+      drum34: "3/4 民謠圓舞曲",
+      drumBossa: "Bossa Nova",
+      drumSwing: "爵士輕刷 Swing",
+      drumFunk: "City Pop / Funk",
+      drumLofi: "Lo-Fi Boom-Bap",
+      drumReggae: "雷鬼 One-Drop",
+      drumJrock: "日搖 J-Rock",
       musicOrigin:
-        "自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。目前正在實測 100% 瀏覽器本地端抓拍、消回音與 7 大原聲鼓組（木箱鼓、輕刷鼓等），微調完成就會公開上線。",
+        "自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。現在直接打開手機、平板或電腦就能用——100% 瀏覽器本地端 AI 抓拍、消回音跟拍、7 大原聲鼓組與 5 套隨音樂變換的視覺皮膚，免登入、零上傳。",
       gameTitle: "小遊戲",
       gameSummary: "三分鐘就能開一局的網頁小遊戲，沒教學也能直接上手。",
       gameOrigin:
         "現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。",
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 僅匿名計次，不追蹤個人",
-      pageTitle: "OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具",
+      pageTitle: "OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具",
       metaDescription:
-        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達，音樂工具 Pocket Drummer 內測中，以及生活成分表、心理與關係與小遊戲。"
+        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達與 Pocket Drummer 本地 AI 聽歌配鼓伴奏機，持續醞釀生活成分表、心理與關係與小遊戲。"
     },
     en: {
       skipLink: "Skip to main content",
@@ -100,7 +114,7 @@
       notePromptLive: "The -10°C night behind this",
       auroraOrigin:
         "Standing outside in -10°C Nordic wind with five weather tabs open, still guessing whether to head out. Turned out clear skies matter far more than the Kp number, so I built one calm page to answer the only question that counts: should I step outside tonight?",
-      upcomingSectionLabel: "Four more winding up",
+      upcomingSectionLabel: "Three more winding up",
       upcomingSectionHint: "Open any card to read the thought behind it",
       statusProgress: "In Progress",
       statusProto: "Prototyping",
@@ -123,18 +137,32 @@
         "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite: stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
       musicTitle: "Music · Pocket Drummer",
       musicSummary:
-        "When there's no sheet music and no drummer, local beat tracking matches a groove to your playing.",
+        "When there's no sheet music and no drummer, 100% browser-local AI beat tracking matches 27 acoustic grooves and 5 live visual skins to your playing.",
+      musicCta: "Open Drummer",
+      drumBpm: "Mic BPM Detector",
+      drumCajon: "Cajon for Guitar",
+      drum54: "5/4 Jazz Loop",
+      drumMoreToggle: "9 More Free Presets",
+      drum78: "7/8 Odd-Meter",
+      drum68: "6/8 Acoustic Ballad",
+      drum34: "3/4 Folk Waltz",
+      drumBossa: "Bossa Nova",
+      drumSwing: "Jazz Brush Swing",
+      drumFunk: "City Pop / Funk",
+      drumLofi: "Lo-Fi Boom-Bap",
+      drumReggae: "Reggae One-Drop",
+      drumJrock: "Fast J-Rock / Punk",
       musicOrigin:
-        "When you're playing and singing without sheet music, a bare metronome feels stiff, and digging through hundreds of drum presets breaks the mood. Currently in private beta tuning 100% browser-local beat tracking, echo cancellation, and 7 acoustic kits (Cajon, Brush, Folk) before public launch.",
+        "When you're playing and singing without sheet music, a bare metronome feels stiff, and digging through hundreds of drum presets breaks the mood. Open Pocket Drummer on phone, tablet, or desktop for 100% browser-local AI beat tracking, echo cancellation, 7 CC0 acoustic kits, and 5 music-reactive visual skins — zero login, zero uploads.",
       gameTitle: "Mini-Games",
       gameSummary:
         "Three-minute browser games you can figure out in ten seconds.",
       gameOrigin:
         "Too many modern games nag with streaks and pop-ups until playing feels like a chore. What if a tiny browser game asked for nothing? No login, no ads, three minutes while coffee brews, and you close the tab feeling lighter.",
       footerNote: "© 2026 OhWhatIf · Zero cookies · Cookieless aggregate counts only",
-      pageTitle: "OhWhatIf — Nordic Aurora Radar & Quiet Zero-Cookie Web Tools",
+      pageTitle: "OhWhatIf — Nordic Aurora Radar, Pocket Drummer & Quiet Web Tools",
       metaDescription:
-        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar. In private beta: Pocket Drummer. In progress: Life Ingredients, Psychology & Relations, and Mini-Games."
+        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar and Pocket Drummer (local AI live drummer). In progress: Life Ingredients, Psychology & Relations, and Mini-Games."
     }
   };
 
@@ -348,6 +376,20 @@
         spotLinks[sIdx].setAttribute(
           "href",
           (currentLang === "en" ? "/aurora-tonight/" : "/zh/aurora-tonight/") + slug + "/"
+        );
+      }
+    }
+    var drummerLink = document.getElementById("link-pocket-drummer");
+    if (drummerLink) {
+      drummerLink.setAttribute("href", currentLang === "en" ? "/nodrummer/?lang=en" : "/nodrummer/");
+    }
+    var drumLinks = document.querySelectorAll("[data-drum-slug]");
+    for (var dIdx = 0; dIdx < drumLinks.length; dIdx += 1) {
+      var dSlug = drumLinks[dIdx].getAttribute("data-drum-slug");
+      if (dSlug) {
+        drumLinks[dIdx].setAttribute(
+          "href",
+          (currentLang === "en" ? "/drum-beats/" : "/zh/drum-beats/") + dSlug + "/"
         );
       }
     }

@@ -5,43 +5,96 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self'; child-src 'self';"
+    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://ohwhatif.goatcounter.com; connect-src 'self' blob:; media-src 'self' blob:; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self'; child-src 'self';"
   >
   <meta name="referrer" content="no-referrer">
-  <meta name="robots" content="noindex, nofollow">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <title>Pocket Drummer (NoDrummer)｜免費本地 AI 聽歌配鼓｜OhWhatIf</title>
   <meta
     name="description"
-    content="Pocket Drummer (NoDrummer / 鼓手沒來)：對著麥克風彈唱或播一段音樂，本地端 AI 自動抓拍並配出 7 大原聲鼓組與 27 種曲風（含 5/4、7/8）。純瀏覽器本地運算，零上傳、免登入。"
+    content="Pocket Drummer (NoDrummer / 鼓手沒來)：對著麥克風彈唱或播一段音樂，本地端 AI 自動抓拍並配出 7 大原聲鼓組與 27 種曲風（含 5/4、7/8），5 套隨音樂切換的動態視覺皮膚。純瀏覽器本地運算，零上傳、免登入。"
   >
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0c0b0a">
-  <link rel="manifest" href="./manifest.webmanifest?v=33.0">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=33.0">
-  <link rel="apple-touch-icon" href="./icon-192.png?v=33.0">
-  <link rel="stylesheet" href="./styles.css?v=33.0">
-  <script src="./storage-share.js?v=33.0" defer></script>
-  <script src="./grooves.js?v=33.0" defer></script>
-  <script src="./i18n.js?v=33.0" defer></script>
+  <link rel="canonical" href="https://ohwhatif.com/nodrummer/">
+  <link rel="manifest" href="./manifest.webmanifest?v=34.0">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=34.0">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=34.0">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OhWhatIf">
+  <meta property="og:title" content="Pocket Drummer (NoDrummer)｜免費本地 AI 聽歌配鼓">
+  <meta property="og:description" content="彈吉他、哼唱或放歌，100% 瀏覽器本地端 AI 即時抓拍配鼓。27 曲風（含 5/4、7/8）、7 大 CC0 真實鼓組、5 套隨音樂變換皮膚，免登入零上傳。">
+  <meta property="og:url" content="https://ohwhatif.com/nodrummer/">
+  <meta property="og:image" content="https://ohwhatif.com/nodrummer/og-image.png?v=34.0">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Pocket Drummer — Free local AI live drummer with 27 grooves and 5 music-reactive visual themes">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Pocket Drummer (NoDrummer)｜Free Local AI Live Drummer">
+  <meta name="twitter:description" content="Play guitar, sing, or follow any track. 27 acoustic grooves, 7 CC0 drum kits, 5 live visual skins — 100% browser-local, zero upload.">
+  <meta name="twitter:image" content="https://ohwhatif.com/nodrummer/og-image.png?v=34.0">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": "https://ohwhatif.com/nodrummer/#app",
+        "name": "Pocket Drummer (NoDrummer)",
+        "alternateName": ["NoDrummer", "鼓手沒來", "Pocket Drummer"],
+        "url": "https://ohwhatif.com/nodrummer/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Web, iOS, iPadOS, Android, macOS, Windows (PWA)",
+        "isAccessibleForFree": true,
+        "inLanguage": ["zh-Hant", "en"],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "image": "https://ohwhatif.com/nodrummer/og-image.png?v=34.0",
+        "description": "100% browser-local AI live drummer and acoustic drum companion with microphone beat tracking (Beat This! ONNX + BeatNet + acoustic echo cancellation), 27 grooves including 3/4, 6/8, 5/4, and 7/8, 7 CC0 acoustic/electronic kits, 5 music-reactive skins, backing track sync, and MIDI/WAV export."
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does Pocket Drummer upload my microphone audio or songs to a server?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. All beat tracking (ONNX WASM Beat This! and BeatNet), echo cancellation, drum synthesis, and audio file decoding run 100% locally in your browser with zero uploads, zero cookies, and no login." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can Pocket Drummer follow music already playing and keep drumming after the music stops?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Background Music Mixing keeps mobile playback active alongside phone music, imported backing tracks include a 1-tap Mute Track toggle, and Desktop Chromium supports direct Tab Audio follow so drums keep rolling even if you pause the song." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <link rel="stylesheet" href="./styles.css?v=34.0">
+  <script src="./storage-share.js?v=34.0" defer></script>
+  <script src="./grooves.js?v=34.0" defer></script>
+  <script src="./i18n.js?v=34.0" defer></script>
   <script src="./vendor/ort.wasm.min.js" defer></script>
-  <script src="./neural-beatthis.js?v=33.0" defer></script>
-  <script src="./neural-beatnet.js?v=33.0" defer></script>
-  <script src="./analyzer-dsp.js?v=33.0" defer></script>
-  <script src="./analyzer-style.js?v=33.0" defer></script>
-  <script src="./analyzer-viterbi.js?v=33.0" defer></script>
-  <script src="./audio-analyzer.js?v=33.0" defer></script>
-  <script src="./drum-samples.js?v=33.0" defer></script>
-  <script src="./drum-engine.js?v=33.0" defer></script>
-  <script src="./sync-aec.js?v=33.0" defer></script>
-  <script src="./live-sync.js?v=33.0" defer></script>
-  <script src="./sync-bridge.js?v=33.0" defer></script>
-  <script src="./calibrator.js?v=33.0" defer></script>
-  <script src="./stage-view.js?v=33.0" defer></script>
-  <script src="./backing-track.js?v=33.0" defer></script>
-  <script src="./setlist.js?v=33.0" defer></script>
-  <script src="./recorder-export.js?v=33.0" defer></script>
-  <script src="./studio-console.js?v=33.0" defer></script>
-  <script src="./app.js?v=33.0" defer></script>
+  <script src="./neural-beatthis.js?v=34.0" defer></script>
+  <script src="./neural-beatnet.js?v=34.0" defer></script>
+  <script src="./analyzer-dsp.js?v=34.0" defer></script>
+  <script src="./analyzer-style.js?v=34.0" defer></script>
+  <script src="./analyzer-viterbi.js?v=34.0" defer></script>
+  <script src="./audio-analyzer.js?v=34.0" defer></script>
+  <script src="./drum-samples.js?v=34.0" defer></script>
+  <script src="./drum-engine.js?v=34.0" defer></script>
+  <script src="./sync-aec.js?v=34.0" defer></script>
+  <script src="./live-sync.js?v=34.0" defer></script>
+  <script src="./sync-bridge.js?v=34.0" defer></script>
+  <script src="./calibrator.js?v=34.0" defer></script>
+  <script src="./stage-view.js?v=34.0" defer></script>
+  <script src="./backing-track.js?v=34.0" defer></script>
+  <script src="./setlist.js?v=34.0" defer></script>
+  <script src="./recorder-export.js?v=34.0" defer></script>
+  <script src="./studio-console.js?v=34.0" defer></script>
+  <script src="./app.js?v=34.0" defer></script>
 </head>
 <body data-theme-kit="cajon" data-visual-theme="amber" data-theme-mode="auto" data-stage-view="feel" data-app-tab="play" data-groove-sub="recommended" data-inspector-tab="grooves">
 
@@ -55,7 +108,7 @@
           <span class="theme-quick-label" id="theme-quick-label">隨音樂</span>
         </button>
         <div class="desktop-brand">
-          <img class="brand-icon" src="./favicon.svg?v=33.0" alt="" width="26" height="26">
+          <img class="brand-icon" src="./favicon.svg?v=34.0" alt="" width="26" height="26">
           <span class="brand-name">Pocket Drummer</span>
         </div>
       </div>
@@ -876,5 +929,6 @@
       <span class="tab-lbl" data-i18n="tabStudio">控台</span>
     </button>
   </nav>
+  <img class="gc-pixel" src="https://ohwhatif.goatcounter.com/count?p=/nodrummer/&amp;t=PocketDrummer" alt="" width="1" height="1" referrerpolicy="no-referrer">
 </body>
 </html>

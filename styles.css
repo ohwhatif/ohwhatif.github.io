@@ -391,6 +391,12 @@ body.is-cloud-hover {
   color: var(--ink-faint);
 }
 
+.featured-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
 /* Featured Live Cloud — Soft Cumulus Mist Card + F2 Cruising Cloud Badge */
 .featured-cloud {
   position: relative;
@@ -413,6 +419,13 @@ body.is-cloud-hover {
   transition:
     box-shadow 420ms var(--ease-calm),
     transform 380ms var(--ease-calm);
+}
+
+.featured-cloud-music {
+  background:
+    radial-gradient(ellipse 64% 58% at 18% -6%, rgba(236, 244, 255, 0.13), transparent 66%),
+    radial-gradient(ellipse 56% 52% at 86% 6%, rgba(240, 150, 48, 0.12), transparent 64%),
+    radial-gradient(ellipse 88% 82% at 50% 48%, rgba(22, 27, 44, 0.82) 0%, rgba(14, 18, 30, 0.60) 100%);
 }
 
 /* Soft backlit cumulus top-crown mist veil (replaces hard 1px hairline) */
@@ -455,6 +468,17 @@ body.is-cloud-hover {
     inset 0 -22px 36px -22px rgba(128, 178, 228, 0.19),
     inset 22px 0 34px -22px rgba(214, 234, 255, 0.17),
     inset -22px 0 34px -22px rgba(140, 232, 218, 0.18);
+}
+
+.featured-cloud-music:hover {
+  box-shadow:
+    0 28px 68px -10px rgba(3, 6, 14, 0.64),
+    0 0 48px -2px rgba(240, 150, 48, 0.16),
+    0 0 20px -1px rgba(224, 242, 255, 0.11),
+    inset 0 24px 36px -17px rgba(246, 251, 255, 0.28),
+    inset 0 -22px 36px -22px rgba(128, 178, 228, 0.19),
+    inset 22px 0 34px -22px rgba(214, 234, 255, 0.17),
+    inset -22px 0 34px -22px rgba(240, 150, 48, 0.18);
 }
 
 /* Top-right H1 micro Wind-Up Cloud + F1 3D double-helix wake canvas */
@@ -502,6 +526,10 @@ body.is-cloud-hover {
   color: var(--c-aurora);
 }
 
+.status-row-music {
+  color: #f4b35e;
+}
+
 @keyframes calmPulse {
   0%, 100% {
     opacity: 0.85;
@@ -519,6 +547,11 @@ body.is-cloud-hover {
   border-radius: 50%;
   background: var(--c-aurora);
   animation: calmPulse 3.6s ease-in-out infinite;
+}
+
+.live-dot-music {
+  background: #f09630;
+  box-shadow: 0 0 12px rgba(240, 150, 48, 0.78);
 }
 
 .featured-title {
@@ -565,6 +598,17 @@ body.is-cloud-hover {
   box-shadow: 0 8px 24px rgba(58, 214, 190, 0.16);
 }
 
+.featured-cta-music {
+  border-color: rgba(240, 150, 48, 0.44);
+  background: rgba(240, 150, 48, 0.14);
+}
+
+.featured-cta-music:hover {
+  background: rgba(240, 150, 48, 0.24);
+  border-color: rgba(240, 150, 48, 0.72);
+  box-shadow: 0 8px 24px rgba(240, 150, 48, 0.20);
+}
+
 .featured-cta:active {
   transform: translateY(0) scale(0.975);
 }
@@ -604,6 +648,16 @@ body.is-cloud-hover {
 .spot-pill-verify {
   border-color: rgba(58, 214, 190, 0.24);
   color: rgba(154, 236, 223, 0.9);
+}
+
+.spot-pill-music {
+  border-color: rgba(240, 150, 48, 0.28);
+  color: rgba(247, 196, 128, 0.94);
+}
+
+.spot-pill-music:hover {
+  border-color: rgba(240, 150, 48, 0.56);
+  background: rgba(240, 150, 48, 0.16);
 }
 
 .spot-more {
@@ -776,11 +830,11 @@ body.is-cloud-hover {
 }
 
 /* ============================================================
-   4 Upcoming Sky Clouds Grid
+   3 Upcoming Sky Clouds Grid
    ============================================================ */
 .cloud-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
   align-items: start;
 }
@@ -1120,6 +1174,12 @@ body.is-cloud-hover {
   }
 }
 
+@media (max-width: 900px) {
+  .cloud-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 780px) {
   .featured-main {
     grid-template-columns: 1fr;
@@ -1128,10 +1188,6 @@ body.is-cloud-hover {
 
   .featured-cta {
     justify-self: start;
-  }
-
-  .cloud-grid {
-    grid-template-columns: 1fr;
   }
 }
 

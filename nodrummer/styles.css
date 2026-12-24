@@ -2083,8 +2083,11 @@ input[type="range"]:disabled { opacity: 0.36; cursor: not-allowed; }
   height: 58px;
   padding: 6px 8px 6px 14px;
   border-radius: 16px;
-  background: var(--surface);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.52);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2117,8 +2120,8 @@ input[type="range"]:disabled { opacity: 0.36; cursor: not-allowed; }
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: var(--play-bg);
-  color: var(--play-ink);
+  background: var(--accent);
+  color: var(--accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2126,7 +2129,7 @@ input[type="range"]:disabled { opacity: 0.36; cursor: not-allowed; }
 }
 
 .mini-play-btn .ico-stop { display: none; }
-body.is-playing .mini-play-btn { background: var(--accent); color: var(--accent-ink); }
+body.is-playing .mini-play-btn { background: var(--play-bg); color: var(--play-ink); }
 body.is-playing .mini-play-btn .ico-play { display: none; }
 body.is-playing .mini-play-btn .ico-stop { display: block; }
 
@@ -2169,13 +2172,254 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
 }
 
 /* ============================================================================
- * 10. DESKTOP 2-COLUMN 1P STUDIO WORKSTATION (>= 1024px)
+ * 10. COMPACT PHONES (iPhone SE 375x667 / Compact Android 360x667)
+ * ============================================================================ */
+@media (max-width: 767px) and (max-height: 730px) {
+  :root {
+    --header-h: 56px;
+    --tabbar-h: 58px;
+  }
+
+  .play-panel {
+    gap: 10px;
+  }
+
+  .wave-canvas {
+    height: 152px;
+  }
+
+  .tempo-hero {
+    padding: 0 4px;
+  }
+
+  .tempo-circle {
+    width: 46px;
+    height: 46px;
+  }
+
+  .bpm-readout {
+    min-height: 54px;
+  }
+
+  .bpm-num {
+    font-size: 3.45rem;
+  }
+
+  .btn-listen-hero,
+  .btn-play {
+    min-height: 48px;
+    font-size: 0.94rem;
+  }
+
+  .live-act-btn {
+    min-height: 46px;
+  }
+
+  .status-line {
+    font-size: 0.72rem;
+  }
+}
+
+/* ============================================================================
+ * 11. PHONE LANDSCAPE (Horizontal Music-Stand Hardware Mode)
+ * ============================================================================ */
+@media (min-width: 580px) and (max-width: 1023px) and (max-height: 500px) {
+  :root {
+    --header-h: 50px;
+    --tabbar-h: 52px;
+  }
+
+  .app-shell {
+    padding: 6px 18px 8px;
+  }
+
+  .play-panel {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 8px 16px;
+    align-items: center;
+  }
+
+  .stage-viewport {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+    align-self: stretch;
+    justify-content: space-between;
+  }
+
+  .wave-canvas {
+    height: 196px;
+  }
+
+  .tempo-hero,
+  .transport-hero-row,
+  .perf-bar,
+  .play-quick-strip,
+  .status-strip,
+  .abstain-card {
+    grid-column: 2;
+  }
+
+  .tempo-hero {
+    padding: 0;
+  }
+
+  .bpm-readout {
+    min-height: 48px;
+  }
+
+  .bpm-num {
+    font-size: 2.9rem;
+  }
+
+  .btn-listen-hero,
+  .btn-play {
+    min-height: 44px;
+    font-size: 0.88rem;
+  }
+
+  .live-act-btn {
+    min-height: 44px;
+  }
+}
+
+/* ============================================================================
+ * 12. TABLET PORTRAIT (iPad / iPad Air / Surface Portrait: 700px–1023px)
+ * ============================================================================ */
+@media (min-width: 700px) and (max-width: 1023px) and (min-height: 501px) {
+  body {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body[data-app-tab="grooves"],
+  body[data-app-tab="studio"] {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .header-inner {
+    max-width: 720px;
+    padding: 0 24px;
+  }
+
+  .groove-title-row {
+    max-width: 340px;
+  }
+
+  .groove-title-name {
+    font-size: 1.12rem;
+  }
+
+  .app-shell {
+    max-width: 680px;
+    padding: 16px 24px 20px;
+  }
+
+  .play-panel {
+    gap: 22px;
+  }
+
+  .wave-canvas {
+    height: 244px;
+  }
+
+  .tempo-hero {
+    padding: 6px 24px;
+  }
+
+  .tempo-circle {
+    width: 56px;
+    height: 56px;
+  }
+
+  .bpm-readout {
+    min-height: 82px;
+  }
+
+  .bpm-num {
+    font-size: 5.0rem;
+  }
+
+  .btn-listen-hero,
+  .btn-play {
+    min-height: 58px;
+    font-size: 1.06rem;
+  }
+
+  .live-pad {
+    min-height: 48px;
+    font-size: 0.94rem;
+  }
+
+  .live-act-btn {
+    min-height: 54px;
+    font-size: 0.94rem;
+  }
+
+  .quick-pill {
+    min-height: 46px;
+    font-size: 0.84rem;
+  }
+
+  .kit-rail,
+  .crate-filters {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding: 0;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .crate-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .sheet-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .action-sheet {
+    border-radius: 24px;
+    max-width: 500px;
+    padding: 18px 22px 22px;
+  }
+
+  .sheet-handle {
+    display: none;
+  }
+
+  /* iPadOS 18 Floating Frosted Glass Tab Dock */
+  .tabbar {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(460px, calc(100% - 48px));
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    min-height: 60px;
+    padding: 6px 10px;
+    border-radius: 22px;
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48);
+  }
+
+  .mini-player {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(460px, calc(100% - 48px));
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ============================================================================
+ * 13. TABLET LANDSCAPE & DESKTOP 2-COLUMN 1P STUDIO WORKSTATION (>= 1024px)
  * ============================================================================ */
 @media (min-width: 1024px) {
   body,
   body[data-app-tab="grooves"],
   body[data-app-tab="studio"] {
-    padding-bottom: 18px;
+    padding-bottom: 14px;
   }
 
   .header-inner {
@@ -2207,30 +2451,53 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--ink-muted);
+    white-space: nowrap;
   }
 
+  /* Touch-friendly 32x32 hit targets wrapping crisp 14x14 color swatches */
   .desktop-theme-dots {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
+    gap: 2px;
+    padding: 3px 6px;
     border-radius: var(--r-pill);
     background: var(--surface);
   }
 
   .t-dot {
-    width: 16px;
-    height: 16px;
-    opacity: 0.65;
+    position: relative;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: transparent !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+  }
+
+  .t-dot::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    opacity: 0.68;
     transition: transform 140ms var(--ease), opacity 140ms var(--ease), box-shadow 140ms var(--ease);
   }
 
-  .t-dot:hover {
+  .t-dot.t-dot-auto::after     { background: conic-gradient(from 0deg, #f09630, #e5b354, #30dc98, #4a90ff, #ff5722, #f09630); }
+  .t-dot.t-dot-amber::after    { background: #f09630; }
+  .t-dot.t-dot-bluenote::after { background: linear-gradient(135deg, #4a90ff 45%, #e5b354 55%); }
+  .t-dot.t-dot-808::after      { background: linear-gradient(135deg, #ff5722 50%, #ffb300 50%); }
+  .t-dot.t-dot-emerald::after  { background: #30dc98; }
+  .t-dot.t-dot-burgundy::after { background: linear-gradient(135deg, #ee634b 50%, #f7efe2 50%); }
+
+  .t-dot:hover::after {
     opacity: 1;
-    transform: scale(1.15);
+    transform: scale(1.16);
   }
 
-  .t-dot.is-active {
+  .t-dot.is-active::after {
     opacity: 1;
     box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink);
   }
@@ -2270,17 +2537,17 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
 
   .app-main {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(370px, 0.95fr);
+    grid-template-columns: minmax(0, 1.22fr) minmax(360px, 0.94fr);
     gap: 24px;
     align-items: start;
   }
 
   .play-panel {
-    gap: 20px;
+    gap: 18px;
   }
 
   .wave-canvas {
-    height: 236px;
+    height: 232px;
   }
 
   .tempo-hero {
@@ -2293,8 +2560,8 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
 
   .app-inspector {
     position: sticky;
-    top: calc(var(--header-h) + 16px);
-    max-height: calc(100vh - var(--header-h) - 56px);
+    top: calc(var(--header-h) + 14px);
+    max-height: calc(100vh - var(--header-h) - 66px);
     background: var(--stage-bg);
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
@@ -2368,8 +2635,8 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px 16px;
-    margin-top: 18px;
-    padding-top: 12px;
+    margin-top: 16px;
+    padding-top: 10px;
     border-top: 1px solid var(--line);
     font-size: 0.72rem;
     color: var(--ink-faint);
@@ -2381,7 +2648,124 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
   }
 }
 
+/* iPad Landscape Header Breathing Room (1024px–1180px) */
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .header-inner {
+    padding: 0 18px;
+  }
+
+  .brand-name {
+    font-size: 0.86rem;
+  }
+
+  .groove-title-row {
+    max-width: 220px;
+  }
+
+  .app-shell {
+    padding: 12px 18px 10px;
+  }
+
+  .app-main {
+    grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.92fr);
+    gap: 18px;
+  }
+}
+
+/* Single-Screen Zero-Scroll Fit on iPad Landscape (1024x768) & MacBook (1280x800) */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .app-shell {
+    padding-top: 10px;
+    padding-bottom: 8px;
+  }
+
+  .play-panel {
+    gap: 13px;
+  }
+
+  .wave-canvas {
+    height: 192px;
+  }
+
+  .tempo-hero {
+    padding: 0 20px;
+  }
+
+  .bpm-readout {
+    min-height: 60px;
+  }
+
+  .bpm-num {
+    font-size: 4.2rem;
+  }
+
+  .btn-listen-hero,
+  .btn-play {
+    min-height: 50px;
+  }
+
+  .live-act-btn {
+    min-height: 46px;
+  }
+
+  .app-inspector {
+    top: calc(var(--header-h) + 10px);
+    max-height: calc(100vh - var(--header-h) - 62px);
+  }
+
+  .desktop-foot {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+}
+
+/* Wide Desktop Cinema Workstation (>= 1360px & tall viewport) */
+@media (min-width: 1360px) and (min-height: 821px) {
+  .header-inner,
+  .app-shell {
+    max-width: 1320px;
+  }
+
+  .app-main {
+    grid-template-columns: minmax(0, 1.24fr) minmax(400px, 0.94fr);
+    gap: 32px;
+  }
+
+  .play-panel {
+    gap: 22px;
+  }
+
+  .wave-canvas {
+    height: 260px;
+  }
+
+  .bpm-num {
+    font-size: 5.2rem;
+  }
+
+  .tempo-circle {
+    width: 56px;
+    height: 56px;
+  }
+
+  .btn-listen-hero,
+  .btn-play {
+    min-height: 58px;
+    font-size: 1.04rem;
+  }
+}
+
 .is-abstained {
   opacity: 0.48;
   transition: opacity 220ms var(--ease);
+}
+
+.gc-pixel {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  right: 0;
+  bottom: 0;
 }

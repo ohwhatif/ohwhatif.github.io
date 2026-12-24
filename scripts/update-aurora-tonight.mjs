@@ -1099,6 +1099,10 @@ ${citySitemapBlocks}
     <loc>${RADAR_BASE}/sitemap.xml</loc>
     <lastmod>${isoDate}</lastmod>
   </sitemap>
+  <sitemap>
+    <loc>${SITE}/nodrummer/sitemap.xml</loc>
+    <lastmod>${isoDate}</lastmod>
+  </sitemap>
 </sitemapindex>
 `;
   fs.writeFileSync(path.join(ROOT, 'sitemap-home.xml'), sitemapHome, 'utf8');

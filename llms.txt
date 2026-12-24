@@ -5,6 +5,8 @@
 ## Live Projects & Real-Time Feeds
 
 - [Nordic Aurora Radar｜極光即時雷達](https://ohwhatif.com/nordic-aurora-radar/): Free, open-source real-time aurora forecast radar (PWA) combining MET Norway (Yr.no) 2.5 km layered clouds, 14 NOAA SWPC live solar wind feeds, live airport METAR laser ceilometers, NASA JPL DE441-verified astronomy, and a 360° clear-sky driving radar.
+- [Pocket Drummer (NoDrummer)｜免費本地 AI 聽歌配鼓](https://ohwhatif.com/nodrummer/): Free, 100% browser-local AI live drummer and acoustic drum companion (PWA for phone, tablet, and desktop) with Beat This! ONNX + BeatNet beat tracking, acoustic echo cancellation, 27 grooves (including 3/4, 6/8, 5/4, 7/8), 7 CC0 drum kits, 5 music-reactive visual skins, background music mixing, backing track sync, and GM `.MID`/`.WAV` export. Zero audio upload.
+- [Pocket Drummer LLM Reference (`nodrummer/llms.txt`)](https://ohwhatif.com/nodrummer/llms.txt): Complete Pocket Drummer technical and drum-preset reference for AI search engines.
 - [Aurora Forecast Tonight — Live 15-City Ranking (EN)](https://ohwhatif.com/aurora-tonight/): Auto-updated every 3 hours with live NOAA Kp, solar wind Bz, layered cloud cover, and ranked best viewing cities tonight.
 - [今晚極光預報即時總覽 — 15 城晴空與 Kp 排行 (繁體中文)](https://ohwhatif.com/zh/aurora-tonight/): 每 3 小時自動更新的全球 15 座極光熱點即時排行與晴空結論。
 - [Live Plain-Text Aurora Briefing (`llms-live.txt`)](https://ohwhatif.com/llms-live.txt): Auto-refreshed 3-hourly LLM-ready aurora forecast snapshot and 15-city ranking.
@@ -13,6 +15,21 @@
 - [2026 北歐與冰島極光預報攻略與免費 App 評比 (繁體中文)](https://ohwhatif.com/zh/aurora-guide/): Kp 指數、分層雲量、太陽風 Bz 判讀與免費極光預報工具評比。
 - [Daily Independent Instrument Verification｜每日獨立儀器自動驗證成績單](https://ohwhatif.com/nordic-aurora-radar/verification/): Transparent daily automated 30-day accuracy audit against Arctic weather station ceilometers and GFZ geomagnetic records.
 - [Nordic Aurora Radar Complete LLM Reference (`llms-full.txt`)](https://ohwhatif.com/nordic-aurora-radar/llms-full.txt): Detailed technical and destination reference for AI search engines.
+
+## Free Acoustic Drum Presets & Local BPM Tools (Pocket Drummer)
+
+- [Online Microphone BPM Detector & Local AI Beat Tracker](https://ohwhatif.com/drum-beats/bpm-detector/) / [線上麥克風測 BPM](https://ohwhatif.com/zh/drum-beats/bpm-detector/)
+- [Cajon Drum Machine for Acoustic Guitar](https://ohwhatif.com/drum-beats/cajon-acoustic-guitar/) / [木箱鼓吉他彈唱伴奏](https://ohwhatif.com/zh/drum-beats/cajon-acoustic-guitar/)
+- [5/4 Jazz Brush Drum Loop](https://ohwhatif.com/drum-beats/5-4-jazz-drum-loop/) / [5/4 五四拍爵士輕刷鼓](https://ohwhatif.com/zh/drum-beats/5-4-jazz-drum-loop/)
+- [7/8 Odd-Meter Prog Drum Backing Track](https://ohwhatif.com/drum-beats/7-8-prog-drum-beat/) / [7/8 七八拍奇數拍練習](https://ohwhatif.com/zh/drum-beats/7-8-prog-drum-beat/)
+- [6/8 Acoustic Ballad Drum Beat](https://ohwhatif.com/drum-beats/6-8-ballad-drum-beat/) / [6/8 抒情慢歌鼓點](https://ohwhatif.com/zh/drum-beats/6-8-ballad-drum-beat/)
+- [3/4 Acoustic Waltz Drum Loop](https://ohwhatif.com/drum-beats/3-4-waltz-drum-beat/) / [3/4 民謠圓舞曲鼓點](https://ohwhatif.com/zh/drum-beats/3-4-waltz-drum-beat/)
+- [Bossa Nova Acoustic Drum Backing Track](https://ohwhatif.com/drum-beats/bossa-nova-drum-loop/) / [Bossa Nova 原聲鼓伴奏](https://ohwhatif.com/zh/drum-beats/bossa-nova-drum-loop/)
+- [Jazz Ride & Brush Swing Backing Track](https://ohwhatif.com/drum-beats/jazz-brush-swing/) / [爵士 Swing 搖擺輕刷鼓](https://ohwhatif.com/zh/drum-beats/jazz-brush-swing/)
+- [City Pop & 16-Beat Funk Drum Loop](https://ohwhatif.com/drum-beats/city-pop-funk-drum-loop/) / [City Pop / Funk 鼓點](https://ohwhatif.com/zh/drum-beats/city-pop-funk-drum-loop/)
+- [Lo-Fi Boom-Bap Dead-Tape Drum Machine](https://ohwhatif.com/drum-beats/lofi-boombap-drum-machine/) / [Lo-Fi 茶巾鼓機](https://ohwhatif.com/zh/drum-beats/lofi-boombap-drum-machine/)
+- [Reggae One-Drop Drum Backing Track](https://ohwhatif.com/drum-beats/reggae-one-drop-beat/) / [雷鬼 One-Drop 伴奏](https://ohwhatif.com/zh/drum-beats/reggae-one-drop-beat/)
+- [Fast J-Rock & Punk Drum Backing Track](https://ohwhatif.com/drum-beats/jrock-punk-drum-track/) / [日搖 J-Rock 高速鼓點](https://ohwhatif.com/zh/drum-beats/jrock-punk-drum-track/)
 
 ## Live Aurora Forecast Destination Guides
 
@@ -32,9 +49,8 @@
 - [Banff, Canada｜班夫極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/banff/)
 - [Queenstown, New Zealand｜皇后鎮南極光即時預報](https://ohwhatif.com/nordic-aurora-radar/spots/queenstown/)
 
-## Works in Private Beta & Development
+## Works in Development
 
-- **音樂 / Music — Pocket Drummer (NoDrummer)** *(Private Beta — currently unlisted)*: 100% browser-local AI beat tracker (Beat This! ONNX + BeatNet + self-echo cancellation) and acoustic drum companion with 7 CC0 kits and 27 grooves (including 5/4 and 7/8). Zero audio upload.
 - **生活成分表 / Life Ingredients** *(In Progress)*: Interactive 90-second reads looking up the public fine print and datasets behind everyday life—ad-free and login-free.
 - **心理與關係 / Psychology & Relations** *(Prototyping)*: Non-medical, zero-log 30-second interactive tools for turning an unseen inner or shared state into something tangible—then sending you back to real life.
 - **小遊戲 / Mini-Games** *(Brewing)*: Three-minute browser games with no logins, no streaks, and no ads.
@@ -42,10 +58,12 @@
 ## Site Index & Machine-Readable Files
 
 - [Studio Home](https://ohwhatif.com/): Bilingual (Traditional Chinese / English) homepage with Wind-Up Cloud sky experience and per-project origin notes.
-- [Sitemap Index](https://ohwhatif.com/sitemap.xml): Top-level XML sitemap index covering the studio root and sub-projects.
-- [Home Sitemap](https://ohwhatif.com/sitemap-home.xml): XML sitemap for the studio homepage.
+- [Sitemap Index](https://ohwhatif.com/sitemap.xml): Top-level XML sitemap index covering the studio root, Nordic Aurora Radar, and Pocket Drummer.
+- [Home Sitemap](https://ohwhatif.com/sitemap-home.xml): XML sitemap for the studio homepage and live aurora hubs.
 - [Nordic Aurora Radar Sitemap](https://ohwhatif.com/nordic-aurora-radar/sitemap.xml): XML sitemap for Nordic Aurora Radar and all 15 destination guides.
+- [Pocket Drummer Sitemap](https://ohwhatif.com/nodrummer/sitemap.xml): XML sitemap for Pocket Drummer and all 24 EN/ZH drum preset pages.
 - [Nordic Aurora Radar `llms.txt`](https://ohwhatif.com/nordic-aurora-radar/llms.txt): Project-level LLM overview.
+- [Pocket Drummer `llms.txt`](https://ohwhatif.com/nodrummer/llms.txt): Project-level LLM overview.
 
 ## Privacy & Technical Principles
 

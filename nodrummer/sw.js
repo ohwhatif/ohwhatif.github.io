@@ -15,7 +15,7 @@
  * ============================================================================ */
 "use strict";
 
-var VER = "33.0";
+var VER = "34.0";
 var SHELL_CACHE = "pd-shell-v" + VER;
 var ASSET_CACHE = "pd-assets-v" + VER;
 var KEEP_CACHES = [SHELL_CACHE, ASSET_CACHE];

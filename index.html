@@ -10,10 +10,10 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <meta name="google-site-verification" content="9uDTXgYt6cLyIyEW8tmFensPSWjd_Yc3Xj_U_BoEsS0">
-  <title>OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具</title>
+  <title>OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具</title>
   <meta
     name="description"
-    content="OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」做成不用登入、零 Cookie 的免費網頁工具：已上線北歐與全球極光即時雷達（結合 Yr.no 分層雲量、NOAA 太陽風與 360° 晴空雷達），即將推出生活成分表、心理與關係、音樂與小遊戲。"
+    content="OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」做成不用登入、零 Cookie 的免費網頁工具：已上線北歐極光即時雷達與 Pocket Drummer 本地 AI 聽歌配鼓伴奏機，持續醞釀生活成分表、心理與關係與小遊戲。"
   >
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0d14">
@@ -26,10 +26,10 @@
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="OhWhatIf">
-  <meta property="og:title" content="OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具">
+  <meta property="og:title" content="OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具">
   <meta
     property="og:description"
-    content="轉兩圈，放它自己飄。Wind it twice. Let it drift. 免費、免登入、零 Cookie 的網頁小工具：極光即時雷達與更多實驗作品。"
+    content="轉兩圈，放它自己飄。Wind it twice. Let it drift. 免費、免登入、零 Cookie 的網頁工具：極光即時雷達、Pocket Drummer 本地 AI 即時鼓手。"
   >
   <meta property="og:url" content="https://ohwhatif.com/">
   <meta property="og:image" content="https://ohwhatif.com/og-image.png?v=20261129c">
@@ -37,7 +37,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="OhWhatIf Wind-Up Cloud studio preview">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="OhWhatIf｜極光即時雷達與零追蹤免費網頁小工具">
+  <meta name="twitter:title" content="OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具">
   <meta
     name="twitter:description"
     content="轉兩圈，放它自己飄。Wind it twice. Let it drift."
@@ -66,7 +66,7 @@
         "url": "https://ohwhatif.com/",
         "inLanguage": ["zh-Hant", "en"],
         "publisher": { "@id": "https://ohwhatif.com/#organization" },
-        "description": "Independent studio building quiet, ad-free, zero-cookie web tools including Nordic Aurora Radar."
+        "description": "Independent studio building quiet, ad-free, zero-cookie web tools including Nordic Aurora Radar and Pocket Drummer."
       },
       {
         "@type": "WebApplication",
@@ -82,16 +82,29 @@
         "creator": { "@id": "https://ohwhatif.com/#organization" }
       },
       {
+        "@type": "WebApplication",
+        "@id": "https://ohwhatif.com/nodrummer/#app",
+        "name": "Pocket Drummer (NoDrummer｜鼓手沒來)",
+        "alternateName": ["Pocket Drummer", "NoDrummer", "鼓手沒來"],
+        "url": "https://ohwhatif.com/nodrummer/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Web, iOS, iPadOS, Android, macOS, Windows (PWA)",
+        "isAccessibleForFree": true,
+        "inLanguage": ["zh-Hant", "en"],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "creator": { "@id": "https://ohwhatif.com/#organization" }
+      },
+      {
         "@type": "ItemList",
-        "name": "Live Aurora Forecast Guides",
+        "name": "Live OhWhatIf Guides & Presets",
         "itemListElement": [
           { "@type": "ListItem", "position": 1, "name": "Tromsø Aurora Forecast｜特羅姆瑟極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/tromso/" },
           { "@type": "ListItem", "position": 2, "name": "Lofoten Aurora Forecast｜羅浮敦極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/lofoten/" },
           { "@type": "ListItem", "position": 3, "name": "Abisko Aurora Forecast｜阿比斯庫極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/abisko/" },
-          { "@type": "ListItem", "position": 4, "name": "Rovaniemi Aurora Forecast｜羅瓦涅米極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/rovaniemi/" },
-          { "@type": "ListItem", "position": 5, "name": "Reykjavik Aurora Forecast｜雷克雅維克極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/reykjavik/" },
-          { "@type": "ListItem", "position": 6, "name": "Fairbanks Aurora Forecast｜費爾班克斯極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/fairbanks/" },
-          { "@type": "ListItem", "position": 7, "name": "Yellowknife Aurora Forecast｜黃刀鎮極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/yellowknife/" },
+          { "@type": "ListItem", "position": 4, "name": "Online Mic BPM Detector｜免費線上測 BPM", "url": "https://ohwhatif.com/drum-beats/bpm-detector/" },
+          { "@type": "ListItem", "position": 5, "name": "Cajon Drum Machine for Acoustic Guitar｜木箱鼓吉他伴奏", "url": "https://ohwhatif.com/drum-beats/cajon-acoustic-guitar/" },
+          { "@type": "ListItem", "position": 6, "name": "5/4 Jazz Brush Drum Loop｜5/4 五拍爵士鼓點", "url": "https://ohwhatif.com/drum-beats/5-4-jazz-drum-loop/" },
+          { "@type": "ListItem", "position": 7, "name": "7/8 Prog Drum Backing Track｜7/8 奇數拍練習", "url": "https://ohwhatif.com/drum-beats/7-8-prog-drum-beat/" },
           { "@type": "ListItem", "position": 8, "name": "Daily Independent Instrument Verification｜每日儀器自動驗證", "url": "https://ohwhatif.com/nordic-aurora-radar/verification/" }
         ]
       }
@@ -99,10 +112,10 @@
   }
   </script>
 
-  <link rel="preload" href="./styles.css?v=20261224a" as="style">
-  <link rel="preload" href="./main.js?v=20261224a" as="script">
-  <link rel="stylesheet" href="./styles.css?v=20261224a">
-  <script src="./main.js?v=20261224a" defer></script>
+  <link rel="preload" href="./styles.css?v=20261224b" as="style">
+  <link rel="preload" href="./main.js?v=20261224b" as="script">
+  <link rel="stylesheet" href="./styles.css?v=20261224b">
+  <script src="./main.js?v=20261224b" defer></script>
 </head>
 <body id="top">
   <canvas class="sky-canvas" id="sky-canvas" aria-hidden="true"></canvas>
@@ -123,7 +136,7 @@
               <button type="button" class="s-dot s-dot-aurora" data-dot-work="0" data-target="work-nordic-aurora-radar" aria-label="極光即時雷達" title="極光即時雷達"></button>
               <button type="button" class="s-dot s-dot-life" data-dot-work="1" data-target="preview-life" aria-label="生活成分表" title="生活成分表"></button>
               <button type="button" class="s-dot s-dot-psych" data-dot-work="2" data-target="preview-psychology" aria-label="心理與關係" title="心理與關係"></button>
-              <button type="button" class="s-dot s-dot-music" data-dot-work="3" data-target="preview-music" aria-label="音樂" title="音樂"></button>
+              <button type="button" class="s-dot s-dot-music" data-dot-work="3" data-target="work-pocket-drummer" aria-label="音樂 · Pocket Drummer" title="音樂 · Pocket Drummer"></button>
               <button type="button" class="s-dot s-dot-game" data-dot-work="4" data-target="preview-mini-games" aria-label="小遊戲" title="小遊戲"></button>
             </nav>
 
@@ -159,63 +172,120 @@
           <span class="section-hint" data-i18n="liveSectionHint">點擊下方可收合這朵雲的起心動念</span>
         </div>
 
-        <article class="featured-cloud" id="work-nordic-aurora-radar" data-work-focus="0">
-          <canvas class="card-badge-fly" data-badge-kind="fly" data-badge-work="0" width="216" height="60" aria-hidden="true"></canvas>
-          <div class="featured-main">
-            <div class="featured-info">
-              <span class="status-row">
-                <span class="live-dot" aria-hidden="true"></span>
-                <span data-i18n="liveBadge">已上線</span>
-              </span>
-              <h3 class="featured-title" data-i18n="auroraTitle">極光即時雷達</h3>
-              <p class="featured-summary" data-i18n="auroraSummary">
-                看今晚北歐有沒有極光，值不值得出門吹風。
-              </p>
-            </div>
-
-            <a class="featured-cta" id="link-nordic-aurora-radar" href="/nordic-aurora-radar/">
-              <span data-i18n="auroraCta">開啟雷達</span>
-              <span class="cta-arrow" aria-hidden="true">&rarr;</span>
-            </a>
-          </div>
-
-          <nav class="featured-spots" aria-label="極光即時導覽">
-            <a class="spot-pill spot-pill-verify" href="/zh/aurora-tonight/" id="link-aurora-tonight" data-i18n="spotTonight">今晚 15 城排行</a>
-            <a class="spot-pill spot-pill-verify" href="/zh/aurora-guide/" id="link-aurora-guide" data-i18n="spotGuide">預報攻略與 App 評比</a>
-            <a class="spot-pill spot-pill-verify" href="/nordic-aurora-radar/verification/" data-i18n="spotVerify">每日儀器驗證</a>
-            <details class="spot-more">
-              <summary class="spot-pill spot-more-summary" data-i18n="spotCitiesToggle">7 個熱門極光城市</summary>
-              <div class="spot-more-list">
-                <a class="spot-pill" href="/zh/aurora-tonight/tromso/" data-spot-slug="tromso" data-i18n="spotTromso">特羅姆瑟 Tromsø</a>
-                <a class="spot-pill" href="/zh/aurora-tonight/lofoten/" data-spot-slug="lofoten" data-i18n="spotLofoten">羅浮敦 Lofoten</a>
-                <a class="spot-pill" href="/zh/aurora-tonight/abisko/" data-spot-slug="abisko" data-i18n="spotAbisko">阿比斯庫 Abisko</a>
-                <a class="spot-pill" href="/zh/aurora-tonight/rovaniemi/" data-spot-slug="rovaniemi" data-i18n="spotRovaniemi">羅瓦涅米 Rovaniemi</a>
-                <a class="spot-pill" href="/zh/aurora-tonight/reykjavik/" data-spot-slug="reykjavik" data-i18n="spotReykjavik">雷克雅維克 Reykjavík</a>
-                <a class="spot-pill" href="/zh/aurora-tonight/fairbanks/" data-spot-slug="fairbanks" data-i18n="spotFairbanks">費爾班克斯 Fairbanks</a>
-                <a class="spot-pill" href="/zh/aurora-tonight/yellowknife/" data-spot-slug="yellowknife" data-i18n="spotYellowknife">黃刀鎮 Yellowknife</a>
-              </div>
-            </details>
-          </nav>
-
-          <div class="note-drawer is-open" data-note-drawer data-work-idx="0">
-            <button type="button" class="note-summary" aria-expanded="true" aria-controls="note-aurora">
-              <span class="note-chevron" aria-hidden="true">&#9656;</span>
-              <span data-i18n="notePromptLive">為什麼想做這個 What If</span>
-            </button>
-            <div class="note-panel" id="note-aurora">
-              <div class="note-panel-inner">
-                <p class="note-body note-body-aurora" data-i18n="auroraOrigin">
-                  在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。
+        <div class="featured-stack">
+          <article class="featured-cloud" id="work-nordic-aurora-radar" data-work-focus="0">
+            <canvas class="card-badge-fly" data-badge-kind="fly" data-badge-work="0" width="216" height="60" aria-hidden="true"></canvas>
+            <div class="featured-main">
+              <div class="featured-info">
+                <span class="status-row">
+                  <span class="live-dot" aria-hidden="true"></span>
+                  <span data-i18n="liveBadge">已上線</span>
+                </span>
+                <h3 class="featured-title" data-i18n="auroraTitle">極光即時雷達</h3>
+                <p class="featured-summary" data-i18n="auroraSummary">
+                  看今晚北歐有沒有極光，值不值得出門吹風。
                 </p>
               </div>
+
+              <a class="featured-cta" id="link-nordic-aurora-radar" href="/nordic-aurora-radar/">
+                <span data-i18n="auroraCta">開啟雷達</span>
+                <span class="cta-arrow" aria-hidden="true">&rarr;</span>
+              </a>
             </div>
-          </div>
-        </article>
+
+            <nav class="featured-spots" aria-label="極光即時導覽">
+              <a class="spot-pill spot-pill-verify" href="/zh/aurora-tonight/" id="link-aurora-tonight" data-i18n="spotTonight">今晚 15 城排行</a>
+              <a class="spot-pill spot-pill-verify" href="/zh/aurora-guide/" id="link-aurora-guide" data-i18n="spotGuide">預報攻略與 App 評比</a>
+              <a class="spot-pill spot-pill-verify" href="/nordic-aurora-radar/verification/" data-i18n="spotVerify">每日儀器驗證</a>
+              <details class="spot-more">
+                <summary class="spot-pill spot-more-summary" data-i18n="spotCitiesToggle">7 個熱門極光城市</summary>
+                <div class="spot-more-list">
+                  <a class="spot-pill" href="/zh/aurora-tonight/tromso/" data-spot-slug="tromso" data-i18n="spotTromso">特羅姆瑟 Tromsø</a>
+                  <a class="spot-pill" href="/zh/aurora-tonight/lofoten/" data-spot-slug="lofoten" data-i18n="spotLofoten">羅浮敦 Lofoten</a>
+                  <a class="spot-pill" href="/zh/aurora-tonight/abisko/" data-spot-slug="abisko" data-i18n="spotAbisko">阿比斯庫 Abisko</a>
+                  <a class="spot-pill" href="/zh/aurora-tonight/rovaniemi/" data-spot-slug="rovaniemi" data-i18n="spotRovaniemi">羅瓦涅米 Rovaniemi</a>
+                  <a class="spot-pill" href="/zh/aurora-tonight/reykjavik/" data-spot-slug="reykjavik" data-i18n="spotReykjavik">雷克雅維克 Reykjavík</a>
+                  <a class="spot-pill" href="/zh/aurora-tonight/fairbanks/" data-spot-slug="fairbanks" data-i18n="spotFairbanks">費爾班克斯 Fairbanks</a>
+                  <a class="spot-pill" href="/zh/aurora-tonight/yellowknife/" data-spot-slug="yellowknife" data-i18n="spotYellowknife">黃刀鎮 Yellowknife</a>
+                </div>
+              </details>
+            </nav>
+
+            <div class="note-drawer is-open" data-note-drawer data-work-idx="0">
+              <button type="button" class="note-summary" aria-expanded="true" aria-controls="note-aurora">
+                <span class="note-chevron" aria-hidden="true">&#9656;</span>
+                <span data-i18n="notePromptLive">為什麼想做這個 What If</span>
+              </button>
+              <div class="note-panel" id="note-aurora">
+                <div class="note-panel-inner">
+                  <p class="note-body note-body-aurora" data-i18n="auroraOrigin">
+                    在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="featured-cloud featured-cloud-music" id="work-pocket-drummer" data-work-focus="3">
+            <canvas class="card-badge-fly" data-badge-kind="fly" data-badge-work="3" width="216" height="60" aria-hidden="true"></canvas>
+            <div class="featured-main">
+              <div class="featured-info">
+                <span class="status-row status-row-music">
+                  <span class="live-dot live-dot-music" aria-hidden="true"></span>
+                  <span data-i18n="liveBadge">已上線</span>
+                </span>
+                <h3 class="featured-title" data-i18n="musicTitle">音樂 · Pocket Drummer</h3>
+                <p class="featured-summary" data-i18n="musicSummary">
+                  手邊沒譜也沒鼓手時，100% 本地 AI 聽歌抓拍並配出 27 種原聲鼓點與 5 套音樂動態皮膚。
+                </p>
+              </div>
+
+              <a class="featured-cta featured-cta-music" id="link-pocket-drummer" href="/nodrummer/">
+                <span data-i18n="musicCta">開啟鼓手</span>
+                <span class="cta-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </div>
+
+            <nav class="featured-spots" aria-label="Pocket Drummer 熱門鼓點預設">
+              <a class="spot-pill spot-pill-music" href="/zh/drum-beats/bpm-detector/" data-drum-slug="bpm-detector" data-i18n="drumBpm">聽歌測 BPM</a>
+              <a class="spot-pill spot-pill-music" href="/zh/drum-beats/cajon-acoustic-guitar/" data-drum-slug="cajon-acoustic-guitar" data-i18n="drumCajon">木箱鼓吉他伴奏</a>
+              <a class="spot-pill spot-pill-music" href="/zh/drum-beats/5-4-jazz-drum-loop/" data-drum-slug="5-4-jazz-drum-loop" data-i18n="drum54">5/4 五拍爵士</a>
+              <details class="spot-more">
+                <summary class="spot-pill spot-more-summary" data-i18n="drumMoreToggle">更多 9 種免費鼓點</summary>
+                <div class="spot-more-list">
+                  <a class="spot-pill" href="/zh/drum-beats/7-8-prog-drum-beat/" data-drum-slug="7-8-prog-drum-beat" data-i18n="drum78">7/8 前衛奇數拍</a>
+                  <a class="spot-pill" href="/zh/drum-beats/6-8-ballad-drum-beat/" data-drum-slug="6-8-ballad-drum-beat" data-i18n="drum68">6/8 抒情慢歌</a>
+                  <a class="spot-pill" href="/zh/drum-beats/3-4-waltz-drum-beat/" data-drum-slug="3-4-waltz-drum-beat" data-i18n="drum34">3/4 民謠圓舞曲</a>
+                  <a class="spot-pill" href="/zh/drum-beats/bossa-nova-drum-loop/" data-drum-slug="bossa-nova-drum-loop" data-i18n="drumBossa">Bossa Nova</a>
+                  <a class="spot-pill" href="/zh/drum-beats/jazz-brush-swing/" data-drum-slug="jazz-brush-swing" data-i18n="drumSwing">爵士輕刷 Swing</a>
+                  <a class="spot-pill" href="/zh/drum-beats/city-pop-funk-drum-loop/" data-drum-slug="city-pop-funk-drum-loop" data-i18n="drumFunk">City Pop / Funk</a>
+                  <a class="spot-pill" href="/zh/drum-beats/lofi-boombap-drum-machine/" data-drum-slug="lofi-boombap-drum-machine" data-i18n="drumLofi">Lo-Fi Boom-Bap</a>
+                  <a class="spot-pill" href="/zh/drum-beats/reggae-one-drop-beat/" data-drum-slug="reggae-one-drop-beat" data-i18n="drumReggae">雷鬼 One-Drop</a>
+                  <a class="spot-pill" href="/zh/drum-beats/jrock-punk-drum-track/" data-drum-slug="jrock-punk-drum-track" data-i18n="drumJrock">日搖 J-Rock</a>
+                </div>
+              </details>
+            </nav>
+
+            <div class="note-drawer" data-note-drawer data-work-idx="3">
+              <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-music">
+                <span class="note-chevron" aria-hidden="true">&#9656;</span>
+                <span data-i18n="notePromptMusic">沒有鼓手時發生了什麼</span>
+              </button>
+              <div class="note-panel" id="note-music">
+                <div class="note-panel-inner">
+                  <p class="note-body note-body-music" data-i18n="musicOrigin">
+                    自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。現在直接打開手機、平板或電腦就能用——100% 瀏覽器本地端 AI 抓拍、消回音跟拍、7 大原聲鼓組與 5 套隨音樂變換的視覺皮膚，免登入、零上傳。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
       </section>
 
       <section class="section reveal-4" aria-labelledby="section-upcoming">
         <div class="section-head">
-          <h2 class="section-label" id="section-upcoming" data-i18n="upcomingSectionLabel">正在上發條的四個點子</h2>
+          <h2 class="section-label" id="section-upcoming" data-i18n="upcomingSectionLabel">正在上發條的三個點子</h2>
           <span class="section-hint" data-i18n="upcomingSectionHint">點開每一張卡片，讀讀背後的起心動念</span>
         </div>
 
@@ -272,35 +342,6 @@
                 <div class="note-panel-inner">
                   <p class="note-body note-body-psych" data-i18n="psychOrigin">
                     現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？
-                  </p>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <article class="cloud-card cloud-card-music" id="preview-music" data-work-focus="3">
-            <div class="cloud-card-head">
-              <div class="cloud-meta">
-                <span class="cloud-meta-left">
-                  <span class="cloud-dot dot-music" aria-hidden="true"></span>
-                  <span class="cloud-status cloud-status-beta" data-i18n="statusBeta">內測微調中</span>
-                </span>
-                <canvas class="card-badge-key" data-badge-kind="key" data-badge-work="3" width="116" height="60" aria-hidden="true"></canvas>
-              </div>
-              <h3 class="cloud-title" data-i18n="musicTitle">音樂 · Pocket Drummer</h3>
-              <p class="cloud-desc" data-i18n="musicSummary">
-                手邊沒譜也沒鼓手時，替你的彈唱本地抓拍並配出合拍鼓點。
-              </p>
-            </div>
-            <div class="note-drawer" data-note-drawer data-work-idx="3">
-              <button type="button" class="note-summary" aria-expanded="false" aria-controls="note-music">
-                <span class="note-chevron" aria-hidden="true">&#9656;</span>
-                <span data-i18n="notePromptMusic">沒有鼓手時發生了什麼</span>
-              </button>
-              <div class="note-panel" id="note-music">
-                <div class="note-panel-inner">
-                  <p class="note-body note-body-music" data-i18n="musicOrigin">
-                    自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。目前正在實測 100% 瀏覽器本地端抓拍、消回音與 7 大原聲鼓組（木箱鼓、輕刷鼓等），微調完成就會公開上線。
                   </p>
                 </div>
               </div>
