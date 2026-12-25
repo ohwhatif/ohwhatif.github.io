@@ -1700,8 +1700,8 @@
       ctx.arc(lampCx, lampCy, lampR, 0, Math.PI * 2);
       ctx.fill();
 
-      /* Micro dB scale ticks (-20 · -10 · -5 · 0 · +3) — hidden when cssH < 165px! */
-      if (cssH >= 165) {
+      /* Micro dB scale ticks (-20 · -10 · -5 · 0 · +3) — power on while playing (and hidden when cssH < 165px) */
+      if (cssH >= 165 && engine.isPlaying) {
         ctx.save();
         ctx.font = "500 " + Math.round(7.5 * dpr) + "px " + FONT_MONO;
         ctx.textAlign = "center";
@@ -2876,7 +2876,7 @@
       /* Real-Signal Tension Filament + 16th Vernier Ticks + Odd-Meter Brackets */
       var railPad = Math.max(18 * dpr, w * 0.055);
       var railSpan = w - railPad * 2;
-      var stringY = h * 0.745;
+      var stringY = cssH < 135 ? (h * 0.71) : (h * 0.745);
       drawTensionFilament(ctx, activeKit, spec, layout, railPad, railSpan, stringY, w, dpr, nowMs, pal);
 
       /* Live Sync 4px inline Phase Micro-Scope centered along filament */
@@ -2885,7 +2885,7 @@
       /* Idle Tap Tempo invitation OR active 4-tap progress pips (● ● ○ ○) */
       var tapAge = Math.max(0, nowMs - localTapLastMs);
       var tapActive = !engine.isPlaying && localTapTimes.length > 0 && tapAge < 2200;
-      var promptY = (theme === "console" && cssH >= 165) ? (h - 21 * dpr) : (h - 14.5 * dpr);
+      var promptY = h - 15.5 * dpr;
       if (tapActive) {
         var count = Math.min(4, localTapTimes.length);
         var pipGap = 11 * dpr;

@@ -15,47 +15,48 @@
  * ============================================================================ */
 "use strict";
 
-var VER = "35.0";
+var VER = "35.1";
+var ASSET_VER = "35.0";
 var SHELL_CACHE = "pd-shell-v" + VER;
-var ASSET_CACHE = "pd-assets-v" + VER;
+var ASSET_CACHE = "pd-assets-v" + ASSET_VER;
 var KEEP_CACHES = [SHELL_CACHE, ASSET_CACHE];
 
 var SHELL_URLS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=" + VER,
-  "./favicon.svg?v=" + VER,
-  "./icon-192.png?v=" + VER,
-  "./icon-512.png?v=" + VER,
+  "./manifest.webmanifest?v=" + ASSET_VER,
+  "./favicon.svg?v=" + ASSET_VER,
+  "./icon-192.png?v=" + ASSET_VER,
+  "./icon-512.png?v=" + ASSET_VER,
   "./grain-paper.png",
   "./grain-dark.png",
-  "./styles.css?v=" + VER,
-  "./grooves.js?v=" + VER,
-  "./i18n.js?v=" + VER,
-  "./storage-share.js?v=" + VER,
-  "./analyzer-dsp.js?v=" + VER,
-  "./analyzer-style.js?v=" + VER,
-  "./analyzer-viterbi.js?v=" + VER,
-  "./neural-beatthis.js?v=" + VER,
-  "./neural-beatnet.js?v=" + VER,
-  "./audio-analyzer.js?v=" + VER,
-  "./drum-samples.js?v=" + VER,
-  "./drum-engine.js?v=" + VER,
-  "./sync-aec.js?v=" + VER,
-  "./live-sync.js?v=" + VER,
-  "./sync-bridge.js?v=" + VER,
-  "./studio-console.js?v=" + VER,
-  "./calibrator.js?v=" + VER,
+  "./styles.css?v=" + ASSET_VER,
+  "./grooves.js?v=" + ASSET_VER,
+  "./i18n.js?v=" + ASSET_VER,
+  "./storage-share.js?v=" + ASSET_VER,
+  "./analyzer-dsp.js?v=" + ASSET_VER,
+  "./analyzer-style.js?v=" + ASSET_VER,
+  "./analyzer-viterbi.js?v=" + ASSET_VER,
+  "./neural-beatthis.js?v=" + ASSET_VER,
+  "./neural-beatnet.js?v=" + ASSET_VER,
+  "./audio-analyzer.js?v=" + ASSET_VER,
+  "./drum-samples.js?v=" + ASSET_VER,
+  "./drum-engine.js?v=" + ASSET_VER,
+  "./sync-aec.js?v=" + ASSET_VER,
+  "./live-sync.js?v=" + ASSET_VER,
+  "./sync-bridge.js?v=" + ASSET_VER,
+  "./studio-console.js?v=" + ASSET_VER,
+  "./calibrator.js?v=" + ASSET_VER,
   "./stage-view.js?v=" + VER,
-  "./backing-track.js?v=" + VER,
-  "./setlist.js?v=" + VER,
-  "./recorder-export.js?v=" + VER,
-  "./groove-card.js?v=" + VER,
-  "./app.js?v=" + VER,
-  "./mic-worklet.js?v=" + VER,
-  "./clock-worker.js?v=" + VER,
-  "./neural-worker.js?v=" + VER,
-  "./sync-worker.js?v=" + VER,
+  "./backing-track.js?v=" + ASSET_VER,
+  "./setlist.js?v=" + ASSET_VER,
+  "./recorder-export.js?v=" + ASSET_VER,
+  "./groove-card.js?v=" + ASSET_VER,
+  "./app.js?v=" + ASSET_VER,
+  "./mic-worklet.js?v=" + ASSET_VER,
+  "./clock-worker.js?v=" + ASSET_VER,
+  "./neural-worker.js?v=" + ASSET_VER,
+  "./sync-worker.js?v=" + ASSET_VER,
   "./vendor/ort.wasm.min.js"
 ];
 
