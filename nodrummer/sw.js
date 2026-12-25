@@ -15,7 +15,7 @@
  * ============================================================================ */
 "use strict";
 
-var VER = "34.1";
+var VER = "35.0";
 var SHELL_CACHE = "pd-shell-v" + VER;
 var ASSET_CACHE = "pd-assets-v" + VER;
 var KEEP_CACHES = [SHELL_CACHE, ASSET_CACHE];
@@ -27,6 +27,8 @@ var SHELL_URLS = [
   "./favicon.svg?v=" + VER,
   "./icon-192.png?v=" + VER,
   "./icon-512.png?v=" + VER,
+  "./grain-paper.png",
+  "./grain-dark.png",
   "./styles.css?v=" + VER,
   "./grooves.js?v=" + VER,
   "./i18n.js?v=" + VER,
@@ -48,6 +50,7 @@ var SHELL_URLS = [
   "./backing-track.js?v=" + VER,
   "./setlist.js?v=" + VER,
   "./recorder-export.js?v=" + VER,
+  "./groove-card.js?v=" + VER,
   "./app.js?v=" + VER,
   "./mic-worklet.js?v=" + VER,
   "./clock-worker.js?v=" + VER,

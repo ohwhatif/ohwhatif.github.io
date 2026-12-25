@@ -292,16 +292,16 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
   <link rel="alternate" hreflang="en" href="${urlEn}">
   <link rel="alternate" hreflang="zh-Hant" href="${urlZh}">
   <link rel="alternate" hreflang="x-default" href="${urlEn}">
-  <link rel="icon" type="image/svg+xml" href="/nodrummer/favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="/nodrummer/favicon.svg?v=35.0">
   <meta property="og:type" content="website">
   <meta property="og:title" content="${esc(isEn ? p.enTitle : p.zhTitle)}">
   <meta property="og:description" content="${esc(isEn ? p.enLead : p.zhLead)}">
   <meta property="og:url" content="${selfUrl}">
-  <meta property="og:image" content="${SITE}/nodrummer/og-image.png?v=34.0">
+  <meta property="og:image" content="${SITE}/nodrummer/og-image.png?v=35.0">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="${SITE}/nodrummer/og-image.png?v=34.0">
+  <meta name="twitter:image" content="${SITE}/nodrummer/og-image.png?v=35.0">
   <link rel="stylesheet" href="/aurora-pages.css">
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
@@ -485,7 +485,8 @@ ${presetBlocks}
 - **27 Musical Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five), and 7/8 (Prog) across Acoustic Folk, Pop/Rock, Jazz/Latin, 808/Hip-Hop, and Zen/Odd-Meter styles.
 - **7 Real CC0 & Studio Drum Kits**: Cajon, Brush, Folk Kit, Dead Tape, 808 Modern, Arena Rock, and Zen Oriental (25 phase-aligned VCSL CC0 acoustic samples).
 - **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 beat pulse stage (tap 4 beats anywhere on stage to set tempo and start playing) with a switch to an editable 4-lane 16-step grid.
-- **5 Color Themes**: Tube Amber, Blue Note, TR-808, Studio VU Emerald, and Velvet Burgundy—automatically following your active kit/groove or manually chosen.
+- **5 Cross-Polarity Themes**: Calfskin Studio, Field & 808, Blue Note, Studio Green, and Warm Tube—automatically following your active kit and groove (with late-night darkroom protection) or manually chosen.
+- **7-Inch Vinyl Groove Card & Sharing**: Export any groove (including your custom step edits) as a 1:1 or 9:16 7-inch vinyl center-label PNG rendered right in your browser, or copy a compact shareable URL.
 - **Follow Any Song Workflow**: Mobile Background Mix (ambient audio session), imported backing track player with pitch preservation + Mute Track toggle, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.
 - **Practice & Studio Tools**: Verse / Chorus / Fill / End performance controls (plus Bluetooth foot-pedal support), 4-lane mixer, Swing & Room sliders, Speed Trainer, Latency Calibration (Auto-Cal & 8-Tap), 100-song local Setlist, live jam recorder, and GM \`.MID\` / stereo \`.WAV\` export.
 
