@@ -201,8 +201,8 @@
         var nameEn = mode === "bluetooth" ? "Bluetooth" : (mode === "wired" ? "Wired" : "Speaker");
         var remembered = calibratedLatencyMs !== null;
         setStatus(getLang() === "en"
-          ? ("Output set to " + nameEn + " (" + newMs + "ms" + (remembered ? " saved" : " preset") + ").")
-          : ("已切換為「" + nameZh + "」模式（延遲補償 " + newMs + "ms" + (remembered ? "，已還原記憶" : "，預設值") + "）。"));
+          ? ("Switched output to " + nameEn + " (" + newMs + "ms" + (remembered ? " saved" : " default") + ").")
+          : ("輸出改用" + nameZh + "（補償 " + newMs + "ms" + (remembered ? "，沿用上次設定" : "，預設值") + "）。"));
       }
     }
 
@@ -447,13 +447,13 @@
               /* P1-6 fix: ALWAYS preserve the user's selected outputMode slot instead of hijacking it! */
               persistLatencyMs(measuredMs);
               setStatus(getLang() === "en"
-                ? ("Calibrated true latency for " + outputMode + ": " + measuredMs + "ms (saved for all future songs!).")
-                : ("實測完成！目前輸出模式真實延遲為 " + measuredMs + "ms（已記憶，之後每首歌開打直接對準拍點！）"));
+                ? ("Measured " + outputMode + " latency: " + measuredMs + "ms (saved for future sessions).")
+                : ("量好了，這個輸出的延遲是 " + measuredMs + "ms，之後開打會直接幫你補償。"));
             } else {
               updateUI();
               setStatus(getLang() === "en"
-                ? "Mic couldn't hear the pings (wearing headphones?). Try '8-Tap Cal' next to it — works on AirPods & Bluetooth!"
-                : "麥克風聽不到測試音（可能正戴著耳機）。改點旁邊「聽拍敲 8 下」，戴藍牙／AirPods 一樣精準校準！");
+                ? "Couldn't pick up the test clicks (wearing headphones?). Try '8-Tap Cal' next to it—works great on AirPods and Bluetooth."
+                : "麥克風聽不到測試音（如果正戴著耳機），改用旁邊的「聽拍敲 8 下」就能校準。");
             }
           }, PING_CFG.recordMs);
         });
@@ -524,12 +524,12 @@
         /* P1-6 fix: save into the user's chosen outputMode slot without silently flipping modes */
         persistLatencyMs(measuredMs);
         setStatus(getLang() === "en"
-          ? ("8-Tap calibration locked for " + outputMode + ": " + measuredMs + "ms (saved for all future songs!).")
-          : ("聽拍校準完成！已為目前輸出記憶延遲 " + measuredMs + "ms（戴耳機／藍牙開打直接對拍！）"));
+          ? ("Saved " + measuredMs + "ms latency offset for " + outputMode + ".")
+          : ("校準好了，這個輸出記住 " + measuredMs + "ms 延遲，之後會直接幫你對拍。"));
       } else {
         setStatus(getLang() === "en"
-          ? "Need at least 4 taps on the beat — tap '8-Tap Cal' again and tap along with the clicks!"
-          : "有效敲擊不足 4 下，請再按一次「聽拍敲 8 下」並跟著木魚聲連敲 8 下。");
+          ? "Need at least 4 taps on the beat—try '8-Tap Cal' again and tap along with the clicks."
+          : "有效敲擊還不夠 4 下，再按一次「聽拍敲 8 下」跟著木魚聲敲吧。");
       }
     }
 

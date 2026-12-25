@@ -1,21 +1,21 @@
 # Pocket Drummer (NoDrummer｜鼓手沒來)
 
-> Free, 100% browser-local AI live drummer and acoustic drum companion by OhWhatIf. Zero audio upload, zero cookies, no login, works offline as a PWA on phone, tablet, and desktop.
+> Free offline live drummer and acoustic drum companion by OhWhatIf. Runs right in your browser on phone, tablet, and desktop—no audio uploads, no cookies, no login.
 
 ## Live App & Core Capabilities
 
 - **Live App**: [https://ohwhatif.com/nodrummer/](https://ohwhatif.com/nodrummer/)
-- **Local AI Beat Tracking**: Runs ONNX WASM Beat This! (MIT) + BeatNet (CC BY 4.0) + hybrid PBFDAF/Wiener acoustic echo cancellation entirely inside your browser—zero microphone audio or tracks ever leave your device.
+- **Offline Beat Tracking**: Runs ONNX WASM Beat This! (MIT) + BeatNet (CC BY 4.0) + hybrid PBFDAF/Wiener acoustic echo cancellation right inside your browser—microphone audio and tracks never leave your device.
 - **27 Musical Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five), and 7/8 (Prog) across Acoustic Folk, Pop/Rock, Jazz/Latin, 808/Hip-Hop, and Zen/Odd-Meter styles.
 - **7 Real CC0 & Studio Drum Kits**: Cajon, Brush, Folk Kit, Dead Tape, 808 Modern, Arena Rock, and Zen Oriental (25 phase-aligned VCSL CC0 acoustic samples).
-- **Beginner-First + Pro Dual Stage**: Defaults to an intuitive 1-2-3-4 living pulse stage (tap 4 beats anywhere on stage to set tempo and auto-start) with a 1-tap toggle to an editable 4-lane 16-step sequencer.
-- **5 Music-Reactive Visual Skins**: Tube Amber, Blue Note, TR-808, Studio VU Emerald, and Velvet Burgundy—auto-morphing with your active kit/groove or user-locked.
-- **Follow Any Song Workflow**: Mobile Background Music Mixing (ambient audio session), imported backing track player with pitch preservation + 1-tap Mute Track, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.
-- **Practice & Studio Tools**: One-hand Verse / Chorus / Fill / End performance controls (plus Bluetooth foot-pedal support), 4-lane mixer, Swing & Room sliders, Speed Trainer, Latency Calibration (Auto-Ping & 8-Tap), 100-song local Setlist, live jam recorder, and GM `.MID` / stereo `.WAV` export.
+- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 beat pulse stage (tap 4 beats anywhere on stage to set tempo and start playing) with a switch to an editable 4-lane 16-step grid.
+- **5 Color Themes**: Tube Amber, Blue Note, TR-808, Studio VU Emerald, and Velvet Burgundy—automatically following your active kit/groove or manually chosen.
+- **Follow Any Song Workflow**: Mobile Background Mix (ambient audio session), imported backing track player with pitch preservation + Mute Track toggle, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.
+- **Practice & Studio Tools**: Verse / Chorus / Fill / End performance controls (plus Bluetooth foot-pedal support), 4-lane mixer, Swing & Room sliders, Speed Trainer, Latency Calibration (Auto-Cal & 8-Tap), 100-song local Setlist, live jam recorder, and GM `.MID` / stereo `.WAV` export.
 
 ## Preset Drum Backing Tracks & Tools (EN / 繁體中文)
 
-- [Online Microphone BPM Detector & Local AI Beat Tracker](https://ohwhatif.com/drum-beats/bpm-detector/) / [線上麥克風聽歌測 BPM 與自動配鼓](https://ohwhatif.com/zh/drum-beats/bpm-detector/)
+- [Online Microphone BPM Detector & Beat Tracker](https://ohwhatif.com/drum-beats/bpm-detector/) / [線上麥克風聽歌測 BPM 與自動配鼓](https://ohwhatif.com/zh/drum-beats/bpm-detector/)
 - [Free Online Cajon Drum Backing Track for Acoustic Guitar](https://ohwhatif.com/drum-beats/cajon-acoustic-guitar/) / [免費線上木箱鼓 Cajon 吉他彈唱伴奏機](https://ohwhatif.com/zh/drum-beats/cajon-acoustic-guitar/)
 - [5/4 Jazz Brush Drum Loop & Odd-Meter Backing Track](https://ohwhatif.com/drum-beats/5-4-jazz-drum-loop/) / [5/4 五四拍爵士輕刷鼓伴奏與奇數拍練習機](https://ohwhatif.com/zh/drum-beats/5-4-jazz-drum-loop/)
 - [7/8 Odd-Meter Drum Loop & Prog Backing Track](https://ohwhatif.com/drum-beats/7-8-prog-drum-beat/) / [7/8 七八拍前衛律動鼓點伴奏與練速工具](https://ohwhatif.com/zh/drum-beats/7-8-prog-drum-beat/)
@@ -26,10 +26,10 @@
 - [City Pop & 16-Beat Funk Drum Backing Track](https://ohwhatif.com/drum-beats/city-pop-funk-drum-loop/) / [都會 City Pop / 16 分 Funk 律動鼓點伴奏](https://ohwhatif.com/zh/drum-beats/city-pop-funk-drum-loop/)
 - [Lo-Fi Boom-Bap Dead-Tape Drum Machine](https://ohwhatif.com/drum-beats/lofi-boombap-drum-machine/) / [復古茶巾鼓 Lo-Fi Boom-Bap 線上伴奏機](https://ohwhatif.com/zh/drum-beats/lofi-boombap-drum-machine/)
 - [Reggae One-Drop Drum Backing Track](https://ohwhatif.com/drum-beats/reggae-one-drop-beat/) / [慵懶雷鬼 One-Drop 鼓點伴奏台](https://ohwhatif.com/zh/drum-beats/reggae-one-drop-beat/)
-- [Fast J-Rock & Punk Drum Backing Track (142–184 BPM)](https://ohwhatif.com/drum-beats/jrock-punk-drum-track/) / [熱血疾走 J-Rock / 龐克高速鼓點伴奏與練速](https://ohwhatif.com/zh/drum-beats/jrock-punk-drum-track/)
+- [Fast J-Rock & Punk Drum Backing Track (142–184 BPM)](https://ohwhatif.com/drum-beats/jrock-punk-drum-track/) / [疾走 J-Rock / 龐克高速鼓點伴奏與練速](https://ohwhatif.com/zh/drum-beats/jrock-punk-drum-track/)
 
 ## Technical & Privacy Notes
 
-- 100% client-side execution; zero audio upload, zero login, zero cookies.
+- Runs entirely client-side in your browser; no audio uploads, no login, no cookies.
 - Sitemap: [https://ohwhatif.com/nodrummer/sitemap.xml](https://ohwhatif.com/nodrummer/sitemap.xml)
 - Studio Index: [https://ohwhatif.com/llms.txt](https://ohwhatif.com/llms.txt)

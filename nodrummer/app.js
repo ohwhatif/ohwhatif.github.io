@@ -1509,8 +1509,8 @@
     var kName = I18N.getKitLabel(engine.kit, currentLang);
     var url = STORAGE.buildShareUrl ? STORAGE.buildShareUrl(captureJamSnapshot()) : "https://ohwhatif.com/nodrummer/";
     var body = currentLang === "en"
-      ? ("Jamming with Pocket Drummer (NoDrummer — free browser drum machine, no login): " + engine.bpm + " BPM · " + gName + " (" + kName + (engine.topperMode ? " · Topper" : "") + ") 🥁")
-      : ("我用《Pocket Drummer》配出這組鼓點（免登入網頁直接聽）：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 加味模式" : "") + "）🥁");
+      ? ("Check out this drum groove I put together on Pocket Drummer: " + engine.bpm + " BPM · " + gName + " (" + kName + (engine.topperMode ? " · Topper" : "") + ") 🥁")
+      : ("這組在 Pocket Drummer 配好的鼓點分享給你（點開就能聽）：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 加味" : "") + "）🥁");
     var fullText = body + " " + url;
     function copyFallback() {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1669,7 +1669,6 @@
             var chData2 = audioBuf.getChannelData(c2);
             for (var i2 = 0; i2 < fullLen; i2 += 1) fullMono[i2] += chData2[i2] / nCh;
           }
-          var pass2Tag = dur > 13.0 ? "28s Trinity" : "Trinity";
           setTimeout(function () {
             if (fileGen !== refineGen || isListening) return;
             analyzeWithBestEngineAsync(fullMono, sr, 28.0, "full").then(function (res28) {
@@ -1685,7 +1684,7 @@
                 selectGroove(currentMatches[0].groove, true);
                 updateTopperHint();
                 setStatus(t(tier28 === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
-                  name: f.name + " · " + pass2Tag, bpm: engine.bpm, meter: a28.meter, rel: rel28, ms: Math.round(performance.now() - t0)
+                  name: f.name, bpm: engine.bpm, meter: a28.meter, rel: rel28, ms: Math.round(performance.now() - t0)
                 }));
                 var db28 = (typeof a28.downbeatSec === "number" && isFinite(a28.downbeatSec)) ? a28.downbeatSec : 0;
                 if (backingTrack) backingTrack.load(audioBuf, f.name, engine.exactBpm || engine.bpm, db28, f);
@@ -1725,7 +1724,7 @@
                 if (meterChanged) selectGroove(currentMatches[0].groove, false);
                 else { updateBpmDisplay(); renderMatchCards(); }
                 setStatus(t(tier28 === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
-                  name: f.name + " · " + pass2Tag, bpm: engine.bpm, meter: a28.meter, rel: rel28, ms: Math.round(performance.now() - t0)
+                  name: f.name, bpm: engine.bpm, meter: a28.meter, rel: rel28, ms: Math.round(performance.now() - t0)
                 }));
               }
             });
@@ -2195,8 +2194,8 @@
         if (!liveSyncEnabled && isLiveFollowing) cleanupMic();
         scheduleSaveState();
         setStatus(liveSyncEnabled
-          ? (currentLang === "en" ? "Full-duplex Live Sync ON: auto-cancels drum echo and tracks live music." : "已開啟動態跟拍：播鼓時會自動消除自身鼓聲回音並持續同步原曲拍點。")
-          : (currentLang === "en" ? "Clean-Lock Mode ON: closes mic after lock for full speaker volume & steady tempo." : "已切為純淨鎖拍：鎖定後自動關閉麥克風，釋放全音量喇叭並維持穩定定速。"));
+          ? (currentLang === "en" ? "Live Sync on: cancels drum echo and keeps following the song." : "動態跟拍開著：播鼓時會邊消回音、邊跟著原曲對拍。")
+          : (currentLang === "en" ? "Live Sync off: closes the mic once locked so drums hold a steady tempo." : "動態跟拍關了：抓到速度後會關掉麥克風，穩穩照著定速打。"));
       });
     }
     var topperBtn = document.getElementById("btn-topper");
@@ -2266,8 +2265,8 @@
           if (info && info.bpmAdjusted) {
             updateBpmDisplay();
             setStatus(currentLang === "en"
-              ? ("Beat 1 & tempo fine-locked to " + info.exactBpm.toFixed(1) + " BPM.")
-              : ("已對齊第一拍並同步微調速度至 " + info.exactBpm.toFixed(1) + " BPM。"));
+              ? ("Set Beat 1 and adjusted tempo to " + info.exactBpm.toFixed(1) + " BPM.")
+              : ("第 1 拍對齊了，速度也順手微調到 " + info.exactBpm.toFixed(1) + " BPM。"));
           } else {
             setStatus(t("statusSyncedOne"));
           }
@@ -2294,8 +2293,8 @@
       calibrator.persistLatencyMs(calibrator.getEffectiveLatencyMs() + (isEarlier ? 15 : -15));
       var curMs = calibrator.getEffectiveLatencyMs();
       setStatus(currentLang === "en"
-        ? ("Nudged drums 15ms " + (isEarlier ? "earlier" : "later") + " (saved " + curMs + "ms latency offset).")
-        : ("已將鼓聲" + (isEarlier ? "提前" : "延後") + " 15ms（延遲補償 " + curMs + "ms，已記憶）。"));
+        ? ("Shifted drums 15ms " + (isEarlier ? "earlier" : "later") + " (" + curMs + "ms saved).")
+        : ("鼓聲" + (isEarlier ? "提前" : "延後") + "了 15ms（目前補償 " + curMs + "ms，已記住）。"));
     }
     var nudgeEarlyBtn = document.getElementById("btn-nudge-early");
     if (nudgeEarlyBtn) {

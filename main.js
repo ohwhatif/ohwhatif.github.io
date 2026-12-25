@@ -59,7 +59,7 @@
       psychOrigin:
         "現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？",
       musicTitle: "音樂 · Pocket Drummer",
-      musicSummary: "手邊沒譜也沒鼓手時，100% 本地 AI 聽歌抓拍並配出 27 種原聲鼓點與 5 套音樂動態皮膚。",
+      musicSummary: "手邊沒譜也沒鼓手時，打開就能聽歌抓拍，幫你配出合拍的原聲鼓點。",
       musicCta: "開啟鼓手",
       drumBpm: "聽歌測 BPM",
       drumCajon: "木箱鼓吉他伴奏",
@@ -75,7 +75,7 @@
       drumReggae: "雷鬼 One-Drop",
       drumJrock: "日搖 J-Rock",
       musicOrigin:
-        "自彈自唱或隨手哼一段伴奏時，常常沒有譜，也說不上來這首歌到底該配哪一種鼓點；節拍器太乾，從幾百個鼓點清單裡硬找又太花時間。現在直接打開手機、平板或電腦就能用——100% 瀏覽器本地端 AI 抓拍、消回音跟拍、7 大原聲鼓組與 5 套隨音樂變換的視覺皮膚，免登入、零上傳。",
+        "自彈自唱或隨手哼一段時，常常沒有譜，也說不上來該配哪一種鼓；節拍器太乾，從幾百個鼓點清單裡慢慢翻又很打斷興致。現在打開手機、平板或電腦就能直接用——抓拍、消回音和配鼓全部在瀏覽器裡跑，內建 7 組原聲鼓與 5 種隨音樂變色的外觀風格，不用登入，音訊也不上傳。",
       gameTitle: "小遊戲",
       gameSummary: "三分鐘就能開一局的網頁小遊戲，沒教學也能直接上手。",
       gameOrigin:
@@ -83,7 +83,7 @@
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 僅匿名計次，不追蹤個人",
       pageTitle: "OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具",
       metaDescription:
-        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達與 Pocket Drummer 本地 AI 聽歌配鼓伴奏機，持續醞釀生活成分表、心理與關係與小遊戲。"
+        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達與 Pocket Drummer 聽歌即時配鼓，持續醞釀生活成分表、心理與關係與小遊戲。"
     },
     en: {
       skipLink: "Skip to main content",
@@ -137,7 +137,7 @@
         "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite: stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
       musicTitle: "Music · Pocket Drummer",
       musicSummary:
-        "When there's no sheet music and no drummer, 100% browser-local AI beat tracking matches 27 acoustic grooves and 5 live visual skins to your playing.",
+        "No sheet music and no drummer? Open it up—it listens, finds the beat, and drops in an acoustic groove right in your browser.",
       musicCta: "Open Drummer",
       drumBpm: "Mic BPM Detector",
       drumCajon: "Cajon for Guitar",
@@ -153,7 +153,7 @@
       drumReggae: "Reggae One-Drop",
       drumJrock: "Fast J-Rock / Punk",
       musicOrigin:
-        "When you're playing and singing without sheet music, a bare metronome feels stiff, and digging through hundreds of drum presets breaks the mood. Open Pocket Drummer on phone, tablet, or desktop for 100% browser-local AI beat tracking, echo cancellation, 7 CC0 acoustic kits, and 5 music-reactive visual skins — zero login, zero uploads.",
+        "When you're playing and singing without sheet music, a click track feels stiff, and scrolling through hundreds of drum presets kills the mood. Open Pocket Drummer on phone, tablet, or desktop—beat tracking, echo cancellation, 7 acoustic kits, and 5 color themes all run right in your browser, with no login and no audio uploaded.",
       gameTitle: "Mini-Games",
       gameSummary:
         "Three-minute browser games you can figure out in ten seconds.",
@@ -162,7 +162,7 @@
       footerNote: "© 2026 OhWhatIf · Zero cookies · Cookieless aggregate counts only",
       pageTitle: "OhWhatIf — Nordic Aurora Radar, Pocket Drummer & Quiet Web Tools",
       metaDescription:
-        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar and Pocket Drummer (local AI live drummer). In progress: Life Ingredients, Psychology & Relations, and Mini-Games."
+        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar and Pocket Drummer (offline live drummer). In progress: Life Ingredients, Psychology & Relations, and Mini-Games."
     }
   };
 

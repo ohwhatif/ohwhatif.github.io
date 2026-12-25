@@ -656,8 +656,8 @@
     },
     {
       id: "reggaeton-dembow",
-      name: { "zh-Hant": "熱辣 Reggaeton", en: "Reggaeton Dem-Bow" },
-      tag: { "zh-Hant": "拉丁神曲・抖音熱門律動", en: "Latin Urban Bounce" },
+      name: { "zh-Hant": "拉丁 Reggaeton", en: "Reggaeton Dem-Bow" },
+      tag: { "zh-Hant": "拉丁流行・舞曲律動", en: "Latin Urban Bounce" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
