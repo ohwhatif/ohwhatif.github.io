@@ -244,6 +244,25 @@
     return natural;
   }
 
+  function syncSystemChromeColor(resolved) {
+    var hex = THEME_META_HEX[resolved];
+    if (!hex) return;
+    document.documentElement.setAttribute("data-visual-theme", resolved);
+    try { window.localStorage.setItem("pd_theme_resolved_v1", resolved); } catch (_) {}
+    try {
+      var head = document.head || document.getElementsByTagName("head")[0];
+      if (!head) return;
+      var existing = head.querySelectorAll('meta[name="theme-color"]');
+      for (var m = 0; m < existing.length; m += 1) {
+        if (existing[m].parentNode) existing[m].parentNode.removeChild(existing[m]);
+      }
+      var fresh = document.createElement("meta");
+      fresh.setAttribute("name", "theme-color");
+      fresh.setAttribute("content", hex);
+      head.appendChild(fresh);
+    } catch (_) {}
+  }
+
   function applyVisualTheme(mode, announce) {
     var normalized = mode ? (LEGACY_THEME_MAP[mode] || mode) : "";
     if (normalized && VALID_THEMES[normalized]) {
@@ -260,10 +279,7 @@
     lastResolvedTheme = resolved;
     document.body.setAttribute("data-visual-theme", resolved);
     document.body.setAttribute("data-theme-mode", visualThemeMode);
-    var metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme && THEME_META_HEX[resolved]) {
-      metaTheme.setAttribute("content", THEME_META_HEX[resolved]);
-    }
+    syncSystemChromeColor(resolved);
     var swBtns = document.querySelectorAll("[data-theme-opt]");
     for (var i = 0; i < swBtns.length; i += 1) {
       var active = swBtns[i].getAttribute("data-theme-opt") === visualThemeMode;
@@ -2020,11 +2036,17 @@
     });
     document.addEventListener("visibilitychange", function () {
       syncWakeLock();
-      if (document.visibilityState === "visible" && isAudioNeededNow() && engine.ctx) {
-        if (engine.ctx.state === "suspended" || engine.ctx.state === "interrupted") {
-          engine.ctx.resume().catch(function () {});
+      if (document.visibilityState === "visible") {
+        syncSystemChromeColor(lastResolvedTheme || resolveVisualTheme());
+        if (isAudioNeededNow() && engine.ctx) {
+          if (engine.ctx.state === "suspended" || engine.ctx.state === "interrupted") {
+            engine.ctx.resume().catch(function () {});
+          }
         }
       }
+    });
+    window.addEventListener("pageshow", function () {
+      syncSystemChromeColor(lastResolvedTheme || resolveVisualTheme());
     });
 
     /* Reset sculpted step overrides */
