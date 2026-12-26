@@ -1514,7 +1514,7 @@ body[data-visual-theme="emerald"] .tempo-circle::before {
 .bpm-readout.is-beat-one .bpm-beat-bar,
 .bpm-beat-bar.is-beat-one {
   background: var(--accent);
-  transform: translateX(-50%) scaleX(1.43);
+  transform: translateX(-50%) scaleX(1.10);
   transition: transform 55ms cubic-bezier(0.16, 1, 0.3, 1), background-color 55ms ease-out, opacity 140ms var(--ease);
 }
 

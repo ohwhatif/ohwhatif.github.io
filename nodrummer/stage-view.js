@@ -494,7 +494,6 @@
     var lastFrameMs = 0;
     var beatThumpTimer = 0;
     var drumPulseTimer = 0;
-    var brandNodTimer = 0;
 
     /* Reduced motion media query listener */
     var reducedMotion = false;
@@ -514,6 +513,7 @@
       totalSteps: 16,
       lastStepMs: 0,
       stepDurMs: 150,
+      curStepDurMs: 150,
       fillActive: false,
       kickPulse: 0,
       snarePulse: 0,
@@ -524,26 +524,26 @@
       ripples: []
     };
 
-    /* Zero-GC fixed-capacity pools */
-    var RIPPLE_CAP = 16;
+    /* Zero-GC Per-Cell, Per-Pad & Per-Beat Strike Impulse Buffers (100% On-Hit Animation!) */
+    var LANE_COUNT = 4;
+    var MAX_STEPS = 20;
+    var cellStrike = new Float32Array(LANE_COUNT * MAX_STEPS);
+    var cellRingAge = new Float32Array(LANE_COUNT * MAX_STEPS);
+    var padStrike = new Float32Array(LANE_COUNT);
+    var beatStrike = new Float32Array(8);
+    var beatRingAge = new Float32Array(8);
+    var crashDotRing = 0;
+
+    /* Tight Localized User-Tap Ripple Pool (ONLY for direct Tap-Tempo / Calibrator touch!) */
+    var RIPPLE_CAP = 8;
     var ripplePool = [];
     for (var rpInit = 0; rpInit < RIPPLE_CAP; rpInit += 1) {
       ripplePool.push({
-        active: false, nx: 0.5, ny: 0.5, r: 0.01, maxR: 0.25, speed: 0.015,
-        alpha: 0, damp: 0.88, rgb: [234, 136, 60], kind: "ring", lineW: 1.5, layer: 0
+        active: false, nx: 0.5, ny: 0.5, r: 0.01, maxR: 0.09, speed: 0.011,
+        alpha: 0, damp: 0.84, rgb: [234, 136, 60], kind: "ring", lineW: 1.4, layer: 0
       });
     }
     var rippleCursor = 0;
-
-    var FX_CAP = 16;
-    var fxPool = [];
-    for (var fxInit = 0; fxInit < FX_CAP; fxInit += 1) {
-      fxPool.push({
-        active: false, kind: "", nx: 0.5, ny: 0.44, age: 0, dur: 0.25,
-        strength: 0, dir: 1, rgb: [245, 240, 230], seed: 0
-      });
-    }
-    var fxCursor = 0;
 
     /* Listening onset ticks fixed pool */
     var ONSET_CAP = 12;
@@ -555,23 +555,13 @@
     var lastOnsetMs = 0;
     var prevListenPeak = 0;
 
-    /* Internal visual dynamics state */
-    var brushDirToggle = 1;
-    var lastHitNx = 0.5;
-    var lastBeatX = 0.5;
-    var chorusAperture = 0;
-    var fillTension = 0;
-    var crashSweep = 0;
-    var outroHalo = { active: false, age: 0, dur: 1.45, rgb: [234, 136, 60] };
-    var auditionState = { active: false, kit: "", age: 0, dur: 0.46, rgb: [234, 136, 60] };
-    var tapeSquash = 0;
-    var tapDeflect = 0;
-    var tapDeflectNx = 0.5;
+    /* Internal state */
+    var auditionState = { active: false, kit: "", age: 0, dur: 0.36, rgb: [234, 136, 60] };
     var localTapTimes = [];
     var localTapLastMs = 0;
     var isCountInActive = false;
 
-    /* Grid left preview pad press animations */
+    /* Grid left preview pad manual press animations */
     var padPress = [0, 0, 0, 0];
 
     /* Listening & Live Sync cached telemetry */
@@ -636,40 +626,48 @@
     var patternCache = { ctx: null, kit: "", pat: null };
 
     /* ------------------------------------------------------------------------
-     * Pool Spawners
+     * Strike & Tap Pool Spawners
      * ------------------------------------------------------------------------ */
+    function triggerCellStrike(laneIdx, stepIdx, vel) {
+      if (laneIdx < 0 || laneIdx >= LANE_COUNT || stepIdx < 0 || stepIdx >= MAX_STEPS) return;
+      var v = clamp(typeof vel === "number" ? vel : 0, 0, 1);
+      if (v <= 0.005) return;
+      var idx = laneIdx * MAX_STEPS + stepIdx;
+      cellStrike[idx] = Math.max(cellStrike[idx], v);
+      cellRingAge[idx] = 0.001;
+      padStrike[laneIdx] = Math.max(padStrike[laneIdx], v);
+    }
+
+    function clearStrikeBuffers() {
+      var i;
+      for (i = 0; i < cellStrike.length; i += 1) {
+        cellStrike[i] = 0;
+        cellRingAge[i] = 0;
+      }
+      for (i = 0; i < padStrike.length; i += 1) padStrike[i] = 0;
+      for (i = 0; i < beatStrike.length; i += 1) {
+        beatStrike[i] = 0;
+        beatRingAge[i] = 0;
+      }
+      crashDotRing = 0;
+    }
+
     function allocRipple(nx, ny, strength, rgb, opts) {
       var rp = ripplePool[rippleCursor];
       rippleCursor = (rippleCursor + 1) % RIPPLE_CAP;
       var cfg = opts || {};
-      var phys = KIT_PHYSICS[cfg.kit || engine.kit] || KIT_PHYSICS.folk;
       rp.active = true;
       rp.nx = nx;
       rp.ny = ny;
-      rp.r = cfg.startR !== undefined ? cfg.startR : 0.016;
-      rp.maxR = cfg.maxR !== undefined ? cfg.maxR : phys.maxR;
-      rp.speed = cfg.speed !== undefined ? cfg.speed : phys.speed;
-      rp.alpha = Math.min(0.92, (cfg.alphaScale || 1) * (0.34 + strength * 0.54));
-      rp.damp = cfg.damp !== undefined ? cfg.damp : phys.damp;
+      rp.r = cfg.startR !== undefined ? cfg.startR : 0.012;
+      rp.maxR = cfg.maxR !== undefined ? cfg.maxR : 0.088;
+      rp.speed = cfg.speed !== undefined ? cfg.speed : 0.011;
+      rp.alpha = Math.min(0.76, (cfg.alphaScale || 1) * (0.28 + strength * 0.44));
+      rp.damp = cfg.damp !== undefined ? cfg.damp : 0.84;
       rp.rgb = rgb || i18n.getKitRgb(engine.kit);
       rp.kind = cfg.kind || "ring";
-      rp.lineW = cfg.lineW !== undefined ? cfg.lineW : 1.5;
+      rp.lineW = cfg.lineW !== undefined ? cfg.lineW : 1.35;
       rp.layer = cfg.layer || 0;
-    }
-
-    function allocFx(kind, nx, ny, dur, strength, rgb, dir) {
-      var fx = fxPool[fxCursor];
-      fxCursor = (fxCursor + 1) % FX_CAP;
-      fx.active = true;
-      fx.kind = kind;
-      fx.nx = nx;
-      fx.ny = ny;
-      fx.age = 0;
-      fx.dur = dur;
-      fx.strength = strength;
-      fx.dir = dir || 1;
-      fx.rgb = rgb || [245, 240, 230];
-      fx.seed = (fxCursor * 73 + Math.round(nx * 1000)) & 1023;
     }
 
     /* ------------------------------------------------------------------------
@@ -870,37 +868,19 @@
       }
     }
 
+    /* Localized touch ring ONLY for direct Tap-Tempo / Calibrator feedback (never drum playback!) */
     function spawnRipple(nx, ny, strength, colorRgb, opts) {
       var kit = (opts && opts.kit) || engine.kit || "cajon";
       var rgb = colorRgb || i18n.getKitRgb(kit);
-      var s = clamp(typeof strength === "number" ? strength : 0.72, 0.1, 1.0);
-      if (kit === "tape") {
-        /* Overdamped tape: short tight glow, no wide spreading rings */
-        allocRipple(nx, ny, s * 0.75, rgb, { kit: kit, maxR: 0.095, speed: 0.008, damp: 0.72, kind: "soft" });
-      } else if (kit === "zen") {
-        /* 3 concentric slow ink-wash ripples */
-        allocRipple(nx, ny, s, rgb, { kit: kit, maxR: 0.36, speed: 0.009, damp: 0.94, kind: "ink", lineW: 1.9, layer: 0 });
-        if (!reducedMotion && s >= 0.45) {
-          allocRipple(nx, ny, s * 0.68, rgb, { kit: kit, startR: 0.006, maxR: 0.30, speed: 0.0068, damp: 0.94, kind: "ink", lineW: 1.25, layer: 1 });
-          allocRipple(nx, ny, s * 0.42, rgb, { kit: kit, startR: 0.002, maxR: 0.24, speed: 0.0052, damp: 0.935, kind: "ink", lineW: 0.9, layer: 2 });
-        }
-      } else if (kit === "arena") {
-        /* High-velocity double shockwave */
-        allocRipple(nx, ny, s, rgb, { kit: kit, maxR: 0.30, speed: 0.020, damp: 0.915, kind: "ring", lineW: 1.9 });
-        if (!reducedMotion && s >= 0.50) {
-          allocRipple(nx, ny, s * 0.65, [245, 236, 224], { kit: kit, startR: 0.008, maxR: 0.24, speed: 0.0145, damp: 0.90, kind: "ring", lineW: 1.1 });
-        }
-      } else if (kit === "cajon") {
-        /* Warm double wooden wave */
-        allocRipple(nx, ny, s, rgb, { kit: kit, maxR: 0.25, speed: 0.015, damp: 0.88, kind: "ring", lineW: 1.8 });
-        if (!reducedMotion && s >= 0.55) {
-          allocRipple(nx, ny, s * 0.55, rgb, { kit: kit, startR: 0.006, maxR: 0.19, speed: 0.0105, damp: 0.86, kind: "ring", lineW: 1.1 });
-        }
-      } else if (kit === "brush") {
-        allocRipple(nx, ny, s * 0.72, rgb, { kit: kit, maxR: 0.22, speed: 0.012, damp: 0.90, kind: "soft", lineW: 1.1 });
-      } else {
-        allocRipple(nx, ny, s, rgb, { kit: kit, kind: "ring", lineW: 1.5 });
-      }
+      var s = clamp(typeof strength === "number" ? strength : 0.70, 0.1, 1.0);
+      allocRipple(nx, ny, s, rgb, {
+        kit: kit,
+        maxR: 0.088,
+        speed: 0.011,
+        damp: 0.84,
+        kind: kit === "tape" ? "soft" : "ring",
+        lineW: 1.35
+      });
       ensureLoop();
     }
 
@@ -910,6 +890,7 @@
       state.fillActive = false;
       isCountInActive = false;
       filamentState.target = 0;
+      clearStrikeBuffers();
       var fillPad = document.getElementById("pad-fill");
       if (fillPad) fillPad.classList.remove("is-armed");
       var outroPad = document.getElementById("pad-outro");
@@ -922,7 +903,7 @@
       ensureLoop();
     }
 
-    /* New v35.0 Public API: Letterpress Lock / Tap Rubber Stamp in Canvas top-right safe zone */
+    /* Letterpress Lock / Tap Rubber Stamp in Canvas top-right safe zone */
     function triggerLockStamp(mode, bpm, meter) {
       var g = getSelectedGroove();
       var m = (mode === "tapped") ? "tapped" : "locked";
@@ -939,7 +920,7 @@
       ensureLoop();
     }
 
-    /* New v35.0 Public API: Antique Bronze-Gold Odd-Meter Grouping Shimmer (1.2s) */
+    /* Antique Bronze-Gold Odd-Meter Grouping Shimmer (1.2s) */
     function triggerMeterHighlight(label) {
       var g = getSelectedGroove();
       var spec = getMeterSpec(g);
@@ -950,80 +931,46 @@
       ensureLoop();
     }
 
-    /* New v35.0 Public API: Kit-exclusive acoustic visual audition (syncs 1:1 with engine.playKitAudition) */
+    /* Kit Audition: pulses strictly on the actual Kick & Snare hit spots (zero mid-screen clutter!) */
     function triggerKitAudition(kitId) {
       var kit = kitId || engine.kit || "cajon";
       var theme = getActiveTheme();
       var pal = THEME_PALETTES[theme] || THEME_PALETTES.calfskin;
-      var cx = 0.5;
-      var cy = 0.435;
-      var filY = 0.745;
+      var g = getSelectedGroove();
+      var spec = getMeterSpec(g);
+      var beat2Step = Math.min(spec.steps - 1, spec.spb);
 
-      lastHitNx = cx;
-      lastBeatX = cx;
       auditionState.active = true;
       auditionState.kit = kit;
       auditionState.age = 0;
-      auditionState.dur = kit === "zen" ? 0.68 : (kit === "tape" ? 0.28 : 0.46);
+      auditionState.dur = kit === "zen" ? 0.42 : 0.28;
       auditionState.rgb = pal.primary;
 
-      if (kit === "cajon") {
-        /* Warm birch wood double ripple + crisp top-right palm slap rays + light shaker flecks */
-        spawnRipple(cx, cy, 0.84, pal.primary, { kit: "cajon" });
-        allocFx("cajon_slap", cx, cy, 0.16, 0.88, pal.brass, 1);
-        if (!reducedMotion) allocFx("cajon_shaker", cx, filY, 0.24, 0.58, pal.brass, 1);
-        state.kickPulse = Math.max(state.kickPulse, 0.62);
-        state.snarePulse = Math.max(state.snarePulse, 0.52);
-      } else if (kit === "brush") {
-        /* Soft breathing coated-head glow + 3 staggered wire-brush sweep arcs */
-        spawnRipple(cx, cy, 0.66, pal.secondary, { kit: "brush" });
-        brushDirToggle = -brushDirToggle;
-        allocFx("brush_sweep", cx, cy, 0.42, 0.92, pal.secondary, brushDirToggle);
-        state.snarePulse = Math.max(state.snarePulse, 0.58);
-        state.hatPulse = Math.max(state.hatPulse, 0.36);
-      } else if (kit === "folk") {
-        /* Crisp natural double acoustic rings + snare-wire buzz + brass filament glint */
-        allocRipple(cx, cy, 0.82, pal.primary, { kit: "folk", maxR: 0.24, speed: 0.016, damp: 0.86, lineW: 1.6 });
-        if (!reducedMotion) {
-          allocRipple(cx, cy, 0.56, pal.brass, { kit: "folk", startR: 0.006, maxR: 0.18, speed: 0.011, damp: 0.84, lineW: 1.1 });
-        }
-        allocFx("folk_wire", cx, cy, 0.15, 0.82, pal.secondary, 1);
-        allocFx("folk_glint", cx, filY, 0.24, 0.76, pal.brass, 1);
-        state.kickPulse = Math.max(state.kickPulse, 0.54);
-        state.snarePulse = Math.max(state.snarePulse, 0.58);
-      } else if (kit === "tape") {
-        /* Overdamped tea-towel dry squash (no long ripple tail) + tight warm caramel halo */
-        tapeSquash = Math.max(tapeSquash, 0.94);
-        spawnRipple(cx, cy, 0.78, pal.primary, { kit: "tape" });
-        state.kickPulse = Math.max(state.kickPulse, 0.56);
-        state.snarePulse = Math.max(state.snarePulse, 0.46);
-      } else if (kit === "808") {
-        /* Crisp sub-bass pulse + sharp clap/rim transient spike + vertical precision tick */
-        spawnRipple(cx, cy, 0.82, pal.primary, { kit: "808" });
-        allocFx("clap_spike", cx, filY, 0.10, 0.88, pal.secondary, 1);
-        allocFx("hat_tick", cx, filY, 0.15, 0.84, pal.brass, 1);
-        state.kickPulse = Math.max(state.kickPulse, 0.78);
-      } else if (kit === "arena") {
-        /* High-velocity stadium double shockwave + horizontal rimshot light flare */
-        spawnRipple(cx, cy, 0.88, pal.primary, { kit: "arena" });
-        if (!reducedMotion) allocFx("arena_flare", cx, cy, 0.26, 0.80, pal.secondary, 1);
-        state.kickPulse = Math.max(state.kickPulse, 0.76);
-        state.snarePulse = Math.max(state.snarePulse, 0.64);
-      } else if (kit === "zen") {
-        /* 3 slow concentric ink-wash ripples + clear celadon woodblock droplet */
-        spawnRipple(cx, cy, 0.86, pal.primary, { kit: "zen" });
-        allocFx("zen_drop", cx, filY, 0.48, 0.92, [118, 224, 188], 1);
-        state.kickPulse = Math.max(state.kickPulse, 0.46);
-        state.rimPulse = Math.max(state.rimPulse, 0.68);
-      } else {
-        spawnRipple(cx, cy, 0.76, pal.primary, { kit: kit });
-        state.kickPulse = Math.max(state.kickPulse, 0.58);
-      }
+      padPress[3] = 0.92;
+      padPress[2] = 0.72;
+      triggerCellStrike(3, 0, 0.88);
+      triggerCellStrike(2, beat2Step, 0.72);
+      beatStrike[0] = 0.82;
+      beatRingAge[0] = 0.001;
+      state.kickPulse = Math.max(state.kickPulse, 0.65);
+      state.snarePulse = Math.max(state.snarePulse, 0.55);
       ensureLoop();
     }
 
+    /* Compute real swung step duration matching drum-engine.js */
+    function computeStepDurationMs(spec, swingInfo, stepIndex, baseMs) {
+      var s = swingInfo.swing;
+      var hasSwing = s > 0.005 && (spec.steps === 16 || spec.steps === 20);
+      if (!hasSwing || spec.spb !== 4) return baseMs;
+      var stepInBeat = stepIndex % 4;
+      if (swingInfo.mode === "16th") {
+        return (stepInBeat % 2 === 0) ? baseMs * (1 + s * 0.55) : baseMs * (1 - s * 0.55);
+      }
+      return (stepInBeat === 0 || stepInBeat === 1) ? baseMs * (1 + s * 0.5) : baseMs * (1 - s * 0.5);
+    }
+
     /* ------------------------------------------------------------------------
-     * Beat & Hit Callback from PocketDrumEngine
+     * Beat & Hit Callback from PocketDrumEngine (100% Strike-Locked!)
      * ------------------------------------------------------------------------ */
     function highlightBeat(stepIndex, totalSteps, fillActive, meta) {
       var g = getSelectedGroove();
@@ -1056,37 +1003,26 @@
         outroPad.classList.toggle("is-armed", Boolean(engine.outroPending));
       }
 
-      /* Beat 1 physical pulse: BPM baseline bar + active pad + header theme orb + subtle brand-nod */
+      /* Restrained Beat-1 underline cue ONLY (keep header/theme/section buttons rock-steady!) */
       if (isOnBeat && curBeat === 0 && !isCountIn) {
         var dial = document.getElementById("bpm-dial");
         var beatBar = document.querySelector(".bpm-beat-bar");
-        var themeOrb = document.querySelector(".theme-orb");
-        var activePad = document.querySelector(".live-pad.is-active");
-        var brandNod = document.querySelector(".brand-nod");
         if (dial) dial.classList.add("is-beat-one");
         if (beatBar) beatBar.classList.add("is-beat-one");
-        if (themeOrb) themeOrb.classList.add("is-beat-pulse");
-        if (activePad) activePad.classList.add("is-beat-thump");
-        if (brandNod) brandNod.classList.add("is-beat-nod");
         if (beatThumpTimer) window.clearTimeout(beatThumpTimer);
         beatThumpTimer = window.setTimeout(function () {
           if (dial) dial.classList.remove("is-beat-one");
           if (beatBar) beatBar.classList.remove("is-beat-one");
-          if (themeOrb) themeOrb.classList.remove("is-beat-pulse");
-          if (activePad) activePad.classList.remove("is-beat-thump");
-        }, 120);
-        if (brandNod) {
-          if (brandNodTimer) window.clearTimeout(brandNodTimer);
-          brandNodTimer = window.setTimeout(function () {
-            if (brandNod) brandNod.classList.remove("is-beat-nod");
-          }, 150);
-        }
+        }, 110);
       }
 
+      var baseStepMs = Math.max(45, engine.getStepDurationSec() * 1000);
+      var swingInfo = getEffectiveSwingInfo(g);
       state.step = stepIndex;
       state.totalSteps = steps;
       state.lastStepMs = performance.now();
-      state.stepDurMs = Math.max(45, engine.getStepDurationSec() * 1000);
+      state.stepDurMs = baseStepMs;
+      state.curStepDurMs = Math.max(30, computeStepDurationMs(spec, swingInfo, stepIndex, baseStepMs));
       state.fillActive = Boolean(fillActive);
       localTapTimes.length = 0;
 
@@ -1095,84 +1031,41 @@
         state.barCount = meta.barCount || state.barCount;
         if (stepIndex === 0 || state.barCount !== prevBar || fillActive) updateHud();
 
-        var kit = meta.kit || engine.kit || "cajon";
-        var theme = getActiveTheme();
-        var pal = THEME_PALETTES[theme] || THEME_PALETTES.calfskin;
-        var nx = (stepIndex + 0.5) / steps;
-        var beatNx = getBeatNodeNormalizedX(spec, curBeat);
-        lastHitNx = nx;
-        lastBeatX = beatNx;
+        var hatV = Math.max(meta.hat || 0, meta.crash || 0);
+        var rimV = Math.max(meta.rim || 0, meta.tom || 0);
+        var snareV = meta.snare || 0;
+        var kickV = meta.kick || 0;
 
-        if (meta.kick > 0) {
-          state.kickPulse = Math.max(state.kickPulse, meta.kick);
-          if (kit === "tape") {
-            tapeSquash = Math.max(tapeSquash, 0.72 + meta.kick * 0.28);
-          }
-          spawnRipple(beatNx, 0.44, meta.kick, pal.primary, { kit: kit });
-        }
+        /* Keep aggregate envelopes strictly for Console VU fallback & Terracotta heater sag */
+        if (kickV > 0) state.kickPulse = Math.max(state.kickPulse, kickV);
+        if (snareV > 0) state.snarePulse = Math.max(state.snarePulse, snareV);
+        if (hatV > 0) state.hatPulse = Math.max(state.hatPulse, hatV);
+        if (rimV > 0) state.rimPulse = Math.max(state.rimPulse, rimV);
+        if (meta.crash > 0) state.crashPulse = Math.max(state.crashPulse, meta.crash);
 
-        if (meta.snare > 0) {
-          state.snarePulse = Math.max(state.snarePulse, meta.snare);
-          if (kit === "cajon") {
-            allocFx("cajon_slap", beatNx, 0.44, 0.11, meta.snare, pal.brass, 1);
-          } else if (kit === "brush") {
-            brushDirToggle = -brushDirToggle;
-            allocFx("brush_sweep", beatNx, 0.44, 0.34, meta.snare, pal.secondary, brushDirToggle);
-          } else if (kit === "folk") {
-            allocFx("folk_wire", beatNx, 0.44, 0.115, meta.snare, pal.secondary, 1);
-          } else if (kit === "tape") {
-            tapeSquash = Math.max(tapeSquash, 0.62 + meta.snare * 0.28);
-            allocRipple(beatNx, 0.44, meta.snare * 0.65, pal.brass, { kit: "tape", maxR: 0.085, speed: 0.007, damp: 0.72, kind: "soft" });
-          } else if (kit === "808") {
-            allocFx("clap_spike", nx, 0.78, 0.065, meta.snare, pal.secondary, 1);
-          } else if (kit === "arena") {
-            if (meta.snare >= 0.80 && !reducedMotion) {
-              allocFx("arena_flare", beatNx, 0.44, 0.22, meta.snare, pal.secondary, 1);
-            } else {
-              allocRipple(beatNx, 0.44, meta.snare * 0.72, pal.secondary, { kit: "arena", maxR: 0.22, speed: 0.016, damp: 0.89 });
+        if (isCountIn) {
+          beatStrike[curBeat] = 0.78;
+          beatRingAge[curBeat] = 0.001;
+          padStrike[1] = 0.70;
+        } else {
+          /* Fire strike impulses STRICTLY on the actual sounded drum cells! */
+          if (hatV > 0) triggerCellStrike(0, stepIndex, hatV);
+          if (rimV > 0) triggerCellStrike(1, stepIndex, rimV);
+          if (snareV > 0) triggerCellStrike(2, stepIndex, snareV);
+          if (kickV > 0) triggerCellStrike(3, stepIndex, kickV);
+          if (meta.crash > 0 && stepIndex === 0) {
+            crashDotRing = 0.001;
+            if (!engine.isPlaying && meta.crash > 0.40) {
+              filamentState.target = 0;
             }
-          } else if (kit === "zen") {
-            allocRipple(beatNx, 0.44, meta.snare * 0.75, pal.secondary, { kit: "zen", maxR: 0.26, speed: 0.0085, damp: 0.93, kind: "ink" });
           }
-        }
-
-        if (meta.rim > 0 || meta.tom > 0) {
-          var rVal = Math.max(meta.rim || 0, meta.tom || 0);
-          state.rimPulse = Math.max(state.rimPulse, rVal);
-          if (kit === "zen" && !isCountIn) {
-            allocFx("zen_drop", nx, 0.78, 0.38, rVal, [118, 224, 188], 1);
-          } else if (rVal > 0.35 && !isCountIn) {
-            allocRipple(beatNx, 0.44, rVal * 0.68, engine.topperMode ? [78, 227, 173] : pal.brass, { kit: kit, maxR: 0.16 });
-          }
-        }
-
-        if (meta.hat > 0) {
-          state.hatPulse = Math.max(state.hatPulse, meta.hat);
-          if (kit === "cajon" && !reducedMotion && meta.hat >= 0.32) {
-            allocFx("cajon_shaker", nx, 0.78, 0.18, meta.hat, pal.brass, 1);
-          } else if (kit === "brush" && meta.hat >= 0.55) {
-            brushDirToggle = -brushDirToggle;
-            allocFx("brush_sweep", beatNx, 0.44, 0.30, meta.hat * 0.72, pal.secondary, brushDirToggle);
-          } else if (kit === "folk" && meta.hat >= 0.68) {
-            allocFx("folk_glint", nx, 0.78, 0.16, meta.hat, pal.brass, 1);
-          } else if (kit === "808" && meta.hat >= 0.38) {
-            allocFx("hat_tick", nx, 0.78, 0.09, meta.hat, pal.brass, 1);
-          }
-        }
-
-        if (meta.crash > 0) {
-          state.crashPulse = Math.max(state.crashPulse, meta.crash);
-          if (!reducedMotion) crashSweep = Math.max(crashSweep, meta.crash);
-          if (kit === "zen") {
-            allocFx("zen_gong", 0.5, 0.46, 1.25, meta.crash, pal.brass, 1);
-          }
-          /* Final Outro Crash Ceremony (engine stops scheduling immediately before final beat-1 crash) */
-          if (!engine.isPlaying && meta.crash > 0.40) {
-            outroHalo.active = true;
-            outroHalo.age = 0;
-            outroHalo.dur = 1.45;
-            outroHalo.rgb = pal.primary;
-            filamentState.target = 0;
+          /* Beat station pops ONLY when an actual drum strikes on that beat! */
+          if (isOnBeat) {
+            var beatHit = Math.max(kickV, snareV, rimV * 0.85, hatV * 0.55);
+            if (beatHit > 0.05) {
+              beatStrike[curBeat] = Math.max(beatStrike[curBeat], beatHit);
+              beatRingAge[curBeat] = 0.001;
+            }
           }
         }
       }
@@ -1351,8 +1244,8 @@
       }
     }
 
-    /* Theme 3 (bluenote) subtle concentric vinyl micro-grooves + 33⅓ RPM satin sheen */
-    function drawBluenoteVinylBackdrop(ctx, w, h, dpr, nowMs) {
+    /* Theme 3 (bluenote) subtle static concentric vinyl micro-grooves (calm, zero distracting spin) */
+    function drawBluenoteVinylBackdrop(ctx, w, h, dpr) {
       if (!vinylCache.canvas || vinylCache.w !== w || vinylCache.h !== h) {
         var vc = document.createElement("canvas");
         vc.width = w;
@@ -1362,7 +1255,7 @@
           var vcx = w * 0.5;
           var vcy = h * 0.52;
           var maxR = Math.sqrt(vcx * vcx + vcy * vcy);
-          vg.strokeStyle = "rgba(224, 172, 72, 0.032)";
+          vg.strokeStyle = "rgba(224, 172, 72, 0.028)";
           vg.lineWidth = Math.max(0.8, 0.65 * dpr);
           for (var r = 18 * dpr; r < maxR; r += 6.5 * dpr) {
             vg.beginPath();
@@ -1377,35 +1270,6 @@
       if (vinylCache.canvas) {
         ctx.drawImage(vinylCache.canvas, 0, 0);
       }
-
-      /* 33⅓ RPM (1800ms / rev) dual opposite satin sheen wedges (only brightens softly while playing) */
-      var sheenAlpha = engine.isPlaying ? 0.042 : 0.016;
-      var angle = (engine.isPlaying && !reducedMotion)
-        ? ((((nowMs % 1800) + 1800) % 1800) / 1800) * Math.PI * 2
-        : (Math.PI * 0.25);
-      var cx = w * 0.5;
-      var cy = h * 0.52;
-      var rad = Math.max(w, h) * 0.62;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(angle);
-      var wedgeSpread = 0.26;
-      for (var s = 0; s < 2; s += 1) {
-        ctx.save();
-        ctx.rotate(s * Math.PI);
-        var grad = ctx.createRadialGradient(0, 0, 12 * dpr, 0, 0, rad);
-        grad.addColorStop(0, "rgba(232, 185, 94, 0)");
-        grad.addColorStop(0.45, "rgba(232, 185, 94, " + sheenAlpha.toFixed(3) + ")");
-        grad.addColorStop(1, "rgba(232, 185, 94, 0)");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, rad, -wedgeSpread, wedgeSpread);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
     }
 
     /* Theme 5 (terracotta) 0.55s blackbody filament warm-up / 1.1s cooldown bottom glow */
@@ -2125,448 +1989,134 @@
     }
 
     /* ------------------------------------------------------------------------
-     * FEEL MODE — Acoustic Membrane × Standing-Wave Beat Stations
+     * FEEL MODE — Strike-Locked Beat Anchors × 4-Voice Rhythmic Hit Score
+     * (Every visual motion happens STRICTLY on real drum strikes — zero clutter!)
      * ------------------------------------------------------------------------ */
-    function drawFeelBeatNode(ctx, kit, theme, pal, cx, cy, baseR, beatIdx, isOne, isLeader, isBackbeat, isLit, pulseBoost, outroDim, dpr) {
-      var squash = (kit === "tape" && isLit) ? (1 + tapeSquash * 0.085) : 1.0;
-      var scale = (isOne ? 1.16 : 1.0) * (1 + pulseBoost * 0.14) * squash;
-      var r = baseR * scale;
-      var col = isOne ? pal.primary : pal.secondary;
-      var dimFactor = 1 - outroDim;
+    function computeFeelMeasureLayout(spec, w, h, cssH, dpr, theme) {
+      var steps = Math.max(1, spec.steps || 16);
+      var splits = spec.splitAfterStep || [];
+      var padLeft = 30 * dpr;
+      var padRight = 14 * dpr;
+      var innerW = Math.max(60 * dpr, w - padLeft - padRight);
+      var splitGap = splits.length > 0 ? 5.5 * dpr : 0;
+      var colW = (innerW - splits.length * splitGap) / steps;
 
-      /* Theme 1 (calfskin) Beat-1 double caramel breathing halo */
-      if (isOne && isLit && theme === "calfskin") {
-        drawGlowAt(ctx, cx, cy, r * 2.55, [234, 136, 60], 0.34 * dimFactor);
-        drawGlowAt(ctx, cx, cy, r * 1.65, [245, 178, 98], 0.28 * dimFactor);
-      } else if (isLit) {
-        drawGlowAt(ctx, cx, cy, r * 2.1, col, (kit === "brush" ? 0.24 : 0.28) * dimFactor);
+      var stepXs = new Array(steps);
+      var curX = padLeft;
+      for (var s = 0; s < steps; s += 1) {
+        stepXs[s] = curX + colW * 0.5;
+        curX += colW;
+        if (splits.indexOf(s) >= 0) curX += splitGap;
       }
 
-      /* Odd-meter group leader crisp top accent tick (beats 1, 3, 5 in 7/8; beat 4 in 5/4) */
+      var beatXs = new Array(spec.bpb);
+      for (var b = 0; b < spec.bpb; b += 1) {
+        var bStep = Math.min(steps - 1, b * spec.spb);
+        beatXs[b] = stepXs[bStep];
+      }
+
+      var minBeatDist = spec.spb * colW;
+      var baseR = clamp(Math.min(minBeatDist * 0.28, h * 0.095, 14.5 * dpr), 9.5 * dpr, 15.0 * dpr);
+      var beatY = Math.max(baseR + 10 * dpr, h * 0.22);
+      var bottomSafe = (theme === "console" && cssH >= 165) ? 23 * dpr : 18 * dpr;
+      var idleReserve = engine.isPlaying ? 4 * dpr : 13 * dpr;
+      var scoreTop = beatY + baseR + 11 * dpr;
+      var scoreBot = Math.max(scoreTop + 44 * dpr, h - bottomSafe - idleReserve);
+
+      return {
+        padLeft: padLeft,
+        padRight: padRight,
+        innerW: innerW,
+        colW: colW,
+        stepXs: stepXs,
+        beatXs: beatXs,
+        baseR: baseR,
+        beatY: beatY,
+        scoreTop: scoreTop,
+        scoreBot: scoreBot,
+        scoreH: scoreBot - scoreTop
+      };
+    }
+
+    function drawFeelBeatNode(ctx, kit, theme, pal, cx, cy, baseR, beatIdx, isOne, isLeader, isCurBeat, strikeAmt, ringP, dpr) {
+      var pop = 1 + strikeAmt * 0.09;
+      var r = baseR * (isOne ? 1.08 : 0.96) * pop;
+      var col = isOne ? pal.primary : pal.secondary;
+
+      /* Crisp localized strike ring strictly around THIS beat station on actual drum hit */
+      if (ringP > 0 && ringP < 1 && !reducedMotion) {
+        var e = 1 - Math.pow(1 - ringP, 2.3);
+        var ringAlpha = (1 - ringP) * (0.28 + strikeAmt * 0.56);
+        var expand = (kit === "tape" ? 4.5 : 8.5) * dpr * e;
+        ctx.strokeStyle = rgbaStr(col, ringAlpha);
+        ctx.lineWidth = (1.35 * (1 - ringP * 0.45)) * dpr;
+        if (kit === "808") {
+          var rk = (r + expand) * 1.84;
+          roundRectPath(ctx, cx - rk * 0.5, cy - rk * 0.5, rk, rk, Math.min(8 * dpr, rk * 0.24));
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r + expand, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      /* Tight localized glow strictly when this beat is actually struck */
+      if (strikeAmt > 0.04) {
+        drawGlowAt(ctx, cx, cy, r * 1.85, col, strikeAmt * 0.34);
+      }
+
+      /* Odd-meter group leader subtle top tick (beats 4 in 5/4; beats 3 & 5 in 7/8) */
       if (isLeader && !isOne) {
-        ctx.strokeStyle = rgbaStr(pal.brass, (isLit ? 0.92 : 0.45) * dimFactor);
-        ctx.lineWidth = 1.6 * dpr;
+        ctx.strokeStyle = rgbaStr(pal.brass, isCurBeat ? 0.85 : 0.36);
+        ctx.lineWidth = 1.4 * dpr;
         ctx.beginPath();
-        ctx.moveTo(cx, cy - r - 6.5 * dpr);
-        ctx.lineTo(cx, cy - r - 2.5 * dpr);
+        ctx.moveTo(cx, cy - r - 5 * dpr);
+        ctx.lineTo(cx, cy - r - 2 * dpr);
         ctx.stroke();
       }
+
+      var fillA = strikeAmt > 0.05
+        ? (0.18 + strikeAmt * 0.68)
+        : (isCurBeat ? (isOne ? 0.24 : 0.14) : (isOne ? 0.14 : 0.06));
+      var strokeA = strikeAmt > 0.05
+        ? (0.55 + strikeAmt * 0.43)
+        : (isCurBeat ? 0.62 : (isOne ? 0.48 : 0.22));
 
       if (kit === "808") {
-        /* Rounded-square hardware keycap + bottom LED bar */
-        var kSize = r * 1.88;
+        var kSize = r * 1.82;
         var kx = cx - kSize * 0.5;
         var ky = cy - kSize * 0.5;
-        var kr = Math.min(9 * dpr, kSize * 0.24);
+        var kr = Math.min(7 * dpr, kSize * 0.24);
         var kCol = theme === "field808" ? TR808_COLORS[beatIdx % 4] : col;
-
-        ctx.fillStyle = rgbaStr(kCol, (isLit ? 0.92 : (isOne ? 0.20 : 0.10)) * dimFactor);
+        ctx.fillStyle = rgbaStr(kCol, fillA);
         roundRectPath(ctx, kx, ky, kSize, kSize, kr);
         ctx.fill();
-
-        ctx.strokeStyle = rgbaStr(kCol, (isLit ? 0.96 : (isOne ? 0.52 : 0.26)) * dimFactor);
-        ctx.lineWidth = (isOne ? 1.5 : 1.1) * dpr;
-        ctx.stroke();
-
-        /* Bottom embedded LED bar */
-        var ledW = kSize * 0.54;
-        var ledH = Math.max(2.4 * dpr, kSize * 0.09);
-        ctx.fillStyle = isLit
-          ? "rgba(255, 255, 255, 0.96)"
-          : rgbaStr(kCol, (isOne ? 0.85 : 0.52) * dimFactor);
-        roundRectPath(ctx, cx - ledW * 0.5, ky + kSize - ledH - 4.2 * dpr, ledW, ledH, ledH * 0.5);
-        ctx.fill();
-      } else if (kit === "brush") {
-        /* Airy open dual concentric thin arcs */
-        ctx.fillStyle = rgbaStr(col, (isLit ? 0.24 : (isOne ? 0.09 : 0.04)) * dimFactor);
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = rgbaStr(col, (isLit ? 0.94 : (isOne ? 0.54 : 0.26)) * dimFactor);
-        ctx.lineWidth = (isLit ? 1.7 : 1.15) * dpr;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, -Math.PI * 0.82, Math.PI * 0.68);
-        ctx.stroke();
-
-        ctx.strokeStyle = rgbaStr(pal.ink, (isLit ? 0.56 : 0.20) * dimFactor);
-        ctx.lineWidth = 0.9 * dpr;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r * 0.78, Math.PI * 0.12, Math.PI * 1.55);
-        ctx.stroke();
-      } else if (kit === "tape") {
-        /* Matte damped circular soft pad (no sharp glare) */
-        ctx.fillStyle = rgbaStr(col, (isLit ? 0.84 : (isOne ? 0.22 : 0.11)) * dimFactor);
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = rgbaStr(pal.brass, (isLit ? 0.72 : (isOne ? 0.36 : 0.16)) * dimFactor);
-        ctx.lineWidth = 1.4 * dpr;
-        ctx.stroke();
-      } else if (kit === "zen") {
-        /* Calligraphic ink-brush Enso circle ring */
-        ctx.fillStyle = rgbaStr(col, (isLit ? 0.20 : 0.035) * dimFactor);
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = rgbaStr(col, (isLit ? 0.95 : (isOne ? 0.56 : 0.28)) * dimFactor);
-        ctx.lineWidth = (isLit ? 2.3 : 1.5) * dpr;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, -Math.PI * 0.65, Math.PI * 1.18);
-        ctx.stroke();
-
-        ctx.strokeStyle = rgbaStr(col, (isLit ? 0.45 : 0.16) * dimFactor);
-        ctx.lineWidth = 0.9 * dpr;
-        ctx.beginPath();
-        ctx.arc(cx + 0.6 * dpr, cy + 0.4 * dpr, r * 0.93, Math.PI * 0.2, Math.PI * 1.85);
+        ctx.strokeStyle = rgbaStr(kCol, strokeA);
+        ctx.lineWidth = (isOne ? 1.4 : 1.1) * dpr;
         ctx.stroke();
       } else {
-        /* cajon, folk, arena: sculpted acoustic resonance bezel */
-        var outerR = r + (isOne ? 4.8 : 3.4) * dpr + chorusAperture * 1.5 * dpr;
-        if (isOne || isLit || kit === "arena") {
-          ctx.strokeStyle = rgbaStr(col, (isLit ? 0.48 : (isOne ? 0.26 : 0.12)) * dimFactor);
-          ctx.lineWidth = (kit === "arena" ? 1.8 : 1.15) * dpr;
-          ctx.beginPath();
-          ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
-        /* Recessed drumhead fill */
-        ctx.fillStyle = rgbaStr(col, (isLit ? 0.92 : (isOne ? 0.22 : 0.10)) * dimFactor);
+        ctx.fillStyle = rgbaStr(col, fillA);
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
-
-        /* Rim ring (beats 2 & 4 subtly stronger backbeat rim in 4/4) */
-        ctx.strokeStyle = rgbaStr(isOne ? pal.brass : col, (isLit ? 0.98 : (isBackbeat ? 0.44 : (isOne ? 0.56 : 0.26))) * dimFactor);
-        ctx.lineWidth = (kit === "arena" ? 2.0 : (isOne ? 1.65 : 1.25)) * dpr;
+        ctx.strokeStyle = rgbaStr(isOne ? pal.brass : col, strokeA);
+        ctx.lineWidth = (isOne ? 1.5 : 1.15) * dpr;
         ctx.stroke();
-
-        /* Cajon subtle inner brass lathe ring */
-        if (kit === "cajon" && r >= 13 * dpr) {
-          ctx.strokeStyle = rgbaStr(pal.brass, (isLit ? 0.46 : 0.20) * dimFactor);
-          ctx.lineWidth = 0.85 * dpr;
-          ctx.beginPath();
-          ctx.arc(cx, cy, r * 0.74, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
-        /* Folk kit: 4 tiny drum-shell lug dots at 12, 3, 6, 9 o'clock */
-        if (kit === "folk") {
-          ctx.fillStyle = rgbaStr(pal.brass, (isLit ? 0.88 : 0.44) * dimFactor);
-          var lugR = r + 2.4 * dpr;
-          for (var la = 0; la < 4; la += 1) {
-            var ang = la * Math.PI * 0.5;
-            ctx.beginPath();
-            ctx.arc(cx + Math.cos(ang) * lugR, cy + Math.sin(ang) * lugR, 1.15 * dpr, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
       }
 
-      /* Beat Numeral */
-      var numSize = Math.round(clamp(baseR * 0.68, 10 * dpr, 15 * dpr));
+      /* Crisp Beat Numeral */
+      var numSize = Math.round(clamp(baseR * 0.72, 9.5 * dpr, 13 * dpr));
       ctx.font = "700 " + numSize + "px " + (kit === "808" ? FONT_MONO : FONT_SANS);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      var darkOnLit = isLit && kit !== "brush" && kit !== "zen";
-      ctx.fillStyle = darkOnLit
-        ? rgbaStr(pal.bg, 0.95)
-        : rgbaStr(isLit ? [255, 255, 255] : pal.ink, (isLit ? 0.98 : (isOne ? 0.88 : 0.62)) * dimFactor);
-      ctx.fillText(String(beatIdx + 1), cx, cy + (kit === "808" ? -1.5 * dpr : 0.5 * dpr));
+      var darkInk = strikeAmt > 0.42;
+      ctx.fillStyle = darkInk
+        ? rgbaStr(pal.bg, 0.96)
+        : rgbaStr(pal.ink, isCurBeat ? 0.95 : (isOne ? 0.86 : 0.58));
+      ctx.fillText(String(beatIdx + 1), cx, cy + 0.5 * dpr);
     }
 
-    /* Compute exact swung normalized beat progress u in [0..1] + swung apex uPeak */
-    function computeBeatProgress(spec, swingInfo, nowMs) {
-      var steps = spec.steps;
-      var spb = spec.spb;
-      var curBeat = Math.floor(state.step / spb) % spec.bpb;
-      var stepInBeat = state.step % spb;
-      var s = swingInfo.swing;
-      var hasSwing = s > 0.005 && (steps === 16 || steps === 20);
-      var is16th = swingInfo.mode === "16th";
-
-      /* Compute real duration of current step matching drum-engine.js L1427-1440 */
-      var baseMs = Math.max(40, state.stepDurMs);
-      var curDurMs = baseMs;
-      var startU = stepInBeat / spb;
-      var endU = (stepInBeat + 1) / spb;
-
-      if (hasSwing && spb === 4) {
-        if (is16th) {
-          var pts16 = [0, 0.25 + 0.1375 * s, 0.5, 0.75 + 0.1375 * s, 1.0];
-          startU = pts16[stepInBeat];
-          endU = pts16[stepInBeat + 1];
-          curDurMs = (stepInBeat % 2 === 0) ? baseMs * (1 + s * 0.55) : baseMs * (1 - s * 0.55);
-        } else {
-          var pts8 = [0, 0.25 + 0.125 * s, 0.5 + 0.25 * s, 0.75 + 0.125 * s, 1.0];
-          startU = pts8[stepInBeat];
-          endU = pts8[stepInBeat + 1];
-          curDurMs = (stepInBeat === 0 || stepInBeat === 1) ? baseMs * (1 + s * 0.5) : baseMs * (1 - s * 0.5);
-        }
-      }
-
-      var sub = clamp((nowMs - state.lastStepMs) / Math.max(30, curDurMs), 0, 0.995);
-      var u = clamp(lerp(startU, endU, sub), 0, 0.999);
-      var uPeak = hasSwing ? (0.5 + (is16th ? 0.275 : 0.25) * s) : 0.5;
-      return { curBeat: curBeat, u: u, uPeak: clamp(uPeak, 0.5, 0.65) };
-    }
-
-    /* Parabolic Impulse Arc soaring between beat stations (deforms naturally with Swing!) */
-    function drawParabolicArc(ctx, layout, spec, prog, h, dpr, pal) {
-      if (!engine.isPlaying || state.step < 0 || spec.bpb < 2) return;
-      var cur = prog.curBeat;
-      var next = (cur + 1) % spec.bpb;
-      var x0 = layout.xs[cur];
-      var y0 = layout.ys[cur] - layout.baseR * 0.92;
-      var x1 = layout.xs[next];
-      var y1 = layout.ys[next] - layout.baseR * 0.92;
-      var isWrap = next === 0;
-
-      /* Reserve safe headroom above nodes (never clips top edge on SE 152px) */
-      var maxLift = Math.max(12 * dpr, Math.min(28 * dpr, y0 - 11 * dpr));
-      var arcH = isWrap ? maxLift * 0.72 : maxLift;
-      var uPeak = prog.uPeak;
-      var skewPow = Math.log(0.5) / Math.log(uPeak);
-
-      function samplePoint(uVal) {
-        var wv = Math.pow(clamp(uVal, 0, 1), skewPow);
-        var lift = 4 * wv * (1 - wv);
-        return {
-          x: lerp(x0, x1, uVal),
-          y: lerp(y0, y1, uVal) - lift * arcH
-        };
-      }
-
-      /* Ghost full predicted parabola trajectory (very subtle guide) */
-      ctx.save();
-      ctx.strokeStyle = rgbaStr(pal.ink, isWrap ? 0.06 : 0.11);
-      ctx.lineWidth = 1 * dpr;
-      ctx.beginPath();
-      for (var gi = 0; gi <= 16; gi += 1) {
-        var gp = samplePoint(gi / 16);
-        if (gi === 0) ctx.moveTo(gp.x, gp.y);
-        else ctx.lineTo(gp.x, gp.y);
-      }
-      ctx.stroke();
-
-      /* Glowing comet tail behind current position */
-      var tailSpan = reducedMotion ? 0.12 : 0.34;
-      var uHead = prog.u;
-      var uStart = Math.max(0, uHead - tailSpan);
-      var segs = 12;
-      for (var si = 0; si < segs; si += 1) {
-        var ua = lerp(uStart, uHead, si / segs);
-        var ub = lerp(uStart, uHead, (si + 1) / segs);
-        var pa = samplePoint(ua);
-        var pb = samplePoint(ub);
-        var frac = (si + 1) / segs;
-        ctx.strokeStyle = rgbaStr(pal.primary, (isWrap ? 0.45 : 0.82) * frac * frac);
-        ctx.lineWidth = (0.9 + frac * 1.4) * dpr;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(pa.x, pa.y);
-        ctx.lineTo(pb.x, pb.y);
-        ctx.stroke();
-      }
-
-      /* Glowing impulse head */
-      var head = samplePoint(uHead);
-      drawGlowAt(ctx, head.x, head.y, (isWrap ? 8 : 11) * dpr, pal.primary, isWrap ? 0.48 : 0.78);
-      ctx.fillStyle = "rgba(255, 252, 245, " + (isWrap ? "0.78" : "0.96") + ")";
-      ctx.beginPath();
-      ctx.arc(head.x, head.y, (isWrap ? 2.1 : 2.7) * dpr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    /* Real-Signal Acoustic Tension Filament + 16th Vernier Ticks + Odd-Meter Grouping Brackets */
-    function drawTensionFilament(ctx, kit, spec, layout, x0, spanW, stringY, w, dpr, nowMs, pal) {
-      var apertureScale = lerp(0.78, 1.08, chorusAperture);
-      var isFill = Boolean(state.fillActive || engine.fillPending || engine.fillAtHalfBar);
-      var fillArch = -4.6 * dpr * fillTension;
-      var hitX = x0 + lastHitNx * spanW;
-      var deflectX = x0 + tapDeflectNx * spanW;
-
-      var kickA = state.kickPulse * apertureScale;
-      var snareA = state.snarePulse * apertureScale;
-      var hatA = state.hatPulse * apertureScale;
-      var activeEnergy = kickA + snareA + hatA + tapDeflect;
-
-      var samples = 72;
-      ctx.save();
-      ctx.beginPath();
-      for (var i = 0; i <= samples; i += 1) {
-        var frac = i / samples;
-        var px = x0 + frac * spanW;
-        var edgePin = Math.sin(frac * Math.PI); /* Zero displacement at string anchors */
-        var dy = fillArch * edgePin;
-
-        if (activeEnergy > 0.005) {
-          var distHit = (px - hitX) / Math.max(24 * dpr, spanW * 0.24);
-          var envHit = Math.exp(-distHit * distHit);
-
-          if (kit === "808") {
-            /* Crisp precision oscilloscope sub-bass damped sine/square wave */
-            var subWave = Math.sin((frac - lastHitNx) * 28.0 - nowMs * 0.025);
-            var shaped = Math.tanh(subWave * 2.2) * kickA * 10.5 * dpr * Math.exp(-Math.abs(distHit) * 0.75);
-            dy += shaped * edgePin;
-          } else if (kit === "tape") {
-            /* Warm soft-clipped wave + gentle analog wow/flutter */
-            var wow = (!reducedMotion && engine.isPlaying) ? Math.sin(nowMs * 0.0032 + frac * 4.5) * 0.8 * dpr : 0;
-            var rawT = (kickA * 10.0 * envHit + snareA * 3.8 * Math.sin(frac * 36)) * dpr;
-            dy += (Math.tanh(rawT / (8 * dpr)) * 7.5 * dpr + wow) * edgePin;
-          } else if (kit === "brush") {
-            /* Silky low-amplitude gentle ribbon wave */
-            var silk = Math.sin(frac * Math.PI * 3 + nowMs * 0.006) * (kickA * 4.5 + snareA * 2.6) * dpr;
-            dy += silk * edgePin;
-          } else if (kit === "arena") {
-            /* Deep stadium standing wave */
-            var stand = Math.sin(frac * Math.PI * 2) * kickA * 11.5 * dpr + envHit * kickA * 7.0 * dpr;
-            var buzzA = snareA * Math.sin(frac * 54 + nowMs * 0.04) * 3.4 * dpr * envHit;
-            dy += (stand + buzzA) * edgePin;
-          } else if (kit === "zen") {
-            /* Long slow meditative wave */
-            var zenW = Math.sin(frac * Math.PI * 2 - nowMs * 0.004) * kickA * 6.5 * dpr;
-            dy += zenW * edgePin;
-          } else {
-            /* cajon & folk: Gaussian palm/kick depression + high-freq snare shimmer */
-            var dip = kickA * (kit === "cajon" ? 11.5 : 8.5) * dpr * envHit;
-            var hf = snareA * Math.sin(frac * 46 + nowMs * 0.045) * 2.8 * dpr * envHit;
-            var shimmer = hatA * Math.sin(frac * 78 - nowMs * 0.06) * 1.1 * dpr;
-            dy += (dip + hf + shimmer) * edgePin;
-          }
-
-          /* Tap Tempo direct pluck depression */
-          if (tapDeflect > 0.01) {
-            var td = (px - deflectX) / Math.max(20 * dpr, spanW * 0.16);
-            dy += tapDeflect * 11.0 * dpr * Math.exp(-td * td) * edgePin;
-          }
-        }
-
-        var py = stringY + dy;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-
-      /* Filament stroke: calm warm wire at rest, illuminated by real drum hits & crash */
-      var lineAlpha = engine.isPlaying
-        ? clamp(0.28 + kickA * 0.42 + snareA * 0.28 + state.crashPulse * 0.4, 0.28, 0.92)
-        : (0.20 + tapDeflect * 0.55);
-      var filamentRgb = (state.crashPulse > 0.25 || isFill) ? pal.brass : pal.primary;
-      ctx.strokeStyle = rgbaStr(filamentRgb, lineAlpha);
-      ctx.lineWidth = (1.25 + kickA * 0.65) * dpr;
-      ctx.stroke();
-
-      /* Fill Crescendo left-to-right tension light sweep along filament */
-      if (isFill && engine.isPlaying && state.step >= 0) {
-        var fProg = (state.step + 0.5) / Math.max(1, spec.steps);
-        var fX = x0 + fProg * spanW;
-        drawGlowAt(ctx, fX, stringY + fillArch * 0.7, 16 * dpr, pal.brass, 0.55);
-      }
-
-      /* Precision step vernier ticks directly below filament */
-      var steps = spec.steps;
-      for (var s = 0; s < steps; s += 1) {
-        var sx = x0 + (s / Math.max(1, steps - 1)) * spanW;
-        var isBeat = (s % spec.spb) === 0;
-        var isCur = engine.isPlaying && state.step === s;
-        var tickH = isCur ? 6.5 * dpr : (isBeat ? 4.4 * dpr : 2.1 * dpr);
-        ctx.strokeStyle = isCur
-          ? rgbaStr(pal.primary, 0.95)
-          : (s === 0 ? rgbaStr(pal.brass, 0.60) : rgbaStr(pal.ink, isBeat ? 0.26 : 0.11));
-        ctx.lineWidth = (isCur ? 1.6 : 0.9) * dpr;
-        ctx.beginPath();
-        ctx.moveTo(sx, stringY + 4 * dpr);
-        ctx.lineTo(sx, stringY + 4 * dpr + tickH);
-        ctx.stroke();
-      }
-
-      /* Odd-meter subtle brass grouping brackets below vernier ticks (5/4 3+2, 7/8 2+2+3) */
-      if (spec.meter === "5/4" || spec.meter === "7/8") {
-        var hl = getMeterHighlightStrength(nowMs);
-        var bY = stringY + 12.5 * dpr;
-        var groupIdx = 0;
-        for (var gi = 0; gi < spec.groups.length; gi += 1) {
-          var gSize = spec.groups[gi];
-          var firstB = groupIdx;
-          var lastB = groupIdx + gSize - 1;
-          groupIdx += gSize;
-          var bx1 = layout.xs[firstB] - layout.baseR * 0.65;
-          var bx2 = layout.xs[lastB] + layout.baseR * 0.65;
-          ctx.strokeStyle = rgbaStr(pal.brass, 0.26 + hl * 0.68);
-          ctx.lineWidth = (1.0 + hl * 0.7) * dpr;
-          ctx.beginPath();
-          ctx.moveTo(bx1, bY - 2.5 * dpr);
-          ctx.lineTo(bx1, bY);
-          ctx.lineTo(bx2, bY);
-          ctx.lineTo(bx2, bY - 2.5 * dpr);
-          ctx.stroke();
-        }
-      }
-
-      ctx.restore();
-    }
-
-    /* Theme 3 (bluenote) engine-true Swing Offbeat Pips between beat stations */
-    function drawBluenoteSwingPips(ctx, layout, spec, swingInfo, dpr, pal) {
-      if (spec.isCompound68 || spec.bpb < 2) return;
-      var s = swingInfo.swing;
-      var is16th = swingInfo.mode === "16th";
-      var hasSwing = s > 0.005 && (spec.steps === 16 || spec.steps === 20);
-      var offU = hasSwing ? (0.5 + (is16th ? 0.275 : 0.25) * s) : 0.5;
-      var inGoldenZone = hasSwing && s >= 0.28 && s <= 0.36;
-      var lineY = layout.centerY + layout.baseR + 10 * dpr;
-
-      ctx.save();
-      for (var i = 0; i < spec.bpb - 1; i += 1) {
-        if (spec.splitAfterBeat.indexOf(i) >= 0) continue;
-        var xA = layout.xs[i];
-        var xB = layout.xs[i + 1];
-        var midX = lerp(xA, xB, 0.5);
-        var pipX = lerp(xA, xB, offU);
-        var goldenX = lerp(xA, xB, 0.5 + (is16th ? 0.275 : 0.25) * 0.333);
-
-        /* Subtle straight 50% reference tick */
-        ctx.strokeStyle = "rgba(237, 242, 250, 0.18)";
-        ctx.lineWidth = 0.9 * dpr;
-        ctx.beginPath();
-        ctx.moveTo(midX, lineY - 2.6 * dpr);
-        ctx.lineTo(midX, lineY + 2.6 * dpr);
-        ctx.stroke();
-
-        /* Subtle 2:1 jazz reference mark when swung */
-        if (hasSwing) {
-          ctx.strokeStyle = rgbaStr(pal.brass, inGoldenZone ? 0.55 : 0.16);
-          ctx.beginPath();
-          ctx.moveTo(goldenX, lineY - 2 * dpr);
-          ctx.lineTo(goldenX, lineY + 2 * dpr);
-          ctx.stroke();
-
-          /* Fine antique-gold deflection wire from 50% to swung offbeat */
-          ctx.strokeStyle = rgbaStr(pal.brass, inGoldenZone ? 0.72 : 0.44);
-          ctx.lineWidth = 1.1 * dpr;
-          ctx.beginPath();
-          ctx.moveTo(midX, lineY);
-          ctx.lineTo(pipX, lineY);
-          ctx.stroke();
-        }
-
-        /* Offbeat pip */
-        if (inGoldenZone) {
-          drawGlowAt(ctx, pipX, lineY, 7 * dpr, pal.accent, 0.42);
-        }
-        ctx.fillStyle = rgbaStr(pal.accent, inGoldenZone ? 0.96 : (hasSwing ? 0.80 : 0.34));
-        ctx.beginPath();
-        ctx.arc(pipX, lineY, (inGoldenZone ? 2.4 : 1.9) * dpr, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    /* Advance all fixed-capacity simulation pools uniformly every frame (mode- and tab-independent!) */
     function stepPools(dtSec) {
       var scaleDt = clamp(dtSec * 60, 0.2, 2.5);
       for (var ri = 0; ri < RIPPLE_CAP; ri += 1) {
@@ -2578,20 +2128,6 @@
           rp.active = false;
         }
       }
-      for (var fi = 0; fi < FX_CAP; fi += 1) {
-        var fx = fxPool[fi];
-        if (!fx.active) continue;
-        fx.age += dtSec;
-        if (fx.age >= fx.dur) {
-          fx.active = false;
-        }
-      }
-      if (outroHalo.active) {
-        outroHalo.age += dtSec;
-        if (outroHalo.age >= outroHalo.dur) {
-          outroHalo.active = false;
-        }
-      }
       if (auditionState.active) {
         auditionState.age += dtSec;
         if (auditionState.age >= auditionState.dur || engine.isPlaying) {
@@ -2600,145 +2136,18 @@
       }
     }
 
-    /* Draw kit-specific transient FX from fixed-capacity fxPool */
-    function drawFxPool(ctx, w, h, dpr, dtSec, layout) {
-      for (var i = 0; i < FX_CAP; i += 1) {
-        var fx = fxPool[i];
-        if (!fx.active) continue;
-        var p = clamp(fx.age / Math.max(0.01, fx.dur), 0, 1);
-        var inv = 1 - p;
-        var x = fx.nx * w;
-        var y = fx.ny * h;
-        var baseR = layout ? layout.baseR : 18 * dpr;
-
-        ctx.save();
-        if (fx.kind === "cajon_slap") {
-          /* 3 crisp diagonal top-right wooden palm slap rays (90-110ms) */
-          var angles = [-0.95, -0.58, -0.22];
-          ctx.strokeStyle = rgbaStr(fx.rgb, inv * 0.88 * fx.strength);
-          ctx.lineWidth = 1.6 * dpr;
-          ctx.lineCap = "round";
-          for (var a = 0; a < angles.length; a += 1) {
-            var ang = angles[a];
-            var r1 = baseR * (1.05 + p * 0.35);
-            var r2 = baseR * (1.42 + p * 0.65);
-            ctx.beginPath();
-            ctx.moveTo(x + Math.cos(ang) * r1, y + Math.sin(ang) * r1);
-            ctx.lineTo(x + Math.cos(ang) * r2, y + Math.sin(ang) * r2);
-            ctx.stroke();
-          }
-        } else if (fx.kind === "cajon_shaker") {
-          /* 6 fine warm sand flecks fluttering lightly above filament */
-          ctx.fillStyle = rgbaStr(fx.rgb, inv * 0.68);
-          for (var sf = 0; sf < 6; sf += 1) {
-            var sAng = ((fx.seed + sf * 53) % 360) * Math.PI / 180;
-            var dist = (4 + (sf % 3) * 4 + p * 10) * dpr;
-            ctx.fillRect(x + Math.cos(sAng) * dist, y - Math.abs(Math.sin(sAng)) * dist * 0.7 - 2 * dpr, 1.3 * dpr, 1.3 * dpr);
-          }
-        } else if (fx.kind === "brush_sweep") {
-          /* 3 staggered thin concentric wire-brush arcs sweeping 65° */
-          var sweepSpan = 1.14; /* ~65 deg */
-          var startAng = fx.dir > 0 ? (-Math.PI * 0.72 + p * 0.36) : (Math.PI * 0.18 - p * 0.36);
-          ctx.lineCap = "round";
-          for (var bi = 0; bi < 3; bi += 1) {
-            var br = baseR * (1.16 + bi * 0.12) + bi * 0.7 * dpr;
-            ctx.strokeStyle = rgbaStr(fx.rgb, inv * (0.64 - bi * 0.16) * fx.strength);
-            ctx.lineWidth = (1.15 - bi * 0.2) * dpr;
-            ctx.beginPath();
-            ctx.arc(x, y, br, startAng + bi * 0.06, startAng + sweepSpan + bi * 0.06);
-            ctx.stroke();
-          }
-        } else if (fx.kind === "folk_wire") {
-          /* 3 ultra-fine horizontal snare-wire buzz lines vibrating across node core */
-          ctx.strokeStyle = rgbaStr(fx.rgb, inv * 0.72 * fx.strength);
-          ctx.lineWidth = 0.85 * dpr;
-          var hw = baseR * 0.72;
-          for (var wi = -1; wi <= 1; wi += 1) {
-            var wy = y + wi * 3.4 * dpr + Math.sin(fx.age * 240 + wi * 2) * 0.9 * dpr;
-            ctx.beginPath();
-            ctx.moveTo(x - hw, wy);
-            ctx.lineTo(x + hw, wy);
-            ctx.stroke();
-          }
-        } else if (fx.kind === "folk_glint") {
-          /* Fine brass glint sliding horizontally along filament */
-          var gSpan = (12 + p * 28) * dpr;
-          var glGrad = ctx.createLinearGradient(x - gSpan, y, x + gSpan, y);
-          glGrad.addColorStop(0, "rgba(214, 170, 98, 0)");
-          glGrad.addColorStop(0.5, rgbaStr(fx.rgb, inv * 0.72));
-          glGrad.addColorStop(1, "rgba(214, 170, 98, 0)");
-          ctx.strokeStyle = glGrad;
-          ctx.lineWidth = 1.6 * dpr;
-          ctx.beginPath();
-          ctx.moveTo(x - gSpan, y);
-          ctx.lineTo(x + gSpan, y);
-          ctx.stroke();
-        } else if (fx.kind === "clap_spike") {
-          /* 2-frame sharp analog 808 clap sawtooth spike */
-          ctx.strokeStyle = rgbaStr(fx.rgb, inv * 0.9);
-          ctx.lineWidth = 1.4 * dpr;
-          ctx.beginPath();
-          ctx.moveTo(x - 9 * dpr, y);
-          ctx.lineTo(x - 4 * dpr, y - 7 * dpr * inv);
-          ctx.lineTo(x, y + 6 * dpr * inv);
-          ctx.lineTo(x + 4 * dpr, y - 8 * dpr * inv);
-          ctx.lineTo(x + 9 * dpr, y);
-          ctx.stroke();
-        } else if (fx.kind === "hat_tick") {
-          /* 808 crisp 2px vertical precision pulse needle */
-          var hh = (5 + fx.strength * 6) * dpr * inv;
-          ctx.fillStyle = rgbaStr(fx.rgb, inv * 0.88);
-          ctx.fillRect(x - 1 * dpr, y - hh, 2 * dpr, hh);
-        } else if (fx.kind === "arena_flare") {
-          /* Anamorphic horizontal rimshot light flare */
-          var fw = w * (0.18 + p * 0.24) * fx.strength;
-          var fGrad = ctx.createLinearGradient(x - fw, y, x + fw, y);
-          fGrad.addColorStop(0, rgbaStr(fx.rgb, 0));
-          fGrad.addColorStop(0.5, rgbaStr(fx.rgb, inv * 0.82));
-          fGrad.addColorStop(1, rgbaStr(fx.rgb, 0));
-          ctx.strokeStyle = fGrad;
-          ctx.lineWidth = (2.2 * inv + 0.6) * dpr;
-          ctx.beginPath();
-          ctx.moveTo(x - fw, y);
-          ctx.lineTo(x + fw, y);
-          ctx.stroke();
-        } else if (fx.kind === "zen_drop") {
-          /* Clear celadon woodblock droplet & tight ripple on filament */
-          var dr = (3 + p * 13) * dpr;
-          ctx.strokeStyle = rgbaStr(fx.rgb, inv * 0.78);
-          ctx.lineWidth = 1.15 * dpr;
-          ctx.beginPath();
-          ctx.arc(x, y, dr, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = rgbaStr(fx.rgb, inv * 0.92);
-          ctx.beginPath();
-          ctx.arc(x, y, 2.0 * dpr * inv, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (fx.kind === "zen_gong") {
-          /* Slow breathing bronze gong mist over 1.2s */
-          var breathe = Math.sin(p * Math.PI);
-          drawGlowAt(ctx, x, y, w * 0.34, fx.rgb, breathe * 0.22 * fx.strength);
-        }
-        ctx.restore();
-      }
-    }
-
-    function drawRipples(ctx, w, h, dpr, dtSec, padLeft, topY, innerW, innerH) {
+    function drawRipples(ctx, w, h, dpr, padLeft, topY, innerW, innerH) {
       for (var i = 0; i < RIPPLE_CAP; i += 1) {
         var rp = ripplePool[i];
         if (!rp.active) continue;
         var rx = padLeft + rp.nx * innerW;
         var ry = topY + rp.ny * innerH;
         var rad = Math.max(0.5, rp.r * Math.min(w, h * 2.0));
-
         if (rp.kind === "soft") {
-          drawGlowAt(ctx, rx, ry, rad * 1.4, rp.rgb, rp.alpha * 0.42);
+          drawGlowAt(ctx, rx, ry, rad * 1.25, rp.rgb, rp.alpha * 0.36);
         } else {
-          var lw = rp.kind === "ink"
-            ? Math.max(0.55 * dpr, rp.lineW * dpr * (1 - rp.r / rp.maxR * 0.65))
-            : rp.lineW * dpr;
           ctx.strokeStyle = rgbaStr(rp.rgb, rp.alpha);
-          ctx.lineWidth = lw;
+          ctx.lineWidth = rp.lineW * dpr;
           ctx.beginPath();
           ctx.arc(rx, ry, rad, 0, Math.PI * 2);
           ctx.stroke();
@@ -2747,145 +2156,227 @@
     }
 
     function drawFeelStage(ctx, w, h, cssH, dpr, nowMs, dtSec, theme, pal, kit, g, spec) {
-      /* Kit surface texture + bluenote vinyl grooves + terracotta bottom vent glow */
+      /* Calm static kit surface texture + static bluenote vinyl grooves + warm terracotta heater */
       drawKitSurfaceTexture(ctx, kit, w, h, dpr, pal);
-      if (theme === "bluenote") drawBluenoteVinylBackdrop(ctx, w, h, dpr, nowMs);
+      if (theme === "bluenote") drawBluenoteVinylBackdrop(ctx, w, h, dpr);
       if (theme === "terracotta") drawTerracottaFilament(ctx, w, h, dpr);
 
-      /* Chorus open aperture subtle side warmth (smoothly interpolated) */
-      if (chorusAperture > 0.02) {
-        var edgeR = w * 0.28;
-        drawGlowAt(ctx, 0, h * 0.45, edgeR, pal.primary, chorusAperture * 0.10);
-        drawGlowAt(ctx, w, h * 0.45, edgeR, pal.primary, chorusAperture * 0.10);
-      }
-
-      /* Crash landing horizontal bronze/gold shimmer across stage */
-      if (crashSweep > 0.02) {
-        var sweepY = h * 0.22;
-        var cGrad = ctx.createLinearGradient(0, sweepY, w, sweepY);
-        cGrad.addColorStop(0, rgbaStr(pal.brass, 0));
-        cGrad.addColorStop(0.5, rgbaStr(pal.brass, crashSweep * 0.44));
-        cGrad.addColorStop(1, rgbaStr(pal.brass, 0));
-        ctx.fillStyle = cGrad;
-        ctx.fillRect(0, 0, w, h * 0.34);
-      }
-
-      /* Outro farewell slow concentric brass resonance halo (1.45s acoustic B20 cymbal decay curve) */
-      if (outroHalo.active) {
-        var op = clamp(outroHalo.age / outroHalo.dur, 0, 1);
-        var oAttack = clamp(outroHalo.age / 0.11, 0, 1);
-        var oTail = Math.exp(-op * 2.85) * (1 - op);
-        var oInv = oAttack * oTail;
-        var oEaseR = 1 - Math.pow(1 - op, 2.1);
-        var oRad = (0.055 + oEaseR * 0.43) * Math.min(w, h * 2.1);
-        drawGlowAt(ctx, w * 0.5, h * 0.44, oRad * 1.18, outroHalo.rgb, oInv * 0.30);
-        ctx.strokeStyle = rgbaStr(pal.brass, oInv * 0.72);
-        ctx.lineWidth = (1.9 * oInv + 0.45) * dpr;
-        ctx.beginPath();
-        ctx.arc(w * 0.5, h * 0.44, oRad, 0, Math.PI * 2);
-        ctx.stroke();
-        /* Delicate inner bronze shimmer overtone ring */
-        if (!reducedMotion && op > 0.04) {
-          var oRad2 = (0.03 + oEaseR * 0.28) * Math.min(w, h * 2.1);
-          ctx.strokeStyle = rgbaStr(pal.secondary, oInv * 0.34);
-          ctx.lineWidth = (1.0 * oInv + 0.35) * dpr;
-          ctx.beginPath();
-          ctx.arc(w * 0.5, h * 0.44, oRad2, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-
-      var layout = computeBeatLayout(spec, w, h, dpr);
-      var swingInfo = getEffectiveSwingInfo(g);
+      var layout = computeFeelMeasureLayout(spec, w, h, cssH, dpr, theme);
+      var steps = spec.steps;
       var curBeatIdx = (engine.isPlaying && state.step >= 0)
         ? (Math.floor(state.step / spec.spb) % spec.bpb)
         : -1;
+      var activeKit = (auditionState.active && !engine.isPlaying && auditionState.kit) ? auditionState.kit : kit;
 
-      /* Kit Audition acoustic bloom (idle kit preview synchronized with engine.playKitAudition) */
-      var audEnv = 0;
-      if (auditionState.active && !engine.isPlaying) {
-        var audP = clamp(auditionState.age / Math.max(0.12, auditionState.dur), 0, 1);
-        var audAtk = clamp(auditionState.age / 0.028, 0, 1);
-        audEnv = audAtk * Math.pow(1 - audP, 1.75);
-        if (audEnv > 0.01) {
-          drawGlowAt(ctx, w * 0.5, layout.centerY, layout.baseR * 2.9, auditionState.rgb, audEnv * 0.30);
+      /* Subtle vertical beat alignment hairlines connecting Beat 1/2/3/4 straight down to their drum hits */
+      var hlAlpha = getMeterHighlightStrength(nowMs);
+      ctx.save();
+      for (var vb = 0; vb < spec.bpb; vb += 1) {
+        var vbx = layout.beatXs[vb];
+        var isVbOne = vb === 0;
+        var isVbCur = curBeatIdx === vb;
+        ctx.strokeStyle = isVbCur
+          ? rgbaStr(isVbOne ? pal.primary : pal.ink, 0.16)
+          : rgbaStr(pal.ink, isVbOne ? 0.10 : 0.045);
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(vbx, layout.beatY + layout.baseR + 4 * dpr);
+        ctx.lineTo(vbx, layout.scoreBot);
+        ctx.stroke();
+      }
+      /* Odd-meter subtle grouping divider (5/4 3+2, 7/8 2+2+3, 6/8 3+3) */
+      if (spec.splitAfterStep && spec.splitAfterStep.length > 0) {
+        for (var spI = 0; spI < spec.splitAfterStep.length; spI += 1) {
+          var splitIdx = spec.splitAfterStep[spI];
+          if (splitIdx >= 0 && splitIdx + 1 < steps) {
+            var midX = (layout.stepXs[splitIdx] + layout.stepXs[splitIdx + 1]) * 0.5;
+            ctx.strokeStyle = rgbaStr(pal.brass, 0.22 + hlAlpha * 0.50);
+            ctx.lineWidth = 1.2 * dpr;
+            ctx.beginPath();
+            ctx.moveTo(midX, layout.scoreTop - 2 * dpr);
+            ctx.lineTo(midX, layout.scoreBot + 2 * dpr);
+            ctx.stroke();
+          }
         }
       }
+      ctx.restore();
 
-      /* Connective subtle baseline behind beat nodes */
-      ctx.strokeStyle = rgbaStr(pal.ink, 0.075);
-      ctx.lineWidth = 1.1 * dpr;
-      ctx.beginPath();
-      ctx.moveTo(layout.xs[0], layout.centerY);
-      ctx.lineTo(layout.xs[spec.bpb - 1], layout.centerY);
-      ctx.stroke();
-
-      /* Parabolic Gravity Impulse Arc (drawn cleanly behind/above active nodes) */
-      if (engine.isPlaying && state.step >= 0) {
-        var prog = computeBeatProgress(spec, swingInfo, nowMs);
-        drawParabolicArc(ctx, layout, spec, prog, h, dpr, pal);
-      }
-
-      /* Ripples & Kit-Specific FX */
-      drawRipples(ctx, w, h, dpr, dtSec, 0, 0, w, h);
-      drawFxPool(ctx, w, h, dpr, dtSec, layout);
-
-      /* Beat Nodes */
-      var activeKit = (auditionState.active && !engine.isPlaying && auditionState.kit) ? auditionState.kit : kit;
-      var midLo = Math.floor((spec.bpb - 1) / 2);
-      var midHi = Math.floor(spec.bpb / 2);
+      /* Beat Anchor Stations (aligned cleanly above their exact beat columns) */
       for (var fb = 0; fb < spec.bpb; fb += 1) {
         var isOne = fb === 0;
-        var isAudCenter = audEnv > 0.02 && (fb === midLo || fb === midHi);
-        var isLit = curBeatIdx === fb;
         var isLeader = spec.leaders.indexOf(fb) >= 0;
-        var isBackbeat = spec.meter === "4/4" && (fb === 1 || fb === 3);
-        var pulseBoost = isLit
-          ? clamp(0.18 + state.kickPulse * 0.42 + state.snarePulse * 0.28 + state.rimPulse * 0.22, 0, 0.9)
-          : (isAudCenter ? audEnv * 0.36 : 0);
-        var outroDim = (engine.outroPending && engine.isPlaying && state.fillActive)
-          ? clamp((fb / Math.max(1, spec.bpb)) * 0.45, 0, 0.45)
-          : 0;
-
+        var isCur = curBeatIdx === fb;
         drawFeelBeatNode(
           ctx, activeKit, theme, pal,
-          layout.xs[fb], layout.ys[fb], layout.baseR,
-          fb, isOne, isLeader, isBackbeat, isLit || (isAudCenter && audEnv > 0.42), pulseBoost, outroDim, dpr
+          layout.beatXs[fb], layout.beatY, layout.baseR,
+          fb, isOne, isLeader, isCur, beatStrike[fb], beatRingAge[fb], dpr
         );
+      }
 
-        /* 6/8 compound meter: 2 refined eighth-note sub-pips right of each main node (● · ·  ● · ·) */
-        if (spec.isCompound68) {
-          for (var sub = 1; sub <= 2; sub += 1) {
-            var sx = layout.xs[fb] + layout.halfW * (sub === 1 ? 0.34 : 0.60);
-            var targetStep = fb * 6 + sub * 2;
-            var subLit = engine.isPlaying && (state.step === targetStep || state.step === targetStep + 1);
-            if (subLit) drawGlowAt(ctx, sx, layout.ys[fb], 9 * dpr, pal.secondary, 0.35);
-            ctx.fillStyle = subLit ? rgbaStr(pal.secondary, 0.92) : rgbaStr(pal.ink, 0.24);
+      /* 4-Row Minimal Drum-Hit Dot Score (鈸 / 邊 / 小 / 大) — Animations fire STRICTLY ON struck dots! */
+      var secKey = state.fillActive ? "fill" : (engine.section === "chorus" ? "chorus" : "verse");
+      var bank = g ? g[secKey] : null;
+      var isZh = getLang() !== "en";
+      var laneDefs = [
+        { key: "hat",   label: isZh ? "鈸" : "H", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,  dimInTopper: false },
+        { key: "rim",   label: isZh ? "邊" : "R", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim, dimInTopper: false },
+        { key: "snare", label: isZh ? "小" : "S", color: pal.lanes.snare, dimInTopper: true },
+        { key: "kick",  label: isZh ? "大" : "K", color: pal.lanes.kick,  dimInTopper: true }
+      ];
+      var laneH = layout.scoreH / 4;
+
+      /* Calm slim vertical playhead hairline synced to exact swung step time */
+      if (engine.isPlaying && state.step >= 0 && state.step < steps) {
+        var sinceStep = Math.max(0, nowMs - state.lastStepMs);
+        var subFrac = clamp(sinceStep / Math.max(30, state.curStepDurMs || state.stepDurMs), 0, 0.995);
+        var curStepX = layout.stepXs[state.step];
+        var nextStepX = (state.step + 1 < steps)
+          ? layout.stepXs[state.step + 1]
+          : (curStepX + layout.colW);
+        var phX = lerp(curStepX, nextStepX, subFrac);
+        ctx.strokeStyle = rgbaStr(pal.primary, 0.34);
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(phX, layout.scoreTop - 3 * dpr);
+        ctx.lineTo(phX, layout.scoreBot + 3 * dpr);
+        ctx.stroke();
+      }
+
+      for (var li = 0; li < 4; li += 1) {
+        var ld = laneDefs[li];
+        var ly = layout.scoreTop + (li + 0.5) * laneH;
+        var userMuted = Boolean(engine.voiceMutes && engine.voiceMutes[ld.key]);
+        var mutedLane = Boolean((engine.topperMode && ld.dimInTopper) || userMuted || (engine.breakMuted && engine.isPlaying));
+        var voiceHit = mutedLane ? 0 : Math.max(padStrike[li], padPress[li]);
+
+        /* Hairline track guide */
+        ctx.strokeStyle = rgbaStr(pal.ink, mutedLane ? 0.03 : (0.055 + voiceHit * 0.06));
+        ctx.lineWidth = 0.85 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(layout.padLeft, ly);
+        ctx.lineTo(w - layout.padRight, ly);
+        ctx.stroke();
+
+        /* Compact left voice indicator (lights up cleanly right when that drum strikes!) */
+        ctx.font = "700 " + Math.round(9 * dpr) + "px " + (isZh ? FONT_SANS : FONT_MONO);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = mutedLane
+          ? rgbaStr(pal.ink, 0.16)
+          : (voiceHit > 0.08 ? rgbaStr(ld.color, 0.55 + voiceHit * 0.45) : rgbaStr(pal.ink, 0.38));
+        ctx.fillText(ld.label, layout.padLeft * 0.5, ly);
+
+        /* Draw every actual drum hit dot along this voice lane */
+        for (var si = 0; si < steps; si += 1) {
+          var vel = 0;
+          if (g && bank) {
+            if (ld.key === "rim") {
+              var bRim = engine.getEffectiveStepVel(g, secKey, "rim", si);
+              var bTom = (bank.tom && bank.tom[si]) || 0;
+              vel = Math.max(bRim, bTom);
+              if (engine.topperMode) {
+                var snV = engine.getEffectiveStepVel(g, secKey, "snare", si);
+                if (snV > 0) vel = Math.max(vel, snV * 0.62);
+              }
+            } else {
+              vel = engine.getEffectiveStepVel(g, secKey, ld.key, si);
+            }
+          }
+          var sx = layout.stepXs[si];
+          var hitIdx = li * MAX_STEPS + si;
+          var hit = mutedLane ? 0 : cellStrike[hitIdx];
+          var ringP = mutedLane ? 0 : cellRingAge[hitIdx];
+
+          if (vel <= 0.01 && hit <= 0.01) continue;
+
+          var dotCol = (theme === "field808" && vel >= 0.85) ? getField808StepColor(spec, si) : ld.color;
+          var isGhost = vel > 0.01 && vel <= 0.44;
+          var isAccent = vel >= 0.85;
+          var baseDotR = isAccent ? 3.8 * dpr : (isGhost ? 2.5 * dpr : 3.1 * dpr);
+          var dotR = baseDotR + hit * 1.55 * dpr;
+
+          /* Tight localized strike glow strictly on THIS struck drum dot */
+          if (hit > 0.02) {
+            drawGlowAt(ctx, sx, ly, (9 + hit * 7) * dpr, dotCol, hit * 0.46);
+          }
+
+          /* Crisp localized concentric strike ring strictly around THIS struck drum dot */
+          if (ringP > 0 && ringP < 1 && !reducedMotion) {
+            var re = 1 - Math.pow(1 - ringP, 2.4);
+            var maxExpand = activeKit === "tape" ? 6.0 * dpr
+              : (activeKit === "zen" ? 13.0 * dpr : (isAccent ? 11.0 * dpr : 8.5 * dpr));
+            var rr = dotR + maxExpand * re;
+            var rAlpha = (1 - ringP) * (0.34 + hit * 0.56);
+            ctx.strokeStyle = rgbaStr(dotCol, rAlpha);
+            ctx.lineWidth = (isAccent ? 1.4 : 1.1) * (1 - ringP * 0.4) * dpr;
+            if (activeKit === "808") {
+              var sq = rr * 1.9;
+              roundRectPath(ctx, sx - sq * 0.5, ly - sq * 0.5, sq, sq, 2.4 * dpr);
+              ctx.stroke();
+            } else {
+              ctx.beginPath();
+              ctx.arc(sx, ly, rr, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+
+          /* Beat-1 Crash localized bronze overtone ring strictly on top-left cymbal hit dot */
+          if (li === 0 && si === 0 && crashDotRing > 0 && crashDotRing < 1 && !reducedMotion) {
+            var ce = 1 - Math.pow(1 - crashDotRing, 2.2);
+            ctx.strokeStyle = rgbaStr(pal.brass, (1 - crashDotRing) * 0.72);
+            ctx.lineWidth = 1.25 * dpr;
             ctx.beginPath();
-            ctx.arc(sx, layout.ys[fb], (subLit ? 3.8 : 2.8) * dpr, 0, Math.PI * 2);
+            ctx.arc(sx, ly, (4 + ce * 14) * dpr, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          /* The drum dot itself */
+          var muteA = mutedLane ? 0.20 : 1.0;
+          if (isGhost) {
+            ctx.fillStyle = rgbaStr(dotCol, (0.12 + hit * 0.36) * muteA);
+            ctx.beginPath();
+            ctx.arc(sx, ly, dotR, 0, Math.PI * 2);
             ctx.fill();
+            ctx.strokeStyle = rgbaStr(dotCol, (0.56 + hit * 0.44) * muteA);
+            ctx.lineWidth = 1.2 * dpr;
+            ctx.stroke();
+          } else if (activeKit === "808") {
+            var dSz = dotR * 1.85;
+            ctx.fillStyle = rgbaStr(dotCol, ((isAccent ? 0.84 : 0.58) + hit * 0.42) * muteA);
+            roundRectPath(ctx, sx - dSz * 0.5, ly - dSz * 0.5, dSz, dSz, 2 * dpr);
+            ctx.fill();
+            if (hit > 0.14) {
+              ctx.fillStyle = "rgba(255, 255, 255, " + (hit * 0.48).toFixed(3) + ")";
+              roundRectPath(ctx, sx - dSz * 0.5, ly - dSz * 0.5, dSz, dSz, 2 * dpr);
+              ctx.fill();
+            }
+          } else {
+            ctx.fillStyle = rgbaStr(dotCol, ((isAccent ? 0.84 : 0.58) + hit * 0.42) * muteA);
+            ctx.beginPath();
+            ctx.arc(sx, ly, dotR, 0, Math.PI * 2);
+            ctx.fill();
+            if (hit > 0.14) {
+              ctx.fillStyle = "rgba(255, 255, 255, " + (hit * 0.52).toFixed(3) + ")";
+              ctx.beginPath();
+              ctx.arc(sx, ly, dotR * 0.55, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
       }
 
-      /* Theme 3 (bluenote) Engine-True Swing Offbeat Pips */
-      if (theme === "bluenote") {
-        drawBluenoteSwingPips(ctx, layout, spec, swingInfo, dpr, pal);
+      /* Direct user Tap-Tempo touch ripples ONLY (never playback clutter!) */
+      drawRipples(ctx, w, h, dpr, 0, 0, w, h);
+
+      /* Live Sync 4px inline Phase Micro-Scope (only shown during active Live Sync) */
+      if (isLiveFollowing() && engine.isPlaying) {
+        drawLiveSyncMicroScope(ctx, layout.padLeft + layout.innerW * 0.5, layout.beatY + layout.baseR + 6 * dpr, layout.innerW, dpr, pal);
       }
-
-      /* Real-Signal Tension Filament + 16th Vernier Ticks + Odd-Meter Brackets */
-      var railPad = Math.max(18 * dpr, w * 0.055);
-      var railSpan = w - railPad * 2;
-      var stringY = cssH < 135 ? (h * 0.71) : (h * 0.745);
-      drawTensionFilament(ctx, activeKit, spec, layout, railPad, railSpan, stringY, w, dpr, nowMs, pal);
-
-      /* Live Sync 4px inline Phase Micro-Scope centered along filament */
-      drawLiveSyncMicroScope(ctx, w * 0.5, stringY, railSpan, dpr, pal);
 
       /* Idle Tap Tempo invitation OR active 4-tap progress pips (● ● ○ ○) */
       var tapAge = Math.max(0, nowMs - localTapLastMs);
       var tapActive = !engine.isPlaying && localTapTimes.length > 0 && tapAge < 2200;
-      var promptY = h - 15.5 * dpr;
+      var promptY = h - 14.5 * dpr;
       if (tapActive) {
         var count = Math.min(4, localTapTimes.length);
         var pipGap = 11 * dpr;
@@ -2904,16 +2395,16 @@
           }
         }
       } else if (!engine.isPlaying) {
-        ctx.font = "500 " + Math.round(10.5 * dpr) + "px " + FONT_SANS;
+        ctx.font = "500 " + Math.round(10 * dpr) + "px " + FONT_SANS;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = rgbaStr(pal.ink, 0.36);
+        ctx.fillStyle = rgbaStr(pal.ink, 0.34);
         var feelHint = getLang() === "en" ? "Tap anywhere here to set tempo" : "輕點這裡跟著拍子敲 4 下定速";
         ctx.fillText(feelHint, w * 0.5, promptY);
       }
 
       /* 5-Theme Bottom 4-6px Safe-Band Micro-Ritual */
-      drawThemeBottomBand(ctx, theme, spec, railPad, railSpan, w, h, cssH, dpr, nowMs, dtSec, "feel");
+      drawThemeBottomBand(ctx, theme, spec, layout.padLeft, layout.innerW, w, h, cssH, dpr, nowMs, dtSec, "feel");
 
       /* Top-Right Safe Zone Letterpress Lock Stamp */
       drawLockStamp(ctx, w, dpr, nowMs, pal);
@@ -3000,7 +2491,6 @@
 
       var geom = getGridGeometry(cssW, cssH, theme);
       var padLeft = geom.padLeft * dpr;
-      var padRight = geom.padRight * dpr;
       var topY = geom.topY * dpr;
       var botY = geom.botY * dpr;
       var innerW = geom.innerW * dpr;
@@ -3009,12 +2499,6 @@
       var colW = innerW / steps;
       var laneH = innerH / 4;
 
-      /* Subtle kick breathing bloom (cached sprite, zero shadowBlur) */
-      var bloomAmt = Math.min(0.18, state.kickPulse * 0.14 + state.crashPulse * 0.10);
-      if (bloomAmt > 0.01) {
-        drawGlowAt(ctx, padLeft + innerW * 0.5, botY, innerW * 0.45, pal.primary, bloomAmt);
-      }
-
       /* Top 3px precision meter grouping strip */
       var stripY = 2.5 * dpr;
       var stripH = 3 * dpr;
@@ -3022,7 +2506,6 @@
       if (theme === "field808") {
         drawField808Bar(ctx, spec, padLeft, innerW, stripY, stripH, dpr, nowMs, false);
       } else {
-        /* Clean meter-grouped beat bar for non-808 themes */
         var accStep = 0;
         for (var sg = 0; sg < spec.stepGroups.length; sg += 1) {
           var gLen = spec.stepGroups[sg];
@@ -3058,7 +2541,7 @@
       }
       ctx.restore();
 
-      /* Live Sync micro-scope on top-right ruler when active */
+      /* Live Sync micro-scope on top ruler when active */
       drawLiveSyncMicroScope(ctx, padLeft + innerW * 0.5, 12.2 * dpr, innerW, dpr, pal);
 
       /* 4% Alternating Beat-Bank Luminance Compartments + Odd-Meter Structural Dividers */
@@ -3077,7 +2560,7 @@
         bankStart += bCount;
       }
 
-      /* Crisp beat hairlines & odd-meter 2px group split dividers (5/4 3+2, 7/8 2+2+3, 6/8 3+3) */
+      /* Crisp beat hairlines & odd-meter 2px group split dividers */
       for (var ds = 1; ds < steps; ds += 1) {
         var isSplitLine = spec.splitAfterStep.indexOf(ds - 1) >= 0;
         var isBeatLine = (ds % spec.spb) === 0;
@@ -3097,10 +2580,10 @@
       var bank = g ? g[secKey] : null;
       var isZhGrid = getLang() !== "en";
       var laneDefs = [
-        { key: "hat",   label: isZhGrid ? "鈸" : "HAT", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,   dimInTopper: false, pulse: state.hatPulse },
-        { key: "rim",   label: isZhGrid ? "邊" : "RIM", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim,  dimInTopper: false, pulse: state.rimPulse },
-        { key: "snare", label: isZhGrid ? "小" : "SNR", color: pal.lanes.snare, dimInTopper: true,  pulse: state.snarePulse },
-        { key: "kick",  label: isZhGrid ? "大" : "KIK", color: pal.lanes.kick,  dimInTopper: true,  pulse: state.kickPulse }
+        { key: "hat",   label: isZhGrid ? "鈸" : "HAT", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,   dimInTopper: false },
+        { key: "rim",   label: isZhGrid ? "邊" : "RIM", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim,  dimInTopper: false },
+        { key: "snare", label: isZhGrid ? "小" : "SNR", color: pal.lanes.snare, dimInTopper: true },
+        { key: "kick",  label: isZhGrid ? "大" : "KIK", color: pal.lanes.kick,  dimInTopper: true }
       ];
 
       /* Tight narrow-screen slot margins when 5/4 (20 steps) runs on 360px phone */
@@ -3118,9 +2601,9 @@
         var userMuted = Boolean(engine.voiceMutes && engine.voiceMutes[ld.key]);
         var mutedLane = Boolean((engine.topperMode && ld.dimInTopper) || userMuted || (engine.breakMuted && engine.isPlaying));
 
-        /* ---- Left Tactile 3D Preview Pad Button ---- */
-        var press = padPress[li];
-        var pSink = press * 1.2 * dpr;
+        /* ---- Left Tactile 3D Drum Pad Button (Reacts directly on every real drum hit!) ---- */
+        var activePad = mutedLane ? 0 : Math.max(padPress[li], padStrike[li]);
+        var pSink = activePad * 1.0 * dpr;
         var pX = 3.5 * dpr;
         var pY = laneTop + 2.2 * dpr + pSink;
         var pW = padLeft - 8.5 * dpr;
@@ -3135,38 +2618,40 @@
         /* Tactile keycap body */
         ctx.fillStyle = mutedLane
           ? "rgba(255, 255, 255, 0.03)"
-          : (press > 0.05 ? rgbaStr(ld.color, 0.24) : "rgba(255, 255, 255, 0.075)");
+          : (activePad > 0.04 ? rgbaStr(ld.color, 0.08 + activePad * 0.24) : "rgba(255, 255, 255, 0.075)");
         roundRectPath(ctx, pX, pY, pW, pH, pR);
         ctx.fill();
 
-        /* Top 1px bevel highlight + crisp border */
-        ctx.strokeStyle = press > 0.05
-          ? rgbaStr(ld.color, 0.72)
+        /* Crisp border illuminates right on THAT voice's drum strike */
+        ctx.strokeStyle = activePad > 0.04
+          ? rgbaStr(ld.color, 0.30 + activePad * 0.65)
           : (mutedLane ? "rgba(255, 255, 255, 0.05)" : "rgba(255, 255, 255, 0.13)");
-        ctx.lineWidth = 1 * dpr;
+        ctx.lineWidth = (activePad > 0.15 ? 1.25 : 1.0) * dpr;
         ctx.stroke();
 
         /* Mini status LED in top-right corner of pad */
-        var ledLit = !mutedLane && (ld.pulse > 0.18 || press > 0.1);
         ctx.fillStyle = mutedLane
           ? "rgba(255, 255, 255, 0.10)"
-          : rgbaStr(ld.color, ledLit ? 0.98 : 0.32);
+          : rgbaStr(ld.color, activePad > 0.08 ? (0.45 + activePad * 0.55) : 0.28);
         ctx.beginPath();
-        ctx.arc(pX + pW - 4.2 * dpr, pY + 4.2 * dpr, 1.5 * dpr, 0, Math.PI * 2);
+        ctx.arc(pX + pW - 4.2 * dpr, pY + 4.2 * dpr, (activePad > 0.18 ? 1.85 : 1.45) * dpr, 0, Math.PI * 2);
         ctx.fill();
 
         /* Compact drum icon + label */
         var iconScale = clamp(laneH / (34 * dpr), 0.62, 0.88) * dpr;
-        var icoCol = mutedLane ? "rgba(242, 240, 236, 0.22)" : rgbaStr(pal.ink, 0.82);
+        var icoCol = mutedLane
+          ? "rgba(242, 240, 236, 0.22)"
+          : (activePad > 0.18 ? rgbaStr(ld.color, 0.96) : rgbaStr(pal.ink, 0.82));
         if (laneH >= 28 * dpr) {
           drawLaneIcon(ctx, ld.key, pX + pW * 0.46, pY + pH * 0.36, iconScale, icoCol, icoCol);
           ctx.font = "600 " + Math.round(clamp(8.5 * dpr, 7.5 * dpr, 9.5 * dpr)) + "px " + FONT_SANS;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillStyle = mutedLane ? "rgba(242, 240, 236, 0.22)" : rgbaStr(pal.ink, 0.66);
+          ctx.fillStyle = mutedLane
+            ? "rgba(242, 240, 236, 0.22)"
+            : (activePad > 0.18 ? rgbaStr(pal.ink, 0.96) : rgbaStr(pal.ink, 0.66));
           ctx.fillText(ld.label, pX + pW * 0.48, pY + pH * 0.76);
         } else {
-          /* Ultra-compact landscape height: crisp label centered */
           ctx.font = "700 " + Math.round(9 * dpr) + "px " + FONT_SANS;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -3174,7 +2659,7 @@
           ctx.fillText(ld.label, pX + pW * 0.48, pY + pH * 0.52);
         }
 
-        /* ---- 4-Level Colorblind-Friendly Hardware Step Keycaps ---- */
+        /* ---- 4-Level Colorblind Hardware Step Keycaps (Animation strictly ON struck cells!) ---- */
         for (var si = 0; si < steps; si += 1) {
           var vel = 0;
           if (g && bank) {
@@ -3194,24 +2679,24 @@
           var sx = padLeft + si * colW + gapX;
           var sy = laneTop + gapY;
           var cx = sx + slotW * 0.5;
-          var isCurStep = engine.isPlaying && state.step === si;
+          var hitIdx = li * MAX_STEPS + si;
+          var hit = mutedLane ? 0 : cellStrike[hitIdx];
+          var ringP = mutedLane ? 0 : cellRingAge[hitIdx];
 
-          /* Recessed empty key-well housing (always drawn as hardware chassis cavity) */
+          /* Recessed empty key-well housing */
           ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
           roundRectPath(ctx, sx, sy, slotW, slotH, slotR);
           ctx.fill();
 
-          /* Subtle top inner shadow + bottom catchlight lip */
           ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
           ctx.lineWidth = 0.8 * dpr;
           ctx.stroke();
 
-          /* Pick keycap color (field808 tints beat-bank accents cleanly while keeping lane identity) */
           var capRgb = (theme === "field808" && vel >= 0.85)
             ? getField808StepColor(spec, si)
             : ld.color;
 
-          /* LEVEL 0: REST (vel <= 0.01) — Recessed empty well + tiny center dimple dot */
+          /* LEVEL 0: REST (vel <= 0.01) — Completely quiet empty well + tiny dimple dot */
           if (vel <= 0.01) {
             ctx.fillStyle = mutedLane ? "rgba(255, 255, 255, 0.04)" : "rgba(255, 255, 255, 0.14)";
             ctx.beginPath();
@@ -3221,61 +2706,98 @@
           }
 
           var muteScale = mutedLane ? 0.24 : 1.0;
-          var swell = (isCurStep && !mutedLane) ? 1.05 : 1.0;
+          var swell = 1 + hit * 0.055;
 
           /* LEVEL 1: GHOST (0.01 < vel <= 0.44) — HOLLOW thin-frame outline keycap (88% height) */
           if (vel <= 0.44) {
-            var gH = slotH * 0.88;
-            var gW = slotW * 0.94;
+            var gH = Math.min(slotH, slotH * 0.88 * (1 + hit * 0.04));
+            var gW = Math.min(colW - 1 * dpr, slotW * 0.94 * (1 + hit * 0.04));
             var gx = cx - gW * 0.5;
             var gy = sy + (slotH - gH) * 0.5;
-            ctx.fillStyle = rgbaStr(capRgb, (isCurStep ? 0.24 : 0.10) * muteScale);
-            roundRectPath(ctx, gx, gy, gW, gH, Math.max(2 * dpr, slotR - 0.5 * dpr));
+            var gr = Math.max(2 * dpr, slotR - 0.5 * dpr);
+
+            if (hit > 0.03) {
+              drawGlowAt(ctx, cx, ly, Math.max(gW, gH) * 0.80, capRgb, hit * 0.32);
+            }
+            ctx.fillStyle = rgbaStr(capRgb, (0.10 + hit * 0.32) * muteScale);
+            roundRectPath(ctx, gx, gy, gW, gH, gr);
             ctx.fill();
 
-            ctx.strokeStyle = rgbaStr(capRgb, (isCurStep ? 0.98 : 0.72) * muteScale);
-            ctx.lineWidth = Math.max(1.2 * dpr, 1.35 * dpr);
+            ctx.strokeStyle = rgbaStr(capRgb, (0.72 + hit * 0.28) * muteScale);
+            ctx.lineWidth = (1.35 + hit * 0.45) * dpr;
             ctx.stroke();
 
-            /* Tiny center pin so Ghost is doubly distinguishable from Normal */
-            ctx.fillStyle = rgbaStr(capRgb, (isCurStep ? 0.95 : 0.55) * muteScale);
+            ctx.fillStyle = hit > 0.25 ? "rgba(255, 255, 255, 0.92)" : rgbaStr(capRgb, 0.55 * muteScale);
             ctx.beginPath();
-            ctx.arc(cx, ly, 1.35 * dpr, 0, Math.PI * 2);
+            ctx.arc(cx, ly, (1.35 + hit * 0.55) * dpr, 0, Math.PI * 2);
             ctx.fill();
+
+            if (ringP > 0 && ringP < 1 && !reducedMotion) {
+              var ge = (1 - Math.pow(1 - ringP, 2.4)) * 2.8 * dpr;
+              ctx.strokeStyle = rgbaStr(capRgb, (1 - ringP) * 0.65);
+              ctx.lineWidth = 1.1 * dpr;
+              roundRectPath(ctx, gx - ge, gy - ge, gW + ge * 2, gH + ge * 2, gr + ge * 0.4);
+              ctx.stroke();
+            }
             continue;
           }
 
-          /* LEVEL 2: NORMAL (0.44 < vel < 0.85) — 76% HEIGHT SOLID MATTE KEYCAP, ZERO WHITE TOP BAR! */
+          /* LEVEL 2: NORMAL (0.44 < vel < 0.85) — 76% HEIGHT SOLID MATTE KEYCAP, ZERO PERMANENT WHITE BAR! */
           if (vel < 0.85) {
             var nW = Math.min(colW - 1 * dpr, slotW * swell);
-            var nH = Math.max(7 * dpr, slotH * 0.76 * swell);
+            var nH = Math.min(slotH, Math.max(7 * dpr, slotH * 0.76 * swell));
             var nx = cx - nW * 0.5;
-            var ny = sy + slotH - nH; /* Bottom-anchored inside well so 76% height clearly reads shorter than 96% Accent! */
+            var ny = sy + slotH - nH;
 
-            ctx.fillStyle = rgbaStr(capRgb, (isCurStep ? 0.90 : 0.68) * muteScale);
+            if (hit > 0.03) {
+              drawGlowAt(ctx, cx, ny + nH * 0.5, Math.max(nW, nH) * 0.86, capRgb, hit * 0.40);
+            }
+
+            ctx.fillStyle = rgbaStr(capRgb, (0.68 + hit * 0.32) * muteScale);
             roundRectPath(ctx, nx, ny, nW, nH, slotR);
             ctx.fill();
 
-            /* Subtle matte bevel outline only — STRICTLY NO WHITE LED BAR on Normal! */
-            ctx.strokeStyle = rgbaStr(capRgb, (isCurStep ? 0.96 : 0.34) * muteScale);
-            ctx.lineWidth = 0.9 * dpr;
+            /* Transient impact sheen clipped strictly inside the struck keycap */
+            if (hit > 0.08) {
+              ctx.fillStyle = "rgba(255, 255, 255, " + (hit * 0.28).toFixed(3) + ")";
+              roundRectPath(ctx, nx, ny, nW, nH, slotR);
+              ctx.fill();
+            }
+
+            ctx.strokeStyle = rgbaStr(capRgb, (0.34 + hit * 0.64) * muteScale);
+            ctx.lineWidth = (0.9 + hit * 0.4) * dpr;
             ctx.stroke();
+
+            /* Tight localized strike outline hugging THIS exact struck keycap */
+            if (ringP > 0 && ringP < 1 && !reducedMotion) {
+              var ne = (1 - Math.pow(1 - ringP, 2.4)) * 3.4 * dpr;
+              ctx.strokeStyle = rgbaStr(capRgb, (1 - ringP) * 0.78);
+              ctx.lineWidth = 1.2 * dpr;
+              roundRectPath(ctx, nx - ne, ny - ne, nW + ne * 2, nH + ne * 2, slotR + ne * 0.4);
+              ctx.stroke();
+            }
             continue;
           }
 
           /* LEVEL 3: ACCENT (vel >= 0.85) — 96% FULL-HEIGHT BRIGHT KEYCAP + PURE WHITE TOP LED CROWN BAR! */
-          var aW = Math.min(colW - 0.8 * dpr, slotW * swell);
-          var aH = Math.max(10 * dpr, slotH * 0.96 * swell);
+          var aW = Math.min(colW - 0.8 * dpr, slotW * (1 + hit * 0.065));
+          var aH = Math.min(slotH + 1 * dpr, Math.max(10 * dpr, slotH * 0.96 * (1 + hit * 0.04)));
           var ax = cx - aW * 0.5;
           var ay = sy + slotH - aH;
 
           if (!mutedLane) {
-            drawGlowAt(ctx, cx, ly, Math.max(aW, aH) * 0.95, capRgb, isCurStep ? 0.42 : 0.22);
+            drawGlowAt(ctx, cx, ay + aH * 0.5, Math.max(aW, aH) * 0.95, capRgb, 0.14 + hit * 0.44);
           }
 
-          ctx.fillStyle = rgbaStr(capRgb, (isCurStep ? 1.0 : 0.94) * muteScale);
+          ctx.fillStyle = rgbaStr(capRgb, (0.92 + hit * 0.08) * muteScale);
           roundRectPath(ctx, ax, ay, aW, aH, slotR);
           ctx.fill();
+
+          if (hit > 0.08) {
+            ctx.fillStyle = "rgba(255, 255, 255, " + (hit * 0.34).toFixed(3) + ")";
+            roundRectPath(ctx, ax, ay, aW, aH, slotR);
+            ctx.fill();
+          }
 
           /* Independent pure-white (#FFFFFF) top LED crown bar (strictly Accent-only!) */
           var pipInset = Math.max(1.4 * dpr, aW * 0.14);
@@ -3284,6 +2806,15 @@
           ctx.fillStyle = mutedLane ? "rgba(255, 255, 255, 0.24)" : "#FFFFFF";
           roundRectPath(ctx, ax + pipInset, ay + 1.8 * dpr, pipW, pipH, pipH * 0.5);
           ctx.fill();
+
+          /* Tight localized strike outline hugging THIS exact struck accent keycap */
+          if (ringP > 0 && ringP < 1 && !reducedMotion) {
+            var ae = (1 - Math.pow(1 - ringP, 2.4)) * 4.2 * dpr;
+            ctx.strokeStyle = rgbaStr([255, 255, 255], (1 - ringP) * 0.72);
+            ctx.lineWidth = 1.3 * dpr;
+            roundRectPath(ctx, ax - ae, ay - ae, aW + ae * 2, aH + ae * 2, slotR + ae * 0.4);
+            ctx.stroke();
+          }
         }
 
         /* Muted / Topper / Break 45° subtle diagonal hatch across lane slots */
@@ -3292,34 +2823,28 @@
         }
       }
 
-      /* Vertical Playhead Light-Guide Scanner (1.5px needle + 22px soft left wash) */
+      /* Clean Vertical Playhead Hairline synced to exact swung step time */
       if (engine.isPlaying && state.step >= 0) {
         var sinceStep = Math.max(0, nowMs - state.lastStepMs);
-        var subFrac = Math.min(0.99, sinceStep / Math.max(40, state.stepDurMs));
+        var subFrac = clamp(sinceStep / Math.max(30, state.curStepDurMs || state.stepDurMs), 0, 0.995);
         var playheadFrac = ((state.step + subFrac) % steps) / steps;
         var px = padLeft + playheadFrac * innerW;
 
-        var trailW = 22 * dpr;
+        var trailW = 10 * dpr;
         var beamLeft = Math.max(padLeft, px - trailW);
-        var beamGrad = ctx.createLinearGradient(px - trailW, 0, px + 3 * dpr, 0);
+        var beamGrad = ctx.createLinearGradient(px - trailW, 0, px + 2 * dpr, 0);
         beamGrad.addColorStop(0, rgbaStr(pal.primary, 0));
-        beamGrad.addColorStop(0.84, rgbaStr(pal.primary, 0.16));
-        beamGrad.addColorStop(1, rgbaStr(pal.primary, 0.04));
+        beamGrad.addColorStop(0.85, rgbaStr(pal.primary, 0.10));
+        beamGrad.addColorStop(1, rgbaStr(pal.primary, 0.02));
         ctx.fillStyle = beamGrad;
-        ctx.fillRect(beamLeft, topY - 2 * dpr, Math.max(0, px + 3 * dpr - beamLeft), innerH + 4 * dpr);
+        ctx.fillRect(beamLeft, topY - 2 * dpr, Math.max(0, px + 2 * dpr - beamLeft), innerH + 4 * dpr);
 
-        ctx.strokeStyle = rgbaStr(pal.primary, 0.92);
-        ctx.lineWidth = (theme === "field808" ? 1.8 : 1.5) * dpr;
+        ctx.strokeStyle = rgbaStr(pal.primary, 0.88);
+        ctx.lineWidth = (theme === "field808" ? 1.7 : 1.4) * dpr;
         ctx.beginPath();
         ctx.moveTo(px, topY - 2 * dpr);
         ctx.lineTo(px, botY + 2 * dpr);
         ctx.stroke();
-      }
-
-      /* Acoustic Ripples & idle Kit Audition FX inside Grid area */
-      drawRipples(ctx, w, h, dpr, dtSec, padLeft, topY, innerW, innerH);
-      if (auditionState.active && !engine.isPlaying) {
-        drawFxPool(ctx, w, h, dpr, dtSec, null);
       }
 
       /* Bottom Safe-Band 5-Theme Micro-Ritual */
@@ -3337,7 +2862,7 @@
       var dtSec = lastFrameMs > 0 ? clamp((nowMs - lastFrameMs) / 1000, 0.004, 0.05) : (1 / 60);
       lastFrameMs = nowMs;
 
-      /* Decay frame-rate-independent pulse states (kit-aware acoustic sustain harmony) */
+      /* Decay aggregate envelopes (for Console VU fallback & Terracotta filament sag) */
       var decay60 = dtSec * 60;
       var curKit = (auditionState.active && !engine.isPlaying && auditionState.kit) ? auditionState.kit : (engine.kit || "cajon");
       var kickDamp = curKit === "808" ? 0.90 : (curKit === "tape" ? 0.78 : (curKit === "zen" ? 0.89 : 0.86));
@@ -3346,19 +2871,59 @@
       state.hatPulse *= Math.pow(0.82, decay60);
       state.rimPulse *= Math.pow(0.84, decay60);
       state.crashPulse *= Math.pow(0.93, decay60);
-      tapeSquash *= Math.pow(0.70, decay60);
-      tapDeflect *= Math.pow(0.84, decay60);
-      crashSweep *= Math.pow(0.935, decay60);
       if (state.kickPulse < 0.004) state.kickPulse = 0;
       if (state.snarePulse < 0.004) state.snarePulse = 0;
       if (state.hatPulse < 0.004) state.hatPulse = 0;
       if (state.rimPulse < 0.004) state.rimPulse = 0;
       if (state.crashPulse < 0.004) state.crashPulse = 0;
-      if (tapeSquash < 0.004) tapeSquash = 0;
-      if (tapDeflect < 0.004) tapDeflect = 0;
-      if (crashSweep < 0.004) crashSweep = 0;
 
-      /* Advance all fixed-capacity pools & timers uniformly regardless of view mode or tab visibility */
+      /* Advance per-cell, per-pad & per-beat strike impulses (snappy, kit-aware decay!) */
+      var ringDur = curKit === "tape" ? 0.11 : (curKit === "zen" ? 0.22 : 0.16);
+      var ringStep = dtSec / ringDur;
+      var hasStrikeTail = false;
+      for (var li = 0; li < LANE_COUNT; li += 1) {
+        var laneTau = curKit === "tape" ? 0.075 : (li === 3 ? 0.13 : (li === 2 ? 0.115 : 0.095));
+        var laneDecay = Math.exp(-dtSec / laneTau);
+        if (padStrike[li] > 0) {
+          padStrike[li] *= laneDecay;
+          if (padStrike[li] < 0.008) padStrike[li] = 0;
+          else hasStrikeTail = true;
+        }
+        var rowOff = li * MAX_STEPS;
+        for (var si = 0; si < MAX_STEPS; si += 1) {
+          var ci = rowOff + si;
+          if (cellStrike[ci] > 0) {
+            cellStrike[ci] *= laneDecay;
+            if (cellStrike[ci] < 0.008) cellStrike[ci] = 0;
+            else hasStrikeTail = true;
+          }
+          if (cellRingAge[ci] > 0) {
+            cellRingAge[ci] += ringStep;
+            if (cellRingAge[ci] >= 1) cellRingAge[ci] = 0;
+            else hasStrikeTail = true;
+          }
+        }
+      }
+      var beatDecay = Math.exp(-dtSec / (curKit === "tape" ? 0.08 : 0.125));
+      for (var bi = 0; bi < 8; bi += 1) {
+        if (beatStrike[bi] > 0) {
+          beatStrike[bi] *= beatDecay;
+          if (beatStrike[bi] < 0.008) beatStrike[bi] = 0;
+          else hasStrikeTail = true;
+        }
+        if (beatRingAge[bi] > 0) {
+          beatRingAge[bi] += ringStep;
+          if (beatRingAge[bi] >= 1) beatRingAge[bi] = 0;
+          else hasStrikeTail = true;
+        }
+      }
+      if (crashDotRing > 0) {
+        crashDotRing += dtSec / 0.36;
+        if (crashDotRing >= 1) crashDotRing = 0;
+        else hasStrikeTail = true;
+      }
+
+      /* Advance user-tap ripple pool & audition timer */
       stepPools(dtSec);
 
       for (var pi = 0; pi < 4; pi += 1) {
@@ -3366,19 +2931,6 @@
           padPress[pi] = Math.max(0, padPress[pi] - dtSec * 7.5);
         }
       }
-
-      /* Smooth Chorus vs Verse stage aperture (0.20s open / 0.34s gentle exhale) */
-      var targetAperture = (engine.isPlaying && engine.section === "chorus") ? 1 : 0;
-      var apTau = targetAperture > chorusAperture ? 0.20 : 0.34;
-      chorusAperture += (targetAperture - chorusAperture) * (1 - Math.exp(-dtSec / apTau));
-      if (Math.abs(chorusAperture - targetAperture) < 0.005) chorusAperture = targetAperture;
-
-      /* Smooth Fill crescendo tension (0.14s build / 0.08s elastic release into Beat 1 crash) */
-      var isFillNow = Boolean(engine.isPlaying && (state.fillActive || engine.fillPending || engine.fillAtHalfBar));
-      var targetFill = isFillNow ? clamp((state.step + 1) / Math.max(1, state.totalSteps || 16), 0.12, 1.0) : 0;
-      var fillTau = targetFill > fillTension ? 0.14 : 0.08;
-      fillTension += (targetFill - fillTension) * (1 - Math.exp(-dtSec / fillTau));
-      if (Math.abs(fillTension - targetFill) < 0.005) fillTension = targetFill;
 
       /* Theme 5 (terracotta) 0.55s warm-up (tau=0.18s) / 1.1s cooldown (tau=0.36s) */
       var theme = getActiveTheme();
@@ -3442,24 +2994,17 @@
       for (var rCheck = 0; rCheck < RIPPLE_CAP; rCheck += 1) {
         if (ripplePool[rCheck].active) { hasActivePool = true; break; }
       }
-      if (!hasActivePool) {
-        for (var fCheck = 0; fCheck < FX_CAP; fCheck += 1) {
-          if (fxPool[fCheck].active) { hasActivePool = true; break; }
-        }
-      }
       var hasPadPress = padPress[0] > 0.005 || padPress[1] > 0.005 || padPress[2] > 0.005 || padPress[3] > 0.005;
       var hasTerracottaTail = theme === "terracotta" && (filamentState.level > 0.006 || Math.abs(filamentState.level - filamentState.target) > 0.006);
       var hasVuTail = theme === "console" && (vuState.display > 0.005 || vuState.peakHold > 0.005 || vuState.overloadGlow > 0.005);
       var hasBadgeTail = theme === "field808" && (segAnim.active || (segAnim.badgeText !== "" && Math.max(0, nowMs - segAnim.badgeStartMs) < segAnim.badgeDurMs));
       var hasTapExpiry = !engine.isPlaying && localTapTimes.length > 0 && Math.max(0, nowMs - localTapLastMs) < 2250;
 
-      var stillAlive = isListening() || engine.isPlaying || hasActivePool || hasPadPress ||
+      var stillAlive = isListening() || engine.isPlaying || hasActivePool || hasPadPress || hasStrikeTail ||
         hasTerracottaTail || hasVuTail || hasBadgeTail || hasTapExpiry ||
-        stampState.active || meterHighlight.active || outroHalo.active || auditionState.active ||
+        stampState.active || meterHighlight.active || auditionState.active ||
         state.kickPulse > 0.01 || state.snarePulse > 0.01 || state.hatPulse > 0.01 ||
-        state.rimPulse > 0.01 || state.crashPulse > 0.01 ||
-        tapeSquash > 0.01 || tapDeflect > 0.01 || crashSweep > 0.01 ||
-        fillTension > 0.01 || Math.abs(chorusAperture - targetAperture) > 0.01;
+        state.rimPulse > 0.01 || state.crashPulse > 0.01;
 
       if (stillAlive) {
         waveRaf = window.requestAnimationFrame(drawFrame);
@@ -3499,9 +3044,7 @@
             if (localTapTimes.length > 4) localTapTimes.shift();
             localTapLastMs = nowTap;
           }
-          tapDeflect = 0.95;
-          tapDeflectNx = feelNx;
-          spawnRipple(feelNx, feelNy, 0.92, pal.primary, { kit: engine.kit });
+          spawnRipple(feelNx, feelNy, 0.80, pal.primary, { kit: engine.kit });
           if (typeof onFeelStageTap === "function") onFeelStageTap();
           ensureLoop();
           return;
@@ -3511,21 +3054,15 @@
         var geom = getGridGeometry(cssW, cssH, theme);
         var ny = clamp((yCss - geom.topY) / geom.innerH, 0, 0.9999);
         var laneIdx = clamp(Math.floor(ny * 4), 0, 3);
-        var lanes = [
-          { key: "hat",   yFrac: 0.125, rgb: pal.lanes.hat },
-          { key: "rim",   yFrac: 0.375, rgb: pal.lanes.rim },
-          { key: "snare", yFrac: 0.625, rgb: pal.lanes.snare },
-          { key: "kick",  yFrac: 0.875, rgb: pal.lanes.kick }
-        ];
-        var bestLane = lanes[laneIdx];
+        var laneKeys = ["hat", "rim", "snare", "kick"];
+        var bestKey = laneKeys[laneIdx];
 
-        /* Left tactile preview pad hit */
+        /* Left tactile preview pad hit (strictly animates THAT pad!) */
         if (xCss < geom.padLeft) {
           padPress[laneIdx] = 1.0;
           if (engine && typeof engine.previewVoice === "function") {
-            engine.previewVoice(bestLane.key).catch(function () {});
+            engine.previewVoice(bestKey).catch(function () {});
           }
-          spawnRipple(0.02, bestLane.yFrac, 0.82, bestLane.rgb, { kit: engine.kit });
           ensureLoop();
           return;
         }
@@ -3538,22 +3075,23 @@
 
         if (engine.fillActive) {
           if (engine && typeof engine.previewVoice === "function") {
-            engine.previewVoice(bestLane.key).catch(function () {});
+            engine.previewVoice(bestKey).catch(function () {});
           }
-          spawnRipple((stepIdx + 0.5) / steps, bestLane.yFrac, 0.72, bestLane.rgb, { kit: engine.kit });
+          triggerCellStrike(laneIdx, stepIdx, 0.78);
           ensureLoop();
           return;
         }
 
-        var newVel = engine.toggleStepOverride(bestLane.key, stepIdx);
-        var cellNx = (stepIdx + 0.5) / steps;
+        var newVel = engine.toggleStepOverride(bestKey, stepIdx);
         if (newVel > 0) {
           if (engine && typeof engine.previewVoice === "function") {
-            engine.previewVoice(bestLane.key, newVel).catch(function () {});
+            engine.previewVoice(bestKey, newVel).catch(function () {});
           }
-          spawnRipple(cellNx, bestLane.yFrac, 0.4 + newVel * 0.6, bestLane.rgb, { kit: engine.kit });
+          triggerCellStrike(laneIdx, stepIdx, Math.max(0.48, newVel));
         } else {
-          spawnRipple(cellNx, bestLane.yFrac, 0.32, [166, 159, 149], { kit: engine.kit });
+          var clearIdx = laneIdx * MAX_STEPS + stepIdx;
+          cellStrike[clearIdx] = 0;
+          cellRingAge[clearIdx] = 0;
         }
         if (typeof onStepEdited === "function") onStepEdited(newVel);
         updateHud();
