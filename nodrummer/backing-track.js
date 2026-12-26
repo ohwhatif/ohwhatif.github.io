@@ -408,13 +408,14 @@
         rateBtn.classList.toggle("is-active", followBpm);
         rateBtn.setAttribute("aria-pressed", followBpm ? "true" : "false");
         rateBtn.textContent = followBpm
-          ? ((isEn ? "Sync " : "跟速 ") + Math.round(r * 100) + "%")
-          : (isEn ? "Orig 100%" : "原速");
+          ? ((isEn ? "Sync " : "同步 ") + Math.round(r * 100) + "%")
+          : (isEn ? "Orig 100%" : "原速 100%");
       }
       if (pitchBtn) {
         pitchBtn.classList.toggle("is-active", keepPitch);
         pitchBtn.setAttribute("aria-pressed", keepPitch ? "true" : "false");
-        pitchBtn.textContent = isEn ? "Keep Pitch" : "保調";
+        pitchBtn.textContent = (typeof t === "function" && t("backingPitchBtn"))
+          || (isEn ? "Pitch Lock" : "鎖定音高");
       }
     }
 
@@ -461,8 +462,8 @@
         muteBtn.classList.toggle("is-active", muted);
         muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
         muteBtn.textContent = muted
-          ? (isEn ? "Drums Solo" : "已靜音・獨奏鼓")
-          : (isEn ? "Mute Track" : "切掉原曲");
+          ? (isEn ? "Drums Solo" : "鼓組獨奏")
+          : (isEn ? "Mute Track" : "靜音原曲");
       }
       updateRateBadge();
       updateProgressUI();

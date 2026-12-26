@@ -32,10 +32,13 @@
       var lanes = ["kick", "snare", "hat", "rim"];
       for (var i = 0; i < lanes.length; i += 1) {
         var ln = lanes[i];
+        var pct = Math.round(((engine.voiceGains && engine.voiceGains[ln] !== undefined) ? engine.voiceGains[ln] : 1) * 100);
         var sl = document.querySelector('[data-gain-lane="' + ln + '"]');
         if (sl && engine.voiceGains) {
-          sl.value = String(Math.round((engine.voiceGains[ln] !== undefined ? engine.voiceGains[ln] : 1) * 100));
+          sl.value = String(pct);
         }
+        var gv = document.querySelector('[data-gain-val="' + ln + '"]');
+        if (gv) gv.textContent = pct + "%";
         var mb = document.querySelector('[data-mute-lane="' + ln + '"]');
         if (mb && engine.voiceMutes) {
           var muted = Boolean(engine.voiceMutes[ln]);
@@ -73,12 +76,12 @@
         tb.classList.toggle("is-active", trainerActive);
         tb.setAttribute("aria-pressed", trainerActive ? "true" : "false");
         tb.textContent = trainerActive
-          ? ((isEn ? "On → " : "練速 → ") + trainerTargetBpm)
+          ? ((isEn ? "Active → " : "漸快 → ") + trainerTargetBpm)
           : t("trainerToggle");
       }
       if (sl) {
         sl.textContent = trainerActive
-          ? ((isEn ? "Train " : "練速 ") + engine.bpm + "→" + trainerTargetBpm)
+          ? ((isEn ? "Trainer " : "漸快 ") + engine.bpm + "→" + trainerTargetBpm)
           : t("studioDrawerBtn");
       }
     }
@@ -134,7 +137,10 @@
       for (var gs = 0; gs < gainSliders.length; gs += 1) {
         gainSliders[gs].addEventListener("input", function (ev) {
           var ln = ev.currentTarget.getAttribute("data-gain-lane");
-          engine.setVoiceGain(ln, (Number(ev.currentTarget.value) || 0) / 100);
+          var pct = Math.round(Number(ev.currentTarget.value) || 0);
+          engine.setVoiceGain(ln, pct / 100);
+          var gv = document.querySelector('[data-gain-val="' + ln + '"]');
+          if (gv) gv.textContent = pct + "%";
           if (onMixChanged) onMixChanged(false);
         });
       }
@@ -197,10 +203,10 @@
       function readTarget(clampInput) {
         if (!trTarget) return;
         var n = Number(trTarget.value);
-        if (isFinite(n) && n >= 50 && n <= 200) {
+        if (isFinite(n) && n >= 40 && n <= 220) {
           trainerTargetBpm = Math.round(n);
         } else if (clampInput) {
-          trainerTargetBpm = Math.max(50, Math.min(200, Math.round(n) || 120));
+          trainerTargetBpm = Math.max(40, Math.min(220, Math.round(n) || 120));
           trTarget.value = String(trainerTargetBpm);
         }
         updateTrainerUI();

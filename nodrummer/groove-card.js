@@ -36,13 +36,16 @@
   var BRAND_URL = "Pocket Drummer · ohwhatif.com/nodrummer";
 
   var KIT_LABELS = {
-    cajon: { "zh-Hant": "木箱 Cajon", en: "Cajon" },
-    brush: { "zh-Hant": "輕刷 Brush", en: "Brush" },
-    folk:  { "zh-Hant": "民謠 Folk",  en: "Folk Kit" },
-    tape:  { "zh-Hant": "茶巾 Tape",  en: "Dead Tape" },
-    "808": { "zh-Hant": "電音 808",   en: "808 Modern" },
-    arena: { "zh-Hant": "現場 Arena", en: "Arena Rock" },
-    zen:   { "zh-Hant": "東方 Zen",   en: "Zen Oriental" }
+    "modern-pop": { "zh-Hant": "現代流行", en: "Modern Pop" },
+    club:         { "zh-Hant": "現代舞曲", en: "Club / UKG" },
+    indie:        { "zh-Hant": "獨立類比", en: "Indie Dry" },
+    "808":        { "zh-Hant": "808 鼓機", en: "808 Kit" },
+    folk:         { "zh-Hant": "原聲套鼓", en: "Studio Kit" },
+    tape:         { "zh-Hant": "復古悶音", en: "Vintage Tape" },
+    arena:        { "zh-Hant": "現場搖滾", en: "Arena Rock" },
+    cajon:        { "zh-Hant": "木箱鼓",   en: "Cajon" },
+    brush:        { "zh-Hant": "鼓刷",     en: "Brushes" },
+    zen:          { "zh-Hant": "東方打擊", en: "Eastern Perc" }
   };
 
   /* Legacy theme ID migration (matches Conflict 7 of art director review) */
@@ -382,7 +385,7 @@
   }
 
   function getGrooveTitle(groove, lang) {
-    if (!groove) return lang === "en" ? "Pocket Groove" : "口袋律動";
+    if (!groove) return lang === "en" ? "Pocket Groove" : "隨身律動";
     if (typeof groove.name === "string") return groove.name;
     if (groove.name && typeof groove.name === "object") {
       return groove.name[lang] || groove.name["zh-Hant"] || groove.name.en || groove.id || "";
@@ -400,8 +403,11 @@
     if (state && typeof state.kitLabel === "string" && state.kitLabel.trim()) {
       return state.kitLabel.trim();
     }
-    var k = (state && state.kit) || (state && state.groove && state.groove.defaultKit) || "cajon";
-    var entry = KIT_LABELS[k] || KIT_LABELS.cajon;
+    var k = (state && state.kit) || (state && state.groove && state.groove.defaultKit) || "modern-pop";
+    if (global.PocketI18n && typeof global.PocketI18n.getKitLabel === "function" && global.PocketI18n.KIT_META && global.PocketI18n.KIT_META[k]) {
+      return global.PocketI18n.getKitLabel(k, lang);
+    }
+    var entry = KIT_LABELS[k] || KIT_LABELS["modern-pop"] || KIT_LABELS.cajon;
     return entry[lang] || entry["zh-Hant"];
   }
 
@@ -1425,7 +1431,7 @@
     ctx.restore();
   }
 
-  /* ---- Dashed Silenced Track (for Topper / Voice Mutes) ---- */
+  /* ---- Dashed Silenced Track (for Perc-Only / Voice Mutes) ---- */
   function drawSilencedTrack(ctx, cx, cy, rMid, S, pal) {
     ctx.save();
     ctx.strokeStyle = pal.mutedTrack;
@@ -1737,7 +1743,7 @@
     ctx.restore();
   }
 
-  /* ---- Micro Boxed Badge Helper (`CUSTOM CUT`, `TOPPER`, etc.) ---- */
+  /* ---- Micro Boxed Badge Helper (`CUSTOM CUT`, `PERC ONLY`, etc.) ---- */
   function drawMicroBadge(ctx, text, cx, cy, S, color, fillBg, fontPx) {
     var fpx = Math.round((fontPx || 10.5) * S);
     ctx.save();
@@ -1876,7 +1882,7 @@
       drawMicroBadge(ctx, "CUSTOM CUT", rx, cy + 45 * S, S, pal.accent, null, 8.8);
     }
 
-    /* ---- Left Flank (9 o'clock): Theme Technical Stamp + TOPPER ---- */
+    /* ---- Left Flank (9 o'clock): Theme Technical Stamp + PERC ONLY ---- */
     var lx = cx - 298 * S;
     var leftLine1 = "33⅓ RPM";
     var leftLine2 = meter;
@@ -1913,7 +1919,7 @@
     fillTrackedText(ctx, leftLine2, lx, cy + 15 * S, 1.1 * S, "center");
 
     if (state && state.topperMode) {
-      drawMicroBadge(ctx, "TOPPER", lx, cy + 45 * S, S, pal.accent, null, 9.2);
+      drawMicroBadge(ctx, "PERC ONLY", lx, cy + 45 * S, S, pal.accent, null, 8.6);
     }
 
     /* ---- Bottom Belly of 7-Inch Label ---- */
@@ -1924,10 +1930,10 @@
       ctx.font = "600 " + Math.round(30 * S) + "px " + pal.bpmFont;
       fillTrackedText(ctx, bpmLine, cx, cy + 271 * S, 0.8 * S, "center");
 
-      /* Kit + Swing + Topper spec strip */
+      /* Kit + Swing + Perc-Only spec strip */
       var specParts = [kitLabel];
       if (swingPct > 0) specParts.push("SWING " + swingPct + "%");
-      if (state && state.topperMode) specParts.push("TOPPER");
+      if (state && state.topperMode) specParts.push("PERC ONLY");
       var specLine = specParts.join(" · ");
       var specSize = fitTrackedFont(ctx, specLine, Math.round(14.5 * S), Math.round(11 * S), 316 * S, "500", pal.subFont, 0.035);
       ctx.fillStyle = pal.inkMuted;
@@ -2108,7 +2114,7 @@
       badgeX += 118;
     }
     if (state && state.topperMode) {
-      drawMicroBadge(ctx, "TOPPER", badgeX + 38, r1Y, 1.15, pal.inkMuted, null, 10.5);
+      drawMicroBadge(ctx, "PERC ONLY", badgeX + 50, r1Y, 1.15, pal.inkMuted, null, 10.5);
     }
 
     ctx.fillStyle = pal.inkFaint;

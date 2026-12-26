@@ -1,18 +1,18 @@
 /**
- * Option B Ready-to-Launch Non-Blog SEO & AI-Search (GEO) Builder for Pocket Drummer (NoDrummer)
+ * Non-Blog SEO & AI-Search (GEO) Builder for Pocket Drummer (NoDrummer)
  *
  * Single source of truth: reads real groove metadata directly from nodrummer/grooves.js
  * and kit labels from nodrummer/i18n.js — zero drift.
  *
- * SAFE OPTION B DEFAULT (without --publish):
- *   - Keeps /nodrummer/ PRIVATE (does NOT touch robots.txt or nodrummer/index.html noindex).
- *   - Generates & validates all 24 pure-language EN/ZH preset pages into --out <dir> (default: /tmp/nodrummer-seo-preview).
+ * DEFAULT (`node scripts/build-nodrummer-seo.mjs`):
+ *   - Regenerates all 24 pure-language EN/ZH preset pages under /drum-beats/<slug>/ and /zh/drum-beats/<slug>/.
+ *   - Regenerates /nodrummer/llms.txt for AI search engines (GEO).
  *
- * ONE-COMMAND LAUNCH (with --publish):
- *   - Writes all 24 pure-language preset pages to /drum-beats/<slug>/ and /zh/drum-beats/<slug>/.
- *   - Updates robots.txt (removes Disallow: /nodrummer/) and nodrummer/index.html (enables index, follow + canonical + JSON-LD).
- *   - Appends all 25 URLs with hreflang into sitemap-home.xml (keeping all Aurora URLs intact).
- *   - Optionally pings IndexNow when combined with --ping-indexnow.
+ * DRY-RUN (`--dry-run` or `--out <dir>`):
+ *   - Writes the 24 preset pages into --out <dir> (default: /tmp/nodrummer-seo-preview) without touching repo files.
+ *
+ * PUBLISH (`--publish`, optionally with `--ping-indexnow`):
+ *   - Also updates nodrummer/sitemap.xml & sitemap.xml, and ensures robots.txt / nodrummer/index.html allow indexing.
  */
 
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ function loadNodrummerCatalog() {
   new Function('window', fs.readFileSync(path.join(ROOT, 'nodrummer', 'grooves.js'), 'utf8'))(w);
   new Function('window', fs.readFileSync(path.join(ROOT, 'nodrummer', 'i18n.js'), 'utf8'))(w);
   const byId = new Map((w.PocketGrooves || []).map(g => [g.id, g]));
-  return { byId, kitMeta: w.PocketI18n?.KIT_META || {} };
+  return { byId, kitMeta: w.PocketI18n?.KIT_META || {}, grooveCount: byId.size };
 }
 
 const PRESET_PAGES = [
@@ -39,14 +39,14 @@ const PRESET_PAGES = [
     grooveId: 'campfire-folk',
     kit: 'cajon',
     bpm: 96,
-    enTitle: 'Free Online Mic BPM Detector & Offline Beat Tracker',
-    zhTitle: '免費線上麥克風測 BPM 與聽歌抓拍（音訊不上傳）',
-    enH1: 'Online Microphone BPM Detector & Beat Tracker',
-    zhH1: '線上麥克風聽歌測 BPM 與自動配鼓',
-    enLead: 'Play acoustic guitar, hum, or hold your phone near a speaker. Pocket Drummer (NoDrummer) runs Beat This! (ONNX WASM) and BeatNet right in your browser to find the tempo and match an acoustic groove—no audio uploads, no login.',
-    zhLead: '彈木吉他、隨口哼唱，或直接把手機靠近喇叭播歌。Pocket Drummer（NoDrummer / 鼓手沒來）就在瀏覽器裡抓拍、找速度，順手配出合拍的原聲鼓，音訊不上傳也不用登入。',
-    enUse: 'Finding the tempo of a song you are learning, dropping an acoustic Cajon or Brush beat under your strumming, or checking local MP3 and WAV files without sending them to a server.',
-    zhUse: '抓出想練歌曲的 BPM、自彈自唱時配木箱鼓伴奏，或在不上傳音檔的前提下直接本機分析 MP3 / WAV。'
+    enTitle: 'Free Online Mic BPM Detector & Offline Beat Detector',
+    zhTitle: '免費線上麥克風測 BPM 與即時節拍偵測（音訊不上傳）',
+    enH1: 'Online Microphone BPM Detector & Beat Detector',
+    zhH1: '線上麥克風測 BPM 與即時節拍偵測',
+    enLead: 'Play an instrument, hum, or hold your phone near a speaker. Pocket Drummer (NoDrummer) runs Beat This! (ONNX WASM) and BeatNet locally in your browser to detect tempo and match a groove—no audio uploads, no login.',
+    zhLead: '彈奏樂器、哼唱，或靠近音源播放歌曲。Pocket Drummer（NoDrummer / 鼓手沒來）在瀏覽器本機進行節拍偵測與回音消除，自動推薦合拍鼓組，音訊絕不上傳也不用登入。',
+    enUse: 'Finding the tempo of a song you are learning, dropping a Modern Pop, Studio Kit, or Cajon beat under your playing, or checking local MP3 and WAV files without uploading them.',
+    zhUse: '偵測想練歌曲的 BPM、自彈自唱或練團時配上合拍鼓組，或在不上傳音檔的前提下直接本機分析 MP3 / WAV。'
   },
   {
     slug: 'cajon-acoustic-guitar',
@@ -57,8 +57,8 @@ const PRESET_PAGES = [
     zhTitle: '免費線上木箱鼓伴奏機（吉他自彈自唱・免登入）',
     enH1: 'Free Online Cajon Drum Backing Track for Acoustic Guitar',
     zhH1: '免費線上木箱鼓 Cajon 吉他彈唱伴奏機',
-    enLead: 'A dry click track kills the feel of an acoustic song. Open a warm CC0 studio Cajon groove with quick Verse (1), Chorus (2), Fill (F), and End (E) controls right in your browser.',
-    zhLead: '節拍器太乾？打開就能用的原木 Cajon 伴奏台，手邊就能切主歌（1）、副歌（2）、過門（F）與收尾（E），免註冊也沒有廣告。',
+    enLead: 'A dry click track kills the feel of an acoustic song. Open a warm CC0 studio Cajon groove with quick Verse (1), Chorus (2), Fill (F), and Ending (E) controls right in your browser.',
+    zhLead: '節拍器太乾？開啟即可演奏的原木木箱鼓伴奏機，手邊隨時切換主歌（1）、副歌（2）、過門（F）與尾奏（E），免註冊也沒有廣告。',
     enUse: 'Singer-songwriters, acoustic duo rehearsals, street sessions, and everyday 8-beat folk strumming.',
     zhUse: '木吉他自彈自唱、雙人木吉他排練、街頭演出練歌與民謠八分音符刷弦。'
   },
@@ -67,14 +67,14 @@ const PRESET_PAGES = [
     grooveId: 'take-five-54',
     kit: 'brush',
     bpm: 120,
-    enTitle: 'Free 5/4 Jazz Drum Loop Online — Acoustic Brush Backing Track + MIDI/WAV',
-    zhTitle: '免費線上 5/4 五拍爵士鼓點循環（輕刷鼓・可匯出 MIDI/WAV）',
-    enH1: '5/4 Jazz Brush Drum Loop & Odd-Meter Backing Track',
-    zhH1: '5/4 五四拍爵士輕刷鼓伴奏與奇數拍練習機',
+    enTitle: 'Free 5/4 Jazz Drum Loop Online — Acoustic Brushes Backing Track + MIDI/WAV',
+    zhTitle: '免費線上 5/4 五拍爵士鼓點循環（鼓刷・可匯出 MIDI/WAV）',
+    enH1: '5/4 Jazz Brushes Drum Loop & Odd-Meter Backing Track',
+    zhH1: '5/4 五四拍爵士鼓刷伴奏與奇數拍練習機',
     enLead: 'Practice Take Five-style 5/4 jazz phrasing with warm brushed snare sweeps, smooth tempo control (92–168 BPM), Speed Trainer, and direct 8-bar .MID / 2-bar .WAV export.',
-    zhLead: '適合練習 5/4 拍（3+2 律動）的爵士輕刷鼓伴奏，支援 92–168 BPM 調速、漸進加速練習，也可以直接匯出 .MID 或 .WAV 循環。',
+    zhLead: '適合練習 5/4 拍（3+2 分組律動）的爵士鼓刷伴奏，支援 92–168 BPM 調速、漸快練習，也可以直接匯出 .MID 或 .WAV 循環。',
     enUse: 'Jazz standards in 5/4, odd-meter improvisation, piano and guitar comping, and Speed Trainer drills.',
-    zhUse: '練習 Take Five 類五拍爵士曲、奇數拍即興、鋼琴／吉他和弦伴奏與漸進練速。'
+    zhUse: '練習 Take Five 類五拍爵士曲、奇數拍即興、鋼琴／吉他和弦伴奏與漸快練習。'
   },
   {
     slug: '7-8-prog-drum-beat',
@@ -84,9 +84,9 @@ const PRESET_PAGES = [
     enTitle: 'Free 7/8 Drum Backing Track Online — Odd-Time Prog Groove & Speed Trainer',
     zhTitle: '免費線上 7/8 七八拍鼓點伴奏（前衛搖滾奇數拍練習）',
     enH1: '7/8 Odd-Meter Drum Loop & Prog Backing Track',
-    zhH1: '7/8 七八拍前衛律動鼓點伴奏與練速工具',
-    enLead: 'Work on asymmetric 7/8 phrasing without opening a DAW. Switch between Verse and Chorus, edit any step (Rest, Ghost, Norm, Accent), climb tempo with Speed Trainer, and export .MID or .WAV.',
-    zhLead: '不用開 DAW 自己編鼓，打開就能跟著 7/8 非對稱奇數拍練。支援點擊改每一格的鬼音與重音、漸進加速練習，也能直接匯出 MIDI 或 WAV。',
+    zhH1: '7/8 七八拍前衛搖滾鼓組伴奏與漸快練習',
+    enLead: 'Work on asymmetric 7/8 phrasing without opening a DAW. Switch between Verse and Chorus, edit any step (Rest, Ghost, Medium, Accent), climb tempo with Speed Trainer, and export .MID or .WAV.',
+    zhLead: '不用開 DAW 自己編鼓，開啟即可跟著 7/8 非對稱奇數拍練習。支援點擊切換每一格的鬼音、中強與重音、漸快練習，也能直接匯出 MIDI 或 WAV。',
     enUse: 'Progressive rock, math rock, fusion riffs, and getting comfortable with 2+2+3 / 3+2+2 groupings.',
     zhUse: '前衛搖滾、數學搖滾、Fusion 樂句練習與培養奇數拍重音手感。'
   },
@@ -95,12 +95,12 @@ const PRESET_PAGES = [
     grooveId: 'slow-68',
     kit: 'brush',
     bpm: 72,
-    enTitle: 'Free 6/8 Acoustic Ballad Drum Beat Online — Slow Brush & Folk Loop',
-    zhTitle: '免費線上 6/8 六八拍抒情鼓點（輕刷鼓與木吉他慢歌伴奏）',
-    enH1: '6/8 Slow Ballad Drum Backing Track (Brush & Acoustic)',
-    zhH1: '6/8 六八拍抒情慢歌鼓點伴奏台',
-    enLead: 'Gentle 6/8 sway suited to acoustic ballads and slow blues. Move smoothly between quiet Verse brush sweeps and a fuller Chorus with a single key or tap.',
-    zhLead: '溫柔搖曳的 6/8 拍抒情慢歌鼓點，主歌留白給人聲與木吉他、副歌按一下就能把張力拉起來，免登入也沒有廣告。',
+    enTitle: 'Free 6/8 Acoustic Ballad Drum Beat Online — Slow Brushes & Studio Loop',
+    zhTitle: '免費線上 6/8 六八拍抒情鼓點（鼓刷與木吉他慢歌伴奏）',
+    enH1: '6/8 Slow Ballad Drum Backing Track (Brushes & Acoustic)',
+    zhH1: '6/8 六八拍抒情慢歌鼓組伴奏機',
+    enLead: 'Steady 6/8 compound meter suited to acoustic ballads and slow blues. Move smoothly between quiet Verse brush sweeps and a fuller Chorus with a single key or tap.',
+    zhLead: '穩定的 6/8 複拍子抒情慢歌鼓點，主歌保留人聲與木吉他空間、副歌按下即可拉高張力，免登入也沒有廣告。',
     enUse: 'Slow 6/8 pop and folk ballads, bluesy acoustic progressions, and vocal-guitar dynamics practice.',
     zhUse: '六八拍華語／西洋抒情慢歌、藍調木吉他分解和弦與彈唱強弱練習。'
   },
@@ -109,54 +109,54 @@ const PRESET_PAGES = [
     grooveId: 'waltz-34',
     kit: 'brush',
     bpm: 96,
-    enTitle: 'Free 3/4 Waltz Drum Machine Online — Acoustic Brush & Cajon Loop',
+    enTitle: 'Free 3/4 Waltz Drum Machine Online — Acoustic Brushes & Cajon Loop',
     zhTitle: '免費線上 3/4 三拍圓舞曲鼓點機（民謠與抒情三拍伴奏）',
     enH1: '3/4 Acoustic Waltz Drum Loop & Backing Track',
     zhH1: '3/4 三四拍民謠圓舞曲鼓點伴奏',
-    enLead: 'A natural acoustic 3/4 waltz pulse built from real CC0 Brush and Cajon samples—easier to groove with than a stiff 1-2-3 click.',
-    zhLead: '用原聲輕刷鼓或木箱鼓取代單調的 1-2-3 節拍器，幫三拍民謠和圓舞曲多留一點自然呼吸感。',
+    enLead: 'A natural acoustic 3/4 waltz pulse built from real CC0 Brushes and Cajon samples—easier to groove with than a stiff 1-2-3 click.',
+    zhLead: '用原聲鼓刷或木箱鼓取代單調的 1-2-3 節拍器，幫三拍民謠和圓舞曲保留自然律動呼吸。',
     enUse: 'Folk waltzes, acoustic pop 3/4 songs, ukulele and guitar sing-alongs, and phrasing practice.',
     zhUse: '三拍民謠彈唱、烏克麗麗／吉他伴奏與三拍子律動練習。'
   },
   {
     slug: 'bossa-nova-drum-loop',
     grooveId: 'bossa-breeze',
-    kit: 'cajon',
-    bpm: 112,
-    enTitle: 'Free Bossa Nova Drum Loop Online — Warm Rim & Brush Backing Track',
-    zhTitle: '免費線上 Bossa Nova 鼓點循環（木箱鼓與輕刷鼓伴奏）',
+    kit: 'brush',
+    bpm: 116,
+    enTitle: 'Free Bossa Nova Drum Loop Online — Warm Rim & Brushes Backing Track',
+    zhTitle: '免費線上 Bossa Nova 鼓點循環（鼓框敲邊與鼓刷伴奏）',
     enH1: 'Bossa Nova Acoustic Drum Backing Track (Browser)',
-    zhH1: '免費線上 Bossa Nova 輕快原聲鼓伴奏',
-    enLead: 'Laid-back Bossa Nova rim clicks and shaker pocket with real Cajon and Brush kits—playable offline in your browser with no ads.',
-    zhLead: '輕鬆的 Bossa Nova 邊擊與沙鈴律動，可以隨時在木箱鼓和輕刷鼓之間切換，免安裝也沒有廣告。',
-    enUse: 'Nylon-string guitar, jazz standards, café-style acoustic sets, and syncopated chord comping.',
-    zhUse: '尼龍弦吉他、爵士標準曲、咖啡廳不插電演出與切分和弦練習。'
+    zhH1: '免費線上 Bossa Nova 原聲鼓組伴奏',
+    enLead: 'Classic Bossa Nova cross-stick clave and shaker pocket with real Brushes and Cajon kits—playable offline in your browser with no ads.',
+    zhLead: '經典 Bossa Nova 鼓框敲邊與沙鈴律動，可隨時在鼓刷與木箱鼓之間切換，免安裝也沒有廣告。',
+    enUse: 'Nylon-string guitar, jazz standards, unplugged acoustic sets, and syncopated chord comping.',
+    zhUse: '尼龍弦吉他、爵士標準曲、原聲不插電演出與切分和弦練習。'
   },
   {
     slug: 'jazz-brush-swing',
     grooveId: 'jazz-ride-swing',
     kit: 'brush',
-    bpm: 124,
-    enTitle: 'Free Jazz Swing & Brush Drum Backing Track Online (Adjustable Swing)',
-    zhTitle: '免費線上爵士 Swing 搖擺鼓點伴奏（輕刷鼓・可調搖擺度）',
-    enH1: 'Jazz Ride & Brush Swing Drum Backing Track',
-    zhH1: '免費線上爵士 Swing 搖擺輕刷鼓伴奏',
-    enLead: 'Natural jazz swing feel with an adjustable Swing slider, 4-lane mixer (Kick, Snare, Hat, Perc), and Speed Trainer to bring standards up to tempo.',
-    zhLead: '自然的爵士 Ride 與輕刷鼓伴奏，附搖擺度微調、四軌獨立混音和漸進加速練速功能。',
+    bpm: 128,
+    enTitle: 'Free Jazz Swing & Brushes Drum Backing Track Online (Adjustable Swing)',
+    zhTitle: '免費線上爵士 Swing 搖擺鼓組伴奏（鼓刷・可調搖擺度）',
+    enH1: 'Jazz Ride & Brushes Swing Drum Backing Track',
+    zhH1: '免費線上爵士 Swing 搖擺鼓刷伴奏',
+    enLead: 'Natural jazz swing feel with an adjustable Swing slider, 4-track mixer (Kick, Snare, Hi-Hat, Rim), and Speed Trainer to bring standards up to tempo.',
+    zhLead: '自然的爵士 Ride 節奏鈸與鼓刷伴奏，附搖擺度微調、四軌獨立混音和漸快練習功能。',
     enUse: 'Jazz guitar and piano comping, II-V-I improvisation, walking bass practice, and swing timing.',
     zhUse: '爵士吉他／鋼琴 Comping、II-V-I 即興練習、Walking Bass 與搖擺律動練習。'
   },
   {
     slug: 'city-pop-funk-drum-loop',
     grooveId: 'city-pop-funk',
-    kit: 'folk',
+    kit: 'indie',
     bpm: 112,
     enTitle: 'Free City Pop & 16-Beat Funk Drum Loop Online (Browser Drum Machine)',
-    zhTitle: '免費線上 City Pop 與 16 分 Funk 鼓點伴奏機',
+    zhTitle: '免費線上 City Pop 與 16 分 Funk 鼓組伴奏機',
     enH1: 'City Pop & 16-Beat Funk Drum Backing Track',
-    zhH1: '都會 City Pop / 16 分 Funk 律動鼓點伴奏',
+    zhH1: '都會 City Pop / 16 分 Funk 律動鼓組伴奏',
     enLead: 'Crisp 16th-note hi-hat pocket and snare ghost notes suited to City Pop, Funk guitar strumming, and slap bass practice—export 8-bar MIDI or WAV anytime.',
-    zhLead: '俐落的 16 分音符 Hi-Hat 和小鼓鬼音律動，很適合練 City Pop、Funk 電吉他切音和貝斯，隨時都能匯出 MIDI 或 WAV。',
+    zhLead: '俐落的 16 分音符腳踏鈸和小鼓鬼音律動，適合練 City Pop、Funk 電吉他切音和貝斯，隨時都能匯出 MIDI 或 WAV。',
     enUse: '16th-note funk guitar comping, City Pop chord progressions, and bassline pocket drills.',
     zhUse: 'Funk 電吉他切音、City Pop 和弦進行、Slap Bass 律動練習。'
   },
@@ -164,13 +164,13 @@ const PRESET_PAGES = [
     slug: 'lofi-boombap-drum-machine',
     grooveId: 'lofi-boombap',
     kit: 'tape',
-    bpm: 84,
-    enTitle: 'Free Lo-Fi Boom-Bap Tape Drum Machine Online (Export WAV & MIDI)',
-    zhTitle: '免費線上 Lo-Fi Boom-Bap 復古茶巾鼓機（可匯出 WAV / MIDI）',
-    enH1: 'Lo-Fi Boom-Bap Dead-Tape Drum Machine',
-    zhH1: '復古茶巾鼓 Lo-Fi Boom-Bap 線上伴奏機',
-    enLead: 'Warm, dry dead-tape boom-bap groove with adjustable swing, room sound, and stereo .WAV / GM .MID export right from your browser.',
-    zhLead: '乾爽溫暖的復古茶巾鼓 Boom-Bap 律動，可以調搖擺手感和空間殘響，也能直接在瀏覽器匯出立體聲 WAV 和 MIDI。',
+    bpm: 88,
+    enTitle: 'Free Lo-Fi Boom-Bap Vintage Tape Drum Machine Online (Export WAV & MIDI)',
+    zhTitle: '免費線上 Lo-Fi Boom-Bap 復古悶音鼓機（可匯出 WAV / MIDI）',
+    enH1: 'Lo-Fi Boom-Bap Vintage Tape Drum Machine',
+    zhH1: '復古悶音鼓 Lo-Fi Boom-Bap 線上伴奏機',
+    enLead: 'Warm, dry vintage tape boom-bap groove with adjustable swing, room sound, and stereo .WAV / GM .MID export right from your browser.',
+    zhLead: '乾爽溫暖的復古悶音鼓 Boom-Bap 律動，可調搖擺度與空間殘響，也能直接在瀏覽器本機匯出立體聲 WAV 和 MIDI。',
     enUse: 'Lo-Fi guitar chords, Rhodes or electric piano jamming, songwriting sketches, and quick WAV loops.',
     zhUse: 'Lo-Fi 吉他和弦即興、電鋼琴伴奏、寫歌草稿與快速匯出鼓組循環。'
   },
@@ -180,13 +180,13 @@ const PRESET_PAGES = [
     kit: 'tape',
     bpm: 82,
     enTitle: 'Free Reggae One-Drop Drum Loop Online (With 1↔3 Phase Flip)',
-    zhTitle: '免費線上雷鬼 One-Drop 鼓點伴奏（支援 1↔3 反拍對調）',
+    zhTitle: '免費線上雷鬼 One-Drop 鼓組伴奏（支援 1↔3 相位對調）',
     enH1: 'Reggae One-Drop Drum Backing Track',
-    zhH1: '慵懶雷鬼 One-Drop 鼓點伴奏台',
-    enLead: 'Classic laid-back Reggae One-Drop groove with rim-click backbeat and a 1↔3 phase flip button so off-beat skank chords line right up.',
-    zhLead: '經典慵懶的雷鬼 One-Drop 節奏，內建「對調 1↔3」按鈕，吉他反拍切音馬上對上。',
+    zhH1: '雷鬼 One-Drop 鼓組伴奏機',
+    enLead: 'Classic Reggae One-Drop groove with cross-stick rim backbeat and a 1↔3 phase flip button so Beat 1 and Beat 3 line right up with your skank chords.',
+    zhLead: '經典第 3 拍落地的雷鬼 One-Drop 節奏，內建「對調 1↔3」相位按鈕，迅速對齊吉他反拍切音。',
     enUse: 'Reggae off-beat guitar skank, dub basslines, and relaxed acoustic island grooves.',
-    zhUse: '雷鬼反拍吉他切音、Dub 貝斯練習與海島風不插電改編。'
+    zhUse: '雷鬼反拍吉他切音、Dub 貝斯練習與不插電改編。'
   },
   {
     slug: 'jrock-punk-drum-track',
@@ -194,20 +194,20 @@ const PRESET_PAGES = [
     kit: 'arena',
     bpm: 164,
     enTitle: 'Free Fast J-Rock & Punk Drum Backing Track Online (Speed Trainer)',
-    zhTitle: '免費線上日搖 J-Rock 與龐克高速鼓點伴奏（含漸進練速）',
+    zhTitle: '免費線上日搖 J-Rock 與龐克高速鼓組伴奏（含漸快練習）',
     enH1: 'Fast J-Rock & Punk Drum Backing Track (142–184 BPM)',
-    zhH1: '疾走 J-Rock / 龐克高速鼓點伴奏與練速',
+    zhH1: '高速 J-Rock / 龐克鼓組伴奏與漸快練習',
     enLead: 'Punchy Arena Rock kit driving 142–184 BPM J-Rock and Pop-Punk grooves. Use Speed Trainer to start at 130 BPM and step up +2 BPM every 4 bars.',
-    zhLead: '衝勁夠足的現場 Arena 搖滾套鼓，適合練 142–184 BPM 日搖和龐克高速刷弦，搭「漸進加速練習」可以從慢速穩穩練回原速。',
+    zhLead: '衝勁十足的現場搖滾套鼓，適合練 142–184 BPM 日搖和龐克高速刷弦，搭配「漸快練習」可從慢速穩穩推進回原速。',
     enUse: 'Fast downpicking, J-Rock and anime guitar covers, Pop-Punk riffs, and endurance speed drills.',
-    zhUse: '日搖／動漫歌吉他翻彈、高速下撥與耐力漸進加速練習。'
+    zhUse: '日搖／動漫歌吉他翻彈、高速下撥與耐力漸快練習。'
   }
 ];
 
 const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function renderPresetPage(p, g, kitMeta, lang, allPages) {
+function renderPresetPage(p, g, kitMeta, grooveCount, lang, allPages) {
   const isEn = lang === 'en';
   const urlEn = `${SITE}/drum-beats/${p.slug}/`;
   const urlZh = `${SITE}/zh/drum-beats/${p.slug}/`;
@@ -215,6 +215,8 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
   const altUrl = isEn ? urlZh : urlEn;
   const launchUrl = `/nodrummer/?g=${encodeURIComponent(p.grooveId)}&bpm=${p.bpm}&k=${encodeURIComponent(p.kit)}&lang=${isEn ? 'en' : 'zh'}`;
   const kitLabel = isEn ? (kitMeta[p.kit]?.en || p.kit) : (kitMeta[p.kit]?.zh || p.kit);
+  const kitCount = Object.keys(kitMeta).length || 10;
+  const totalGrooves = grooveCount || 36;
   const bpmMin = g?.bpmRange?.[0] ?? 60;
   const bpmMax = g?.bpmRange?.[1] ?? 160;
   const meter = g?.meter || '4/4';
@@ -241,12 +243,12 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
           {
             '@type': 'Question',
             name: 'Does Pocket Drummer (NoDrummer) upload my microphone audio to a server?',
-            acceptedAnswer: { '@type': 'Answer', text: 'No. Beat tracking (ONNX Beat This! + BeatNet via WebAssembly, ~15 MB cached offline after your first visit) and echo cancellation run right inside your browser—no audio uploads, no login, and no cookies.' }
+            acceptedAnswer: { '@type': 'Answer', text: 'No. Beat detection (ONNX Beat This! + BeatNet via WebAssembly, loaded only on demand and cached offline) and echo cancellation run locally inside your browser—no audio uploads, no login, and no cookies.' }
           },
           {
             '@type': 'Question',
             name: 'What if I practice with Bluetooth headphones like AirPods?',
-            acceptedAnswer: { '@type': 'Answer', text: 'Bluetooth headphones add 150–250 ms of hardware lag. For the tightest live mic sync, speakers or wired headphones work best; if you wear Bluetooth headphones, run Latency Cal → 8-Tap Cal inside Pocket Drummer to compensate in about 5 seconds.' }
+            acceptedAnswer: { '@type': 'Answer', text: 'Bluetooth headphones add 150–250 ms of hardware lag. For the tightest live mic sync, speakers or wired headphones work best; if you wear Bluetooth headphones, run Latency → Tap Cal inside Pocket Drummer to compensate in about 5 seconds.' }
           },
           {
             '@type': 'Question',
@@ -257,17 +259,17 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
           {
             '@type': 'Question',
             name: 'Pocket Drummer（NoDrummer / 鼓手沒來）會把我的麥克風錄音上傳到伺服器嗎？',
-            acceptedAnswer: { '@type': 'Answer', text: '不會。抓拍模型（Beat This! ONNX + BeatNet，約 15MB 第一次載入後會存在瀏覽器裡）和消回音演算法都在你的裝置裡跑，音訊不上傳，也不用登入或存 Cookie。' }
+            acceptedAnswer: { '@type': 'Answer', text: '不會。節拍偵測引擎（Beat This! ONNX + BeatNet，按需載入並快取於瀏覽器）與回音消除演算法全程都在你的裝置本機運算，音訊絕不上傳，也不用登入或存 Cookie。' }
           },
           {
             '@type': 'Question',
-            name: '戴 AirPods 或藍牙耳機練習時，覺得鼓聲慢半拍怎麼辦？',
-            acceptedAnswer: { '@type': 'Answer', text: '藍牙耳機本身會有 150–250ms 硬體延遲。即時聽歌跟拍建議先用喇叭或有線耳機；如果戴藍牙耳機，到控台的「延遲校準 → 聽拍敲 8 下」，花 5 秒就能幫你補償。' }
+            name: '戴 AirPods 或藍牙耳機練習時，覺得鼓聲慢一點怎麼辦？',
+            acceptedAnswer: { '@type': 'Answer', text: '藍牙耳機本身會有 150–250ms 硬體延遲。即時聽音對拍建議先用喇叭或有線耳機；如果戴藍牙耳機，到控台的「延遲校準 → 聽拍校準」，花 5 秒就能完成補償。' }
           },
           {
             '@type': 'Question',
-            name: '如果我彈的是自由節奏（Rubato）抒情歌，抓不到怎麼辦？',
-            acceptedAnswer: { '@type': 'Answer', text: '節奏收放太自由時，Pocket Drummer 會先暫停、不硬配鼓免得打亂你；這時候直接敲 4 下（快速鍵 T）就能自己定速開打。' }
+            name: '如果我彈的是自由速度（Rubato）抒情歌，拍點無法鎖定怎麼辦？',
+            acceptedAnswer: { '@type': 'Answer', text: '速度收放太自由時，Pocket Drummer 會先暫停自動配鼓以免干擾演奏；這時候直接敲拍 4 下（快速鍵 T）就能自己定速播放。' }
           }
         ]
       }
@@ -292,16 +294,16 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
   <link rel="alternate" hreflang="en" href="${urlEn}">
   <link rel="alternate" hreflang="zh-Hant" href="${urlZh}">
   <link rel="alternate" hreflang="x-default" href="${urlEn}">
-  <link rel="icon" type="image/svg+xml" href="/nodrummer/favicon.svg?v=35.0">
+  <link rel="icon" type="image/svg+xml" href="/nodrummer/favicon.svg?v=36.0">
   <meta property="og:type" content="website">
   <meta property="og:title" content="${esc(isEn ? p.enTitle : p.zhTitle)}">
   <meta property="og:description" content="${esc(isEn ? p.enLead : p.zhLead)}">
   <meta property="og:url" content="${selfUrl}">
-  <meta property="og:image" content="${SITE}/nodrummer/og-image.png?v=35.0">
+  <meta property="og:image" content="${SITE}/nodrummer/og-image.png?v=36.0">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="${SITE}/nodrummer/og-image.png?v=35.0">
+  <meta name="twitter:image" content="${SITE}/nodrummer/og-image.png?v=36.0">
   <link rel="stylesheet" href="/aurora-pages.css">
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
@@ -317,18 +319,18 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
     </header>
     <main>
       <section class="hero">
-        <div class="kicker"><span class="dot" aria-hidden="true"></span>${esc(meter)} · ${p.bpm} BPM · ${esc(kitLabel)} · ${isEn ? 'Runs in Browser · No Login' : '瀏覽器直接跑 · 免登入'}</div>
+        <div class="kicker"><span class="dot" aria-hidden="true"></span>${esc(meter)} · ${p.bpm} BPM · ${esc(kitLabel)} · ${isEn ? 'Runs Locally · No Login' : '瀏覽器本機運算 · 免登入'}</div>
         <h1>${esc(isEn ? p.enH1 : p.zhH1)}</h1>
         <p class="lead">${esc(isEn ? p.enLead : p.zhLead)}</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="${launchUrl}">${isEn ? `Open ${grooveName} (${p.bpm} BPM) →` : `直接開啟「${grooveName}」（${p.bpm} BPM）→`}</a>
-          <a class="btn" href="/nodrummer/?lang=${isEn ? 'en' : 'zh'}">${isEn ? 'Browse All 27 Grooves & 7 Kits' : '看全部 27 種曲風與 7 組鼓'}</a>
+          <a class="btn" href="/nodrummer/?lang=${isEn ? 'en' : 'zh'}">${isEn ? `Browse All ${totalGrooves} Grooves & ${kitCount} Kits` : `瀏覽全部 ${totalGrooves} 組節奏與 ${kitCount} 套鼓組`}</a>
         </div>
         <div class="kpi-grid">
-          <div class="kpi"><span>${isEn ? 'Preset Groove' : '預設曲風'}</span><strong>${esc(grooveName)}</strong><small>${esc(meter)} · ${bpmMin}–${bpmMax} BPM</small></div>
-          <div class="kpi"><span>${isEn ? 'Acoustic Kit (CC0)' : '原聲鼓組（CC0 實錄）'}</span><strong>${esc(kitLabel)}</strong><small>${isEn ? '25 phase-aligned studio samples' : '25 組真實原聲鼓取樣'}</small></div>
-          <div class="kpi"><span>${isEn ? 'Live Controls' : '現場段落切換'}</span><strong>1 · 2 · F · E</strong><small>${isEn ? 'Verse · Chorus · Fill · End + Pedal' : '主歌・副歌・過門・收尾＋踏板'}</small></div>
-          <div class="kpi"><span>${isEn ? 'Export & Practice' : '練習與匯出'}</span><strong>.MID · .WAV</strong><small>${isEn ? 'Speed Trainer + Pitch-Keep Track' : '漸進練速＋保調匯入原曲'}</small></div>
+          <div class="kpi"><span>${isEn ? 'Preset Groove' : '預設節奏'}</span><strong>${esc(grooveName)}</strong><small>${esc(meter)} · ${bpmMin}–${bpmMax} BPM</small></div>
+          <div class="kpi"><span>${isEn ? 'Drum Kit (Studio + CC0)' : '鼓組音色（實錄＋合成）'}</span><strong>${esc(kitLabel)}</strong><small>${isEn ? `${kitCount} modern & acoustic drum kits` : `${kitCount} 套現代流行與原聲鼓組`}</small></div>
+          <div class="kpi"><span>${isEn ? 'Live Controls' : '現場段落切換'}</span><strong>1 · 2 · F · E</strong><small>${isEn ? 'Verse · Chorus · Fill · Ending + Pedal' : '主歌・副歌・過門・尾奏＋踏板'}</small></div>
+          <div class="kpi"><span>${isEn ? 'Export & Practice' : '練習與匯出'}</span><strong>.MID · .WAV</strong><small>${isEn ? 'Speed Trainer + Pitch-Lock Backing Track' : '漸快練習＋鎖定音高伴奏軌'}</small></div>
         </div>
       </section>
 
@@ -336,14 +338,14 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
         <h2>${isEn ? 'Good To Know Before You Play' : '適合怎麼用・幾個實話提醒'}</h2>
         <p><strong>${isEn ? 'Best for:' : '最適合：'}</strong> ${esc(isEn ? p.enUse : p.zhUse)}</p>
         <ul>
-          <li><strong>${isEn ? 'Play right away while the beat tracker loads:' : '不用等載入就能先開打：'}</strong> ${isEn ? 'Your first visit saves ~15 MB of offline beat-tracking models in the browser. While that loads, Play and Tap Tempo (T) work right away.' : '第一次打開會先把約 15MB 的離線抓拍模型存進瀏覽器，載入時一樣可以直接播鼓或敲拍（T）定速。'}</li>
-          <li><strong>${isEn ? 'Bluetooth headphones tip:' : '藍牙耳機提醒：'}</strong> ${isEn ? 'Bluetooth adds 150–250 ms of lag. Use speakers or wired headphones for live mic tracking, or run Latency Cal → 8-Tap Cal (5s) for tighter Bluetooth sync.' : 'AirPods 等藍牙耳機有 150–250ms 硬體延遲；即時聽歌跟拍建議用喇叭或有線耳機，或用控台的「聽拍敲 8 下」花 5 秒校準。'}</li>
-          <li><strong>${isEn ? 'Free-tempo (rubato) songs:' : '自由節奏先不硬配鼓：'}</strong> ${isEn ? 'On rubato ballads where a rigid drum grid would fight your phrasing, Pocket Drummer holds back instead of guessing wildly—tap 4 beats anytime to set the tempo yourself.' : '遇到速度收放很自由的抒情段落，抓不準時會先暫停、不硬配鼓打亂你；直接敲 4 下就能自己定速。'}</li>
+          <li><strong>${isEn ? 'Play right away—beat detection loads on demand:' : '立即演奏，不需等待下載：'}</strong> ${isEn ? 'Play, Tap Tempo (T), Blind Beat, and Pitch Run work immediately. Offline beat-detection models (~15 MB cached locally) only download when you tap Listen & Sync or Import Audio.' : '播放鼓組、敲拍測速（T）、盲拍挑戰與音準闖關皆可立即使用；離線節拍偵測引擎僅在您點選「聽音對拍」或「匯入音檔」時才會按需快取至瀏覽器。'}</li>
+          <li><strong>${isEn ? 'Bluetooth headphones tip:' : '藍牙耳機提醒：'}</strong> ${isEn ? 'Bluetooth adds 150–250 ms of lag. Use speakers or wired headphones for live mic tracking, or run Latency → Tap Cal (5s) for tighter Bluetooth sync.' : 'AirPods 等藍牙耳機有 150–250ms 硬體延遲；即時聽音對拍建議用喇叭或有線耳機，或用控台的「延遲校準 → 聽拍校準」花 5 秒校準。'}</li>
+          <li><strong>${isEn ? 'Free-tempo (rubato) songs:' : '自由速度先不硬配鼓：'}</strong> ${isEn ? 'On rubato ballads where a rigid drum grid would fight your phrasing, Pocket Drummer holds back instead of guessing wildly—tap 4 beats anytime to set the tempo yourself.' : '遇到速度收放很自由的抒情段落，無法穩定鎖定拍點時會先暫停自動配鼓以免干擾演奏；直接敲拍 4 下就能自己定速。'}</li>
         </ul>
       </section>
 
       <section class="card">
-        <h2>${isEn ? 'More Free Acoustic Drum Presets' : '更多免費線上原聲鼓點'}</h2>
+        <h2>${isEn ? 'More Free Drum Presets' : '更多免費線上鼓組節奏'}</h2>
         <div class="cta-row">
           ${siblings}
         </div>
@@ -356,7 +358,7 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
         <a href="${isEn ? '/aurora-tonight/' : '/zh/aurora-tonight/'}">${isEn ? 'Nordic Aurora Radar' : '極光即時雷達'}</a>
         <a href="/nodrummer/llms.txt">/nodrummer/llms.txt</a>
       </div>
-      <span>© 2026 OhWhatIf · ${isEn ? 'No Cookies · Audio Stays on Your Device · Beat This! (MIT) · BeatNet (CC BY 4.0) · VCSL (CC0)' : '不存 Cookie · 音訊留在你的裝置裡，不上傳 · 開源授權取樣'}</span>
+      <span>© 2026 OhWhatIf · ${isEn ? 'No Cookies · Processed Locally, Never Uploaded · Beat This! (MIT) · BeatNet (CC BY 4.0) · VCSL (CC0)' : '不存 Cookie · 全程本機運算，音訊絕不上傳 · 開源授權取樣'}</span>
     </footer>
   </div>
   <img class="gc-pixel" src="https://ohwhatif.goatcounter.com/count?p=${isEn ? '/drum-beats/' : '/zh/drum-beats/'}${p.slug}/&amp;t=PocketDrummer+${encodeURIComponent(p.slug)}" alt="" width="1" height="1" referrerpolicy="no-referrer">
@@ -365,15 +367,54 @@ function renderPresetPage(p, g, kitMeta, lang, allPages) {
 `;
 }
 
+function buildNodrummerLlms(grooveCount, kitCount) {
+  const llmsLines = PRESET_PAGES.map(p =>
+    `- [${p.enH1}](${SITE}/drum-beats/${p.slug}/) / [${p.zhH1}](${SITE}/zh/drum-beats/${p.slug}/)`
+  ).join('\n');
+  return `# Pocket Drummer (NoDrummer｜鼓手沒來)
+
+> Free offline session drummer and dual-mode music challenge hub by OhWhatIf. Runs locally in your browser on phone, tablet, and desktop—no audio uploads, no cookies, no login.
+
+## Live App & Core Capabilities
+
+- **Live App**: [https://ohwhatif.com/nodrummer/](https://ohwhatif.com/nodrummer/)
+- **On-Demand Offline Beat Detection**: Runs ONNX WASM Beat This! (MIT) + BeatNet (CC BY 4.0) + hybrid PBFDAF/Wiener acoustic echo cancellation locally inside your browser—loaded only when you start Listen & Sync or Import Audio, and microphone audio never leaves your device.
+- **${grooveCount} Modern & Studio Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five), and 7/8 (Prog) across Modern Hot (Synth-Pop / Nu-Disco, Modern Pop Stomp, UK Garage 2-Step, Jersey Club Bounce, Afrobeats / Amapiano, Liquid DnB, Alt-R&B Trap, J-Pop Driving Syncopation, Modern Indie / Neo-City Pop), Pop & Rock, 808 & Club, Acoustic Folk, Jazz & Latin, and Eastern/Odd-Meter styles.
+- **${kitCount} Studio & Electronic Drum Kits**: Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, and Eastern Perc (0 ms parallel glue bus, kick mono-choke, electronic hats, open-hat & 32nd-note hat rolls, plus 25 phase-aligned VCSL CC0 acoustic samples).
+- **Dual-Mode Challenge Hub (Blind Beat & Pitch Run)**:
+  - **Blind Beat**: 4-phase internal-clock rhythm challenge with Bar-2 automatic Bluetooth/device latency anchoring, silent blackout bars, and Bar-5 Reveal Drop.
+  - **Pitch Run**: Real-time YIN vocal pitch obstacle course (1-second personal base-pitch calibration, 6 progressive stages + Daily + Endless warmup, plus Touch Practice fallback for quiet spaces or in-app browsers), with 9:16 & 1:1 result cards.
+- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 beat pulse stage (tap 4 beats anywhere on stage for Tap Tempo) with a switch to an editable 4-track step grid (Kick, Snare, Hi-Hat, Rim — Rest · Ghost · Medium · Accent).
+- **5 Cross-Polarity Themes**: Calfskin Studio, Field 808, Blue Note, Studio Green, and Warm Tube—automatically following your active kit and groove (with late-night darkroom protection) or manually chosen.
+- **7-Inch Vinyl Groove Card & Sharing**: Export any groove (including your custom step edits) as a 1:1 or 9:16 7-inch vinyl center-label PNG rendered locally in your browser, or copy a compact shareable URL.
+- **Follow Any Song Workflow**: Optional Background Audio Mix, imported backing track player with Pitch Lock + Low-Cut + Mute Track toggle, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.
+- **Practice & Studio Tools**: Verse / Chorus / Fill / Ending performance controls (plus Bluetooth foot-pedal support), 4-track mixer, Swing & Room sliders, Speed Trainer, Latency Calibration (Auto-Measure & Tap Cal), 100-song local Setlist, live jam recorder, and GM \`.MID\` / stereo \`.WAV\` export.
+
+## Preset Drum Backing Tracks & Tools (EN / 繁體中文)
+
+${llmsLines}
+
+## Technical & Privacy Notes
+
+- Runs entirely client-side in your browser; no audio uploads, no login, no cookies.
+- Sitemap: [https://ohwhatif.com/nodrummer/sitemap.xml](https://ohwhatif.com/nodrummer/sitemap.xml)
+- Studio Index: [https://ohwhatif.com/llms.txt](https://ohwhatif.com/llms.txt)
+`;
+}
+
 async function run() {
   const publish = process.argv.includes('--publish');
+  const dryRun = process.argv.includes('--dry-run');
   const pingIndexNow = process.argv.includes('--ping-indexnow');
   const outArgIdx = process.argv.indexOf('--out');
-  const outRoot = publish
-    ? ROOT
-    : (outArgIdx !== -1 && process.argv[outArgIdx + 1] ? path.resolve(process.argv[outArgIdx + 1]) : '/tmp/nodrummer-seo-preview');
+  const hasExplicitOut = outArgIdx !== -1 && Boolean(process.argv[outArgIdx + 1]);
+  const isPreview = dryRun || hasExplicitOut;
+  const outRoot = isPreview
+    ? (hasExplicitOut ? path.resolve(process.argv[outArgIdx + 1]) : '/tmp/nodrummer-seo-preview')
+    : ROOT;
 
-  const { byId, kitMeta } = loadNodrummerCatalog();
+  const { byId, kitMeta, grooveCount } = loadNodrummerCatalog();
+  const kitCount = Object.keys(kitMeta).length || 10;
   let written = 0;
 
   for (const p of PRESET_PAGES) {
@@ -384,31 +425,48 @@ async function run() {
         ? path.join(outRoot, 'drum-beats', p.slug)
         : path.join(outRoot, 'zh', 'drum-beats', p.slug);
       fs.mkdirSync(dir, { recursive: true });
-      const html = renderPresetPage(p, g, kitMeta, lang, PRESET_PAGES);
+      const html = renderPresetPage(p, g, kitMeta, grooveCount, lang, PRESET_PAGES);
       fs.writeFileSync(path.join(dir, 'index.html'), html, 'utf8');
       written += 1;
     }
   }
 
-  console.log(`[build-nodrummer-seo] Generated ${written} pure-language EN/ZH preset pages into ${outRoot} (publish=${publish}).`);
+  console.log(`[build-nodrummer-seo] Generated ${written} pure-language EN/ZH preset pages into ${outRoot} (grooves=${grooveCount}, kits=${kitCount}, preview=${isPreview}).`);
+
+  if (isPreview) {
+    console.log('[build-nodrummer-seo] Dry-run preview complete: repo files left untouched.');
+    return;
+  }
+
+  // Always refresh nodrummer/llms.txt alongside the 24 live preset pages
+  const nodrummerLlms = buildNodrummerLlms(grooveCount || 36, kitCount);
+  fs.writeFileSync(path.join(ROOT, 'nodrummer', 'llms.txt'), nodrummerLlms, 'utf8');
+  console.log('[build-nodrummer-seo] Refreshed nodrummer/llms.txt.');
 
   if (!publish) {
-    console.log('[build-nodrummer-seo] Option B dry-run complete: robots.txt and nodrummer/index.html (noindex) left untouched.');
     return;
   }
 
   const isoDate = new Date().toISOString().slice(0, 10);
 
-  // 1. Unlock robots.txt
+  // 1. Unlock robots.txt (only write if Disallow rule is present)
   const robotsPath = path.join(ROOT, 'robots.txt');
-  const robots = fs.readFileSync(robotsPath, 'utf8').replace(/^Disallow:\s*\/nodrummer\/\r?\n/m, '');
-  fs.writeFileSync(robotsPath, robots, 'utf8');
+  const origRobots = fs.readFileSync(robotsPath, 'utf8');
+  const nextRobots = origRobots.replace(/^Disallow:\s*\/nodrummer\/\r?\n/m, '');
+  if (nextRobots !== origRobots) {
+    fs.writeFileSync(robotsPath, nextRobots, 'utf8');
+  }
 
-  // 2. Ensure nodrummer/index.html is indexable
+  // 2. Ensure nodrummer/index.html is indexable (only write if noindex is present)
   const ndHtmlPath = path.join(ROOT, 'nodrummer', 'index.html');
-  const ndHtml = fs.readFileSync(ndHtmlPath, 'utf8')
-    .replace(/<meta name="robots" content="noindex,\s*nofollow">/i, '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">');
-  fs.writeFileSync(ndHtmlPath, ndHtml, 'utf8');
+  const origNdHtml = fs.readFileSync(ndHtmlPath, 'utf8');
+  const nextNdHtml = origNdHtml.replace(
+    /<meta name="robots" content="noindex,\s*nofollow">/i,
+    '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">'
+  );
+  if (nextNdHtml !== origNdHtml) {
+    fs.writeFileSync(ndHtmlPath, nextNdHtml, 'utf8');
+  }
 
   // 3. Generate dedicated nodrummer/sitemap.xml (25 URLs with hreflang, independent of 3-hourly Aurora workflow!)
   const presetBlocks = PRESET_PAGES.flatMap(p => {
@@ -469,39 +527,7 @@ ${presetBlocks}
 </sitemapindex>
 `;
   fs.writeFileSync(sitemapIndexPath, sitemapIndex, 'utf8');
-
-  // 5. Generate dedicated nodrummer/llms.txt for AI Search Engines (GEO)
-  const llmsLines = PRESET_PAGES.map(p =>
-    `- [${p.enH1}](${SITE}/drum-beats/${p.slug}/) / [${p.zhH1}](${SITE}/zh/drum-beats/${p.slug}/)`
-  ).join('\n');
-  const nodrummerLlms = `# Pocket Drummer (NoDrummer｜鼓手沒來)
-
-> Free offline live drummer and acoustic drum companion by OhWhatIf. Runs right in your browser on phone, tablet, and desktop—no audio uploads, no cookies, no login.
-
-## Live App & Core Capabilities
-
-- **Live App**: [https://ohwhatif.com/nodrummer/](https://ohwhatif.com/nodrummer/)
-- **Offline Beat Tracking**: Runs ONNX WASM Beat This! (MIT) + BeatNet (CC BY 4.0) + hybrid PBFDAF/Wiener acoustic echo cancellation right inside your browser—microphone audio and tracks never leave your device.
-- **27 Musical Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five), and 7/8 (Prog) across Acoustic Folk, Pop/Rock, Jazz/Latin, 808/Hip-Hop, and Zen/Odd-Meter styles.
-- **7 Real CC0 & Studio Drum Kits**: Cajon, Brush, Folk Kit, Dead Tape, 808 Modern, Arena Rock, and Zen Oriental (25 phase-aligned VCSL CC0 acoustic samples).
-- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 beat pulse stage (tap 4 beats anywhere on stage to set tempo and start playing) with a switch to an editable 4-lane 16-step grid.
-- **5 Cross-Polarity Themes**: Calfskin Studio, Field & 808, Blue Note, Studio Green, and Warm Tube—automatically following your active kit and groove (with late-night darkroom protection) or manually chosen.
-- **7-Inch Vinyl Groove Card & Sharing**: Export any groove (including your custom step edits) as a 1:1 or 9:16 7-inch vinyl center-label PNG rendered right in your browser, or copy a compact shareable URL.
-- **Follow Any Song Workflow**: Mobile Background Mix (ambient audio session), imported backing track player with pitch preservation + Mute Track toggle, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.
-- **Practice & Studio Tools**: Verse / Chorus / Fill / End performance controls (plus Bluetooth foot-pedal support), 4-lane mixer, Swing & Room sliders, Speed Trainer, Latency Calibration (Auto-Cal & 8-Tap), 100-song local Setlist, live jam recorder, and GM \`.MID\` / stereo \`.WAV\` export.
-
-## Preset Drum Backing Tracks & Tools (EN / 繁體中文)
-
-${llmsLines}
-
-## Technical & Privacy Notes
-
-- Runs entirely client-side in your browser; no audio uploads, no login, no cookies.
-- Sitemap: [https://ohwhatif.com/nodrummer/sitemap.xml](https://ohwhatif.com/nodrummer/sitemap.xml)
-- Studio Index: [https://ohwhatif.com/llms.txt](https://ohwhatif.com/llms.txt)
-`;
-  fs.writeFileSync(path.join(ROOT, 'nodrummer', 'llms.txt'), nodrummerLlms, 'utf8');
-  console.log('[build-nodrummer-seo] Wrote nodrummer/sitemap.xml (25 URLs), nodrummer/llms.txt, updated sitemap.xml & robots.txt.');
+  console.log('[build-nodrummer-seo] Wrote nodrummer/sitemap.xml (25 URLs) and sitemap.xml.');
 
   if (pingIndexNow) {
     const urls = [

@@ -13,7 +13,7 @@
   <title>OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具</title>
   <meta
     name="description"
-    content="OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」做成不用登入、零 Cookie 的免費網頁工具：已上線北歐極光即時雷達與 Pocket Drummer 聽歌即時配鼓，持續醞釀生活成分表、心理與關係與小遊戲。"
+    content="OhWhatIf — 轉兩圈，放它自己飄。收集生活中的「如果⋯⋯」做成不用登入、零 Cookie 的免費網頁工具：已上線北歐極光即時雷達與 Pocket Drummer 離線即時鼓組伴奏（含盲拍與音準挑戰），持續醞釀生活成分表、心理與關係與小遊戲。"
   >
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0d14">
@@ -29,7 +29,7 @@
   <meta property="og:title" content="OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具">
   <meta
     property="og:description"
-    content="轉兩圈，放它自己飄。Wind it twice. Let it drift. 免費、免登入、零 Cookie 的網頁工具：極光即時雷達、Pocket Drummer 聽歌即時配鼓。"
+    content="轉兩圈，放它自己飄。Wind it twice. Let it drift. 免費、免登入、零 Cookie 的網頁工具：極光即時雷達、Pocket Drummer 離線即時鼓組伴奏與盲拍／音準挑戰。"
   >
   <meta property="og:url" content="https://ohwhatif.com/">
   <meta property="og:image" content="https://ohwhatif.com/og-image.png?v=20261129c">
@@ -103,7 +103,7 @@
           { "@type": "ListItem", "position": 3, "name": "Abisko Aurora Forecast｜阿比斯庫極光預報", "url": "https://ohwhatif.com/nordic-aurora-radar/spots/abisko/" },
           { "@type": "ListItem", "position": 4, "name": "Online Mic BPM Detector｜免費線上測 BPM", "url": "https://ohwhatif.com/drum-beats/bpm-detector/" },
           { "@type": "ListItem", "position": 5, "name": "Cajon Drum Machine for Acoustic Guitar｜木箱鼓吉他伴奏", "url": "https://ohwhatif.com/drum-beats/cajon-acoustic-guitar/" },
-          { "@type": "ListItem", "position": 6, "name": "5/4 Jazz Brush Drum Loop｜5/4 五拍爵士鼓點", "url": "https://ohwhatif.com/drum-beats/5-4-jazz-drum-loop/" },
+          { "@type": "ListItem", "position": 6, "name": "5/4 Jazz Brushes Drum Loop｜5/4 五拍爵士鼓點", "url": "https://ohwhatif.com/drum-beats/5-4-jazz-drum-loop/" },
           { "@type": "ListItem", "position": 7, "name": "7/8 Prog Drum Backing Track｜7/8 奇數拍練習", "url": "https://ohwhatif.com/drum-beats/7-8-prog-drum-beat/" },
           { "@type": "ListItem", "position": 8, "name": "Daily Independent Instrument Verification｜每日儀器自動驗證", "url": "https://ohwhatif.com/nordic-aurora-radar/verification/" }
         ]
@@ -113,9 +113,9 @@
   </script>
 
   <link rel="preload" href="./styles.css?v=20261225a" as="style">
-  <link rel="preload" href="./main.js?v=20261225a" as="script">
+  <link rel="preload" href="./main.js?v=20261226a" as="script">
   <link rel="stylesheet" href="./styles.css?v=20261225a">
-  <script src="./main.js?v=20261225a" defer></script>
+  <script src="./main.js?v=20261226a" defer></script>
 </head>
 <body id="top">
   <canvas class="sky-canvas" id="sky-canvas" aria-hidden="true"></canvas>
@@ -236,28 +236,30 @@
                 </span>
                 <h3 class="featured-title" data-i18n="musicTitle">音樂 · Pocket Drummer</h3>
                 <p class="featured-summary" data-i18n="musicSummary">
-                  手邊沒譜也沒鼓手時，打開就能聽歌抓拍，幫你配出合拍的原聲鼓點。
+                  開啟即可聽音對拍，內建 36 組現代與經典節奏、10 套鼓組，還有盲拍與音準雙挑戰。
                 </p>
               </div>
 
               <a class="featured-cta featured-cta-music" id="link-pocket-drummer" href="/nodrummer/">
-                <span data-i18n="musicCta">開啟鼓手</span>
+                <span data-i18n="musicCta">開始演奏</span>
                 <span class="cta-arrow" aria-hidden="true">&rarr;</span>
               </a>
             </div>
 
-            <nav class="featured-spots" aria-label="Pocket Drummer 熱門鼓點預設">
-              <a class="spot-pill spot-pill-music" href="/zh/drum-beats/bpm-detector/" data-drum-slug="bpm-detector" data-i18n="drumBpm">聽歌測 BPM</a>
+            <nav class="featured-spots" aria-label="Pocket Drummer 雙核挑戰與熱門節奏">
+              <a class="spot-pill spot-pill-music" id="link-pocket-blind" href="/nodrummer/?mode=blind" data-i18n="drumBlindChallenge">盲拍挑戰</a>
+              <a class="spot-pill spot-pill-music" id="link-pocket-pitch" href="/nodrummer/?mode=pitch" data-i18n="drumPitchChallenge">音準闖關</a>
+              <a class="spot-pill spot-pill-music" href="/zh/drum-beats/bpm-detector/" data-drum-slug="bpm-detector" data-i18n="drumBpm">聽音測 BPM</a>
               <a class="spot-pill spot-pill-music" href="/zh/drum-beats/cajon-acoustic-guitar/" data-drum-slug="cajon-acoustic-guitar" data-i18n="drumCajon">木箱鼓吉他伴奏</a>
               <a class="spot-pill spot-pill-music" href="/zh/drum-beats/5-4-jazz-drum-loop/" data-drum-slug="5-4-jazz-drum-loop" data-i18n="drum54">5/4 五拍爵士</a>
               <details class="spot-more">
-                <summary class="spot-pill spot-more-summary" data-i18n="drumMoreToggle">更多 9 種免費鼓點</summary>
+                <summary class="spot-pill spot-more-summary" data-i18n="drumMoreToggle">更多 9 組免費節奏</summary>
                 <div class="spot-more-list">
                   <a class="spot-pill" href="/zh/drum-beats/7-8-prog-drum-beat/" data-drum-slug="7-8-prog-drum-beat" data-i18n="drum78">7/8 前衛奇數拍</a>
                   <a class="spot-pill" href="/zh/drum-beats/6-8-ballad-drum-beat/" data-drum-slug="6-8-ballad-drum-beat" data-i18n="drum68">6/8 抒情慢歌</a>
                   <a class="spot-pill" href="/zh/drum-beats/3-4-waltz-drum-beat/" data-drum-slug="3-4-waltz-drum-beat" data-i18n="drum34">3/4 民謠圓舞曲</a>
                   <a class="spot-pill" href="/zh/drum-beats/bossa-nova-drum-loop/" data-drum-slug="bossa-nova-drum-loop" data-i18n="drumBossa">Bossa Nova</a>
-                  <a class="spot-pill" href="/zh/drum-beats/jazz-brush-swing/" data-drum-slug="jazz-brush-swing" data-i18n="drumSwing">爵士輕刷 Swing</a>
+                  <a class="spot-pill" href="/zh/drum-beats/jazz-brush-swing/" data-drum-slug="jazz-brush-swing" data-i18n="drumSwing">爵士鼓刷 Swing</a>
                   <a class="spot-pill" href="/zh/drum-beats/city-pop-funk-drum-loop/" data-drum-slug="city-pop-funk-drum-loop" data-i18n="drumFunk">City Pop / Funk</a>
                   <a class="spot-pill" href="/zh/drum-beats/lofi-boombap-drum-machine/" data-drum-slug="lofi-boombap-drum-machine" data-i18n="drumLofi">Lo-Fi Boom-Bap</a>
                   <a class="spot-pill" href="/zh/drum-beats/reggae-one-drop-beat/" data-drum-slug="reggae-one-drop-beat" data-i18n="drumReggae">雷鬼 One-Drop</a>
@@ -274,7 +276,7 @@
               <div class="note-panel" id="note-music">
                 <div class="note-panel-inner">
                   <p class="note-body note-body-music" data-i18n="musicOrigin">
-                    自彈自唱或隨手哼一段時，常常沒有譜，也說不上來該配哪一種鼓；節拍器太乾，從幾百個鼓點清單裡慢慢翻又很打斷興致。現在打開手機、平板或電腦就能直接用——抓拍、消回音和配鼓全部在瀏覽器裡跑，內建 7 組原聲鼓與 5 種隨音樂變色的外觀風格，不用登入，音訊也不上傳。
+                    自彈自唱或隨手哼一段時，常常沒有譜，也說不上來該配哪一種鼓；節拍器太乾，從幾百個清單裡慢慢翻又很打斷興致。現在打開手機、平板或電腦就能直接演奏——節拍偵測、回音消除與鼓組伴奏全程於瀏覽器本機運算，內建 36 組現代與經典節奏、10 套鼓組音色、5 種外觀風格，以及「盲拍挑戰」與「音準闖關」雙核玩法，不用登入，音訊絕不上傳。
                   </p>
                 </div>
               </div>

@@ -1,20 +1,33 @@
 /* ============================================================================
- * PocketStorage — Last-Session Persistence & Compact Shareable URL (v30.0)
+ * PocketStorage — Last-Session Persistence & Share / Challenge URLs (v36.0)
  * ============================================================================
  * Single source of truth for:
- *   - APP_VERSION ("30.0") propagated to scripts, workers, and AudioWorklet
+ *   - APP_VERSION ("36.0") propagated to scripts, workers, and AudioWorklet
  *   - Debounced `pd_last_state_v1` auto-save & validated restore on reload
  *   - Strict numeric validation (`isNum`, never coercing `null`/`""` to `0`!)
  *   - Compact validated URL share encoder/decoder (?g=&bpm=&k=&t=&s=&sw=&e=)
- *     including custom 4-level step overrides (0, 1=ghost, 2=norm, 3=accent).
+ *     including custom 4-level step overrides (0, 1=ghost, 2=medium, 3=accent)
+ *   - Dual-Mode Challenge Hub URL parser/builder (?mode=blind|pitch&daily=...)
  * ============================================================================ */
 (function (global) {
   "use strict";
 
-  var APP_VERSION = "35.0";
+  var APP_VERSION = "36.0";
   var LAST_STATE_KEY = "pd_last_state_v1";
   var SHARE_BASE = "https://ohwhatif.com/nodrummer/";
-  var VALID_KITS = { cajon: true, brush: true, folk: true, tape: true, "808": true, arena: true, zen: true };
+  var VALID_KITS = {
+    "modern-pop": true,
+    club: true,
+    indie: true,
+    "808": true,
+    folk: true,
+    tape: true,
+    arena: true,
+    cajon: true,
+    brush: true,
+    zen: true
+  };
+  var VALID_METERS = { "4/4": true, "3/4": true, "6/8": true, "5/4": true, "7/8": true };
   var LANE_CODE = { kick: "k", snare: "s", hat: "h", rim: "r" };
   var CODE_LANE = { k: "kick", s: "snare", h: "hat", r: "rim" };
   var VEL_LEVELS = [0, 0.34, 0.70, 0.98];
@@ -26,6 +39,34 @@
   /* Strict numeric check: rejects null, undefined, "", booleans, NaN, Infinity */
   function isNum(v) {
     return v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && isFinite(Number(v));
+  }
+
+  function resolveShareBase() {
+    var base = SHARE_BASE;
+    try {
+      if (
+        typeof window !== "undefined" &&
+        window.location &&
+        window.location.protocol === "https:" &&
+        window.location.hostname !== "127.0.0.1" &&
+        window.location.hostname !== "localhost"
+      ) {
+        base = window.location.origin + window.location.pathname;
+      }
+    } catch (_) {}
+    return base;
+  }
+
+  function formatLocalDateKey(input) {
+    if (typeof input === "string") {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.trim());
+      if (m) return m[1] + "-" + m[2] + "-" + m[3];
+    }
+    var d = input instanceof Date ? input : new Date();
+    var y = d.getFullYear();
+    var mo = String(d.getMonth() + 1);
+    var da = String(d.getDate());
+    return y + "-" + (mo.length < 2 ? "0" + mo : mo) + "-" + (da.length < 2 ? "0" + da : da);
   }
 
   function velToLevel(v) {
@@ -130,12 +171,12 @@
       if (!raw) return null;
       var d = JSON.parse(raw);
       if (!d || typeof d !== "object") return null;
-      var hasGroove = grooves.some(function (g) { return g.id === d.grooveId; });
+      var hasGroove = Array.isArray(grooves) && grooves.some(function (g) { return g.id === d.grooveId; });
       return {
         grooveId: hasGroove ? d.grooveId : null,
-        bpm: isNum(d.bpm) ? clamp(Math.round(Number(d.bpm)), 50, 200) : null,
+        bpm: isNum(d.bpm) ? clamp(Math.round(Number(d.bpm)), 40, 220) : null,
         kit: VALID_KITS[d.kit] ? d.kit : null,
-        volume: isNum(d.volume) ? clamp(Number(d.volume), 0.15, 1.0) : null,
+        volume: isNum(d.volume) ? clamp(Number(d.volume), 0.0, 1.0) : null,
         topper: typeof d.topper === "boolean" ? d.topper : null,
         autoFill: typeof d.autoFill === "boolean" ? d.autoFill : null,
         countIn: typeof d.countIn === "boolean" ? d.countIn : null,
@@ -146,7 +187,7 @@
         swing: isNum(d.swing) ? clamp(Number(d.swing), 0, 0.45) : null,
         room: isNum(d.room) ? clamp(Number(d.room), 0, 1.6) : null,
         voiceMix: sanitizeVoiceMix(d.voiceMix),
-        stepOverrides: sanitizeOverrides(d.stepOverrides, grooves)
+        stepOverrides: sanitizeOverrides(d.stepOverrides, grooves || [])
       };
     } catch (_) {
       return null;
@@ -154,20 +195,10 @@
   }
 
   function buildShareUrl(snapshot) {
-    var base = SHARE_BASE;
-    try {
-      if (
-        window.location &&
-        window.location.protocol === "https:" &&
-        window.location.hostname !== "127.0.0.1" &&
-        window.location.hostname !== "localhost"
-      ) {
-        base = window.location.origin + window.location.pathname;
-      }
-    } catch (_) {}
+    var base = resolveShareBase();
     var q = new URLSearchParams();
     if (snapshot.grooveId) q.set("g", snapshot.grooveId);
-    if (isNum(snapshot.bpm)) q.set("bpm", String(Math.round(clamp(Number(snapshot.bpm), 50, 200))));
+    if (isNum(snapshot.bpm)) q.set("bpm", String(Math.round(clamp(Number(snapshot.bpm), 40, 220))));
     if (snapshot.kit && VALID_KITS[snapshot.kit]) q.set("k", snapshot.kit);
     if (snapshot.topper) q.set("t", "1");
     if (snapshot.section === "chorus") q.set("s", "c");
@@ -182,16 +213,24 @@
 
   function parseShareUrl(searchStr, grooves) {
     try {
-      var q = new URLSearchParams(searchStr || window.location.search || "");
+      var rawSearch = (typeof searchStr === "string")
+        ? searchStr
+        : ((typeof window !== "undefined" && window.location) ? (window.location.search || "") : "");
+      var q = new URLSearchParams(rawSearch);
+      var modeParam = (q.get("mode") || "").toLowerCase();
+      if (modeParam === "blind" || modeParam === "pitch" || q.get("challenge") || q.get("daily")) {
+        return null;
+      }
       var gid = q.get("g");
       var bpmStr = q.get("bpm");
       var kit = q.get("k");
       if (!gid && !bpmStr && !kit && !q.get("e")) return null;
       var groove = null;
-      for (var i = 0; i < grooves.length; i += 1) {
-        if (grooves[i].id === gid) { groove = grooves[i]; break; }
+      var list = Array.isArray(grooves) ? grooves : [];
+      for (var i = 0; i < list.length; i += 1) {
+        if (list[i].id === gid) { groove = list[i]; break; }
       }
-      var bpm = isNum(bpmStr) ? clamp(Math.round(Number(bpmStr)), 50, 200) : null;
+      var bpm = isNum(bpmStr) ? clamp(Math.round(Number(bpmStr)), 40, 220) : null;
       var swStr = q.get("sw");
       var swing = isNum(swStr) ? clamp(Number(swStr) / 100, 0, 0.45) : null;
       return {
@@ -208,7 +247,106 @@
     }
   }
 
-  global.PocketStorage = {
+  function parseChallengeUrl(searchStr) {
+    try {
+      var rawSearch = (typeof searchStr === "string")
+        ? searchStr
+        : ((typeof window !== "undefined" && window.location) ? (window.location.search || "") : "");
+      var q = new URLSearchParams(rawSearch);
+      var modeRaw = (q.get("mode") || "").trim().toLowerCase();
+      var chRaw = (q.get("challenge") || "").trim().toLowerCase();
+      var dailyRaw = q.get("daily");
+      var hasMode = (modeRaw === "blind" || modeRaw === "pitch");
+      var hasChallenge = Boolean(chRaw && chRaw !== "0" && chRaw !== "false");
+      var hasDaily = Boolean(dailyRaw !== null && dailyRaw.trim() !== "" && dailyRaw.trim() !== "0" && dailyRaw.trim().toLowerCase() !== "false");
+
+      if (!hasMode && !hasChallenge && !hasDaily) return null;
+
+      var mode = (modeRaw === "pitch" || chRaw === "pitch") ? "pitch" : "blind";
+
+      var daily = null;
+      if (hasDaily) {
+        var dTrim = dailyRaw.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dTrim)) {
+          daily = dTrim;
+        } else {
+          daily = formatLocalDateKey();
+        }
+      }
+
+      var stageRaw = (q.get("stage") || "").trim();
+      var stage = /^[a-z0-9_-]{1,32}$/i.test(stageRaw) ? stageRaw.toLowerCase() : null;
+
+      var bpmRaw = q.get("bpm");
+      var bpm = isNum(bpmRaw) ? clamp(Math.round(Number(bpmRaw)), 40, 220) : null;
+
+      var meterRaw = (q.get("meter") || "").trim();
+      var meter = VALID_METERS[meterRaw] ? meterRaw : null;
+
+      var grooveRaw = (q.get("groove") || q.get("g") || "").trim();
+      var groove = /^[a-z0-9_-]{1,40}$/i.test(grooveRaw) ? grooveRaw.toLowerCase() : null;
+
+      var targetRaw = q.get("target");
+      if (targetRaw === null || targetRaw === "") targetRaw = q.get("targetMs");
+      if (targetRaw === null || targetRaw === "") targetRaw = q.get("targetCents");
+      var target = isNum(targetRaw) ? clamp(Math.round(Number(targetRaw)), 0, 999) : null;
+
+      var rivalRaw = (q.get("rival") || "").trim();
+      var rival = rivalRaw ? rivalRaw.slice(0, 32) : null;
+
+      var langRaw = (q.get("lang") || "").trim().toLowerCase();
+      var lang = langRaw === "en" ? "en" : (langRaw.indexOf("zh") === 0 ? "zh-Hant" : null);
+
+      return {
+        mode: mode,
+        daily: daily,
+        stage: stage,
+        bpm: bpm,
+        meter: meter,
+        groove: groove,
+        target: target,
+        rival: rival,
+        lang: lang
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function buildChallengeUrl(opts) {
+    var p = opts || {};
+    var base = resolveShareBase();
+    var q = new URLSearchParams();
+    var mode = p.mode === "pitch" ? "pitch" : "blind";
+    q.set("mode", mode);
+
+    if (p.daily) {
+      q.set("daily", formatLocalDateKey(p.daily === true || p.daily === "1" ? undefined : p.daily));
+    } else if (p.stage && /^[a-z0-9_-]{1,32}$/i.test(String(p.stage))) {
+      q.set("stage", String(p.stage).toLowerCase());
+    }
+
+    if (mode !== "pitch") {
+      if (isNum(p.bpm)) q.set("bpm", String(Math.round(clamp(Number(p.bpm), 40, 220))));
+      if (p.meter && VALID_METERS[String(p.meter)]) q.set("meter", String(p.meter));
+      if (p.groove && /^[a-z0-9_-]{1,40}$/i.test(String(p.groove))) {
+        q.set("groove", String(p.groove).toLowerCase());
+      }
+    }
+
+    if (isNum(p.target)) {
+      q.set("target", String(Math.round(clamp(Number(p.target), 0, 999))));
+    }
+    if (typeof p.rival === "string" && p.rival.trim()) {
+      q.set("rival", p.rival.trim().slice(0, 32));
+    }
+    if (p.lang === "en") {
+      q.set("lang", "en");
+    }
+    return base + "?" + q.toString();
+  }
+
+  var api = {
     APP_VERSION: APP_VERSION,
     VALID_KITS: VALID_KITS,
     isNum: isNum,
@@ -216,9 +354,16 @@
     loadLastState: loadLastState,
     buildShareUrl: buildShareUrl,
     parseShareUrl: parseShareUrl,
+    parseChallengeUrl: parseChallengeUrl,
+    buildChallengeUrl: buildChallengeUrl,
     encodeOverrides: encodeOverrides,
     decodeOverrides: decodeOverrides,
     sanitizeOverrides: sanitizeOverrides,
     sanitizeVoiceMix: sanitizeVoiceMix
   };
+
+  global.PocketStorage = api;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
 })(typeof window !== "undefined" ? window : globalThis);

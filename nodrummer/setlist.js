@@ -30,7 +30,10 @@
         var arr = JSON.parse(raw);
         if (!Array.isArray(arr)) return [];
         var S = global.PocketStorage || {};
-        var validKits = S.VALID_KITS || { cajon: true, brush: true, folk: true, tape: true, "808": true, arena: true, zen: true };
+        var validKits = S.VALID_KITS || {
+          "modern-pop": true, club: true, indie: true,
+          cajon: true, brush: true, folk: true, tape: true, "808": true, arena: true, zen: true
+        };
         var isNum = S.isNum || function (v) { return v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && isFinite(Number(v)); };
         var groovesList = getGrooves ? getGrooves() : [];
         var out = [];
@@ -38,13 +41,13 @@
           var s = arr[i];
           if (!s || typeof s.id !== "string" || typeof s.name !== "string") continue;
           var gValid = !groovesList.length || groovesList.some(function (g) { return g.id === s.grooveId; });
-          var bpmVal = isNum(s.bpm) ? Math.max(50, Math.min(200, Math.round(Number(s.bpm)))) : 96;
+          var bpmVal = isNum(s.bpm) ? Math.max(40, Math.min(220, Math.round(Number(s.bpm)))) : 116;
           out.push({
             id: s.id,
             name: s.name.slice(0, 60),
             grooveId: gValid ? s.grooveId : (groovesList[0] ? groovesList[0].id : s.grooveId),
             bpm: bpmVal,
-            kit: validKits[s.kit] ? s.kit : "cajon",
+            kit: validKits[s.kit] ? s.kit : "modern-pop",
             section: s.section === "chorus" ? "chorus" : "verse",
             topper: Boolean(s.topper),
             swing: isNum(s.swing) ? Math.max(0, Math.min(0.45, Number(s.swing))) : null,
@@ -208,8 +211,8 @@
           var meta = document.createElement("span");
           meta.className = "setlist-meta";
           var gName = findGrooveName(song.grooveId);
-          var kName = i18n.getKitLabel(song.kit || "cajon", lang);
-          meta.textContent = song.bpm + " BPM · " + gName + " · " + kName + (song.topper ? (lang === "en" ? " · Topper" : " · 加味") : "");
+          var kName = i18n.getKitLabel(song.kit || "modern-pop", lang);
+          meta.textContent = song.bpm + " BPM · " + gName + " · " + kName + (song.topper ? (lang === "en" ? " · Perc Only" : " · 純打擊") : "");
           info.appendChild(nm);
           info.appendChild(meta);
           mainBtn.appendChild(num);

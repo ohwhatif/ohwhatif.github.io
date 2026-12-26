@@ -8,7 +8,7 @@
  *      - Safari audio/mp4 compatible (omits 250ms timeslice), re-entrancy safe
  *        (`isStartingRec` + closure-checked `onstop` + `onerror`).
  *      - Opens compact Take Preview bar on stop: Play/Pause, Download (60s URL),
- *        Re-record, and Discard (immediate URL.revokeObjectURL).
+ *        Retake, and Discard (immediate URL.revokeObjectURL).
  *   2) Standard MIDI File Type 0 (GM Channel 10):
  *      - Meter-exact tempo math (`quarterBpm = bpm * (barQuarters / bpb)`) so
  *        6/8 and 7/8 export at exact DAW playback speed!
@@ -260,7 +260,7 @@
       }
       if (metaEl) metaEl.textContent = lastTake.filename;
       if (dlBtn) dlBtn.textContent = isEn ? "Download" : "下載";
-      if (reBtn) reBtn.textContent = isEn ? "Re-rec" : "重錄";
+      if (reBtn) reBtn.textContent = isEn ? "Retake" : "重錄";
     }
 
     function stopPreview() {

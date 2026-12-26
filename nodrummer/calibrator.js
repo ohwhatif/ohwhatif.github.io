@@ -198,11 +198,11 @@
       }
       if (applyLive) {
         var nameZh = mode === "bluetooth" ? "藍牙" : (mode === "wired" ? "有線耳機" : "內建喇叭");
-        var nameEn = mode === "bluetooth" ? "Bluetooth" : (mode === "wired" ? "Wired" : "Speaker");
+        var nameEn = mode === "bluetooth" ? "Bluetooth" : (mode === "wired" ? "Wired Headphones" : "Speaker");
         var remembered = calibratedLatencyMs !== null;
         setStatus(getLang() === "en"
           ? ("Switched output to " + nameEn + " (" + newMs + "ms" + (remembered ? " saved" : " default") + ").")
-          : ("輸出改用" + nameZh + "（補償 " + newMs + "ms" + (remembered ? "，沿用上次設定" : "，預設值") + "）。"));
+          : ("輸出已切換為" + nameZh + "（延遲補償 " + newMs + "ms" + (remembered ? "，沿用上次校準" : "，預設值") + "）。"));
       }
     }
 
@@ -253,8 +253,8 @@
       pingActive = true;
       updateUI();
       setStatus(getLang() === "en"
-        ? "Measuring speaker-to-mic latency (3 crisp woodblock pings, ~1.4s)…"
-        : "正在發出 3 聲清脆木魚聲實測本機喇叭延遲（約 1.4 秒，請保持安靜）…");
+        ? "Measuring speaker-to-mic latency (3 calibration clicks, ~1.4s)…"
+        : "正在播放 3 聲校準點擊音，實測本機喇叭延遲（約 1.4 秒，請保持安靜）…");
 
       setAudioSessionType("play-and-record");
       var streamP = navigator.mediaDevices.getUserMedia({
@@ -446,14 +446,15 @@
               var measuredMs = clampMs((minLagF + onsetIdx) * (hop / sr) * 1000);
               /* P1-6 fix: ALWAYS preserve the user's selected outputMode slot instead of hijacking it! */
               persistLatencyMs(measuredMs);
+              var modeName = outputMode === "bluetooth" ? "Bluetooth" : (outputMode === "wired" ? "Wired Headphones" : "Speaker");
               setStatus(getLang() === "en"
-                ? ("Measured " + outputMode + " latency: " + measuredMs + "ms (saved for future sessions).")
-                : ("量好了，這個輸出的延遲是 " + measuredMs + "ms，之後開打會直接幫你補償。"));
+                ? ("Measured " + modeName + " latency: " + measuredMs + "ms (saved for future sessions).")
+                : ("量測完成：此輸出延遲為 " + measuredMs + "ms，已儲存並自動補償。"));
             } else {
               updateUI();
               setStatus(getLang() === "en"
-                ? "Couldn't pick up the test clicks (wearing headphones?). Try '8-Tap Cal' next to it—works great on AirPods and Bluetooth."
-                : "麥克風聽不到測試音（如果正戴著耳機），改用旁邊的「聽拍敲 8 下」就能校準。");
+                ? "Couldn't detect the calibration clicks (wearing headphones?). Use 'Tap Cal' next to it—works great on AirPods and Bluetooth."
+                : "未偵測到校準點擊音（若正配戴耳機，請改用「聽拍校準」進行手動對拍）。");
             }
           }, PING_CFG.recordMs);
         });
@@ -491,7 +492,7 @@
       if (tapBtn) tapBtn.classList.remove("is-tapping", "is-pulse");
       updateUI();
       if (announce) {
-        setStatus(getLang() === "en" ? "8-Tap calibration canceled." : "已取消聽拍校準。");
+        setStatus(getLang() === "en" ? "Tap calibration canceled." : "已取消聽拍校準。");
       }
     }
 
@@ -523,13 +524,14 @@
         var measuredMs = clampMs(medMs);
         /* P1-6 fix: save into the user's chosen outputMode slot without silently flipping modes */
         persistLatencyMs(measuredMs);
+        var modeName = outputMode === "bluetooth" ? "Bluetooth" : (outputMode === "wired" ? "Wired Headphones" : "Speaker");
         setStatus(getLang() === "en"
-          ? ("Saved " + measuredMs + "ms latency offset for " + outputMode + ".")
-          : ("校準好了，這個輸出記住 " + measuredMs + "ms 延遲，之後會直接幫你對拍。"));
+          ? ("Saved " + measuredMs + "ms latency offset for " + modeName + ".")
+          : ("校準完成：已為此輸出儲存 " + measuredMs + "ms 延遲補償。"));
       } else {
         setStatus(getLang() === "en"
-          ? "Need at least 4 taps on the beat—try '8-Tap Cal' again and tap along with the clicks."
-          : "有效敲擊還不夠 4 下，再按一次「聽拍敲 8 下」跟著木魚聲敲吧。");
+          ? "Need at least 4 taps on the beat—run 'Tap Cal' again and tap along with the clicks."
+          : "有效敲擊不足 4 下，請再次點選「聽拍校準」並隨點擊音敲擊。");
       }
     }
 
@@ -613,8 +615,8 @@
         };
         updateUI();
         setStatus(getLang() === "en"
-          ? "Listen to the 8 clicks and tap this button (or press Space) right on each beat!"
-          : "請聽耳機裡的 8 聲木魚拍，跟著拍子連點「跟著拍敲」按鈕（或按空白鍵）8 下！");
+          ? "Listen to the 8 calibration clicks and tap this button (or press Space) on each beat."
+          : "請聆聽 8 聲校準點擊音，隨拍連點「隨拍敲擊」（或按空白鍵）8 下。");
       }).catch(function () {});
     }
 

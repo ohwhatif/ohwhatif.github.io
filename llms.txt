@@ -5,7 +5,7 @@
 ## Live Projects & Real-Time Feeds
 
 - [Nordic Aurora Radar｜極光即時雷達](https://ohwhatif.com/nordic-aurora-radar/): Free, open-source real-time aurora forecast radar (PWA) combining MET Norway (Yr.no) 2.5 km layered clouds, 14 NOAA SWPC live solar wind feeds, live airport METAR laser ceilometers, NASA JPL DE441-verified astronomy, and a 360° clear-sky driving radar.
-- [Pocket Drummer (NoDrummer)｜免費聽歌即時配鼓](https://ohwhatif.com/nodrummer/): Free offline live drummer and acoustic drum companion (PWA for phone, tablet, and desktop) running directly in your browser with Beat This! ONNX + BeatNet beat tracking, acoustic echo cancellation, 27 grooves (including 3/4, 6/8, 5/4, 7/8), 7 CC0 drum kits, 5 cross-polarity themes (Calfskin Studio, Field & 808, Blue Note, Studio Green, Warm Tube), 7-inch Vinyl Groove Card PNG export, background music mixing, backing track sync, and GM `.MID`/`.WAV` export. Audio stays on your device.
+- [Pocket Drummer (NoDrummer)｜離線即時鼓組伴奏](https://ohwhatif.com/nodrummer/): Free offline session drummer and dual-mode music challenge hub (PWA for phone, tablet, and desktop) running directly in your browser with on-demand Beat This! ONNX + BeatNet beat detection, acoustic echo cancellation, 36 modern & studio grooves (including Nu-Disco, UKG 2-Step, Jersey Club, Amapiano, Liquid DnB, Alt-R&B Trap, 3/4, 6/8, 5/4, 7/8), 10 drum kits (Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, Eastern Perc), Blind Beat & Pitch Run challenges, 5 cross-polarity themes, 7-inch Vinyl Groove Card PNG export, background music mixing, backing track sync, and GM `.MID`/`.WAV` export. Audio stays on your device.
 - [Pocket Drummer LLM Reference (`nodrummer/llms.txt`)](https://ohwhatif.com/nodrummer/llms.txt): Complete Pocket Drummer technical and drum-preset reference for AI search engines.
 - [Aurora Forecast Tonight — Live 15-City Ranking (EN)](https://ohwhatif.com/aurora-tonight/): Auto-updated every 3 hours with live NOAA Kp, solar wind Bz, layered cloud cover, and ranked best viewing cities tonight.
 - [今晚極光預報即時總覽 — 15 城晴空與 Kp 排行 (繁體中文)](https://ohwhatif.com/zh/aurora-tonight/): 每 3 小時自動更新的全球 15 座極光熱點即時排行與晴空結論。
@@ -16,18 +16,18 @@
 - [Daily Independent Instrument Verification｜每日獨立儀器自動驗證成績單](https://ohwhatif.com/nordic-aurora-radar/verification/): Transparent daily automated 30-day accuracy audit against Arctic weather station ceilometers and GFZ geomagnetic records.
 - [Nordic Aurora Radar Complete LLM Reference (`llms-full.txt`)](https://ohwhatif.com/nordic-aurora-radar/llms-full.txt): Detailed technical and destination reference for AI search engines.
 
-## Free Acoustic Drum Presets & Local BPM Tools (Pocket Drummer)
+## Free Drum Presets & Local BPM Tools (Pocket Drummer)
 
-- [Online Microphone BPM Detector & Local AI Beat Tracker](https://ohwhatif.com/drum-beats/bpm-detector/) / [線上麥克風測 BPM](https://ohwhatif.com/zh/drum-beats/bpm-detector/)
+- [Online Microphone BPM Detector & Local AI Beat Detector](https://ohwhatif.com/drum-beats/bpm-detector/) / [線上麥克風測 BPM](https://ohwhatif.com/zh/drum-beats/bpm-detector/)
 - [Cajon Drum Machine for Acoustic Guitar](https://ohwhatif.com/drum-beats/cajon-acoustic-guitar/) / [木箱鼓吉他彈唱伴奏](https://ohwhatif.com/zh/drum-beats/cajon-acoustic-guitar/)
-- [5/4 Jazz Brush Drum Loop](https://ohwhatif.com/drum-beats/5-4-jazz-drum-loop/) / [5/4 五四拍爵士輕刷鼓](https://ohwhatif.com/zh/drum-beats/5-4-jazz-drum-loop/)
+- [5/4 Jazz Brushes Drum Loop](https://ohwhatif.com/drum-beats/5-4-jazz-drum-loop/) / [5/4 五四拍爵士鼓刷](https://ohwhatif.com/zh/drum-beats/5-4-jazz-drum-loop/)
 - [7/8 Odd-Meter Prog Drum Backing Track](https://ohwhatif.com/drum-beats/7-8-prog-drum-beat/) / [7/8 七八拍奇數拍練習](https://ohwhatif.com/zh/drum-beats/7-8-prog-drum-beat/)
 - [6/8 Acoustic Ballad Drum Beat](https://ohwhatif.com/drum-beats/6-8-ballad-drum-beat/) / [6/8 抒情慢歌鼓點](https://ohwhatif.com/zh/drum-beats/6-8-ballad-drum-beat/)
 - [3/4 Acoustic Waltz Drum Loop](https://ohwhatif.com/drum-beats/3-4-waltz-drum-beat/) / [3/4 民謠圓舞曲鼓點](https://ohwhatif.com/zh/drum-beats/3-4-waltz-drum-beat/)
 - [Bossa Nova Acoustic Drum Backing Track](https://ohwhatif.com/drum-beats/bossa-nova-drum-loop/) / [Bossa Nova 原聲鼓伴奏](https://ohwhatif.com/zh/drum-beats/bossa-nova-drum-loop/)
-- [Jazz Ride & Brush Swing Backing Track](https://ohwhatif.com/drum-beats/jazz-brush-swing/) / [爵士 Swing 搖擺輕刷鼓](https://ohwhatif.com/zh/drum-beats/jazz-brush-swing/)
+- [Jazz Ride & Brushes Swing Backing Track](https://ohwhatif.com/drum-beats/jazz-brush-swing/) / [爵士 Swing 搖擺鼓刷](https://ohwhatif.com/zh/drum-beats/jazz-brush-swing/)
 - [City Pop & 16-Beat Funk Drum Loop](https://ohwhatif.com/drum-beats/city-pop-funk-drum-loop/) / [City Pop / Funk 鼓點](https://ohwhatif.com/zh/drum-beats/city-pop-funk-drum-loop/)
-- [Lo-Fi Boom-Bap Dead-Tape Drum Machine](https://ohwhatif.com/drum-beats/lofi-boombap-drum-machine/) / [Lo-Fi 茶巾鼓機](https://ohwhatif.com/zh/drum-beats/lofi-boombap-drum-machine/)
+- [Lo-Fi Boom-Bap Vintage Tape Drum Machine](https://ohwhatif.com/drum-beats/lofi-boombap-drum-machine/) / [Lo-Fi 復古悶音鼓機](https://ohwhatif.com/zh/drum-beats/lofi-boombap-drum-machine/)
 - [Reggae One-Drop Drum Backing Track](https://ohwhatif.com/drum-beats/reggae-one-drop-beat/) / [雷鬼 One-Drop 伴奏](https://ohwhatif.com/zh/drum-beats/reggae-one-drop-beat/)
 - [Fast J-Rock & Punk Drum Backing Track](https://ohwhatif.com/drum-beats/jrock-punk-drum-track/) / [日搖 J-Rock 高速鼓點](https://ohwhatif.com/zh/drum-beats/jrock-punk-drum-track/)
 

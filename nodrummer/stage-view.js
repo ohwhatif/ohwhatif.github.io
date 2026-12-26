@@ -1,5 +1,5 @@
 /* ============================================================================
- * PocketStageView v35.0 — Acoustic Membrane Stage, Colorblind Hardware Grid
+ * PocketStageView v36.0 — Strike-Locked Acoustic Stage, Colorblind Hardware Grid
  *                         & 5-Theme Instrument Micro-Rituals
  * ============================================================================
  * Pure Canvas 2D + DOM HUD rendering module:
@@ -131,15 +131,18 @@
     [239, 236, 228]  /* #EFECE4 Studio Ivory */
   ];
 
-  /* Kit acoustic physics profiles (from 03_stage_art_direction.md) */
+  /* Kit acoustic physics profiles (10 kits: 3 modern flagship + 7 classic/specialty) */
   var KIT_PHYSICS = {
-    cajon: { damp: 0.88, speed: 0.015, maxR: 0.25 },
-    brush: { damp: 0.90, speed: 0.012, maxR: 0.24 },
-    folk:  { damp: 0.85, speed: 0.016, maxR: 0.23 },
-    tape:  { damp: 0.72, speed: 0.008, maxR: 0.11 },
-    "808": { damp: 0.91, speed: 0.017, maxR: 0.26 },
-    arena: { damp: 0.92, speed: 0.020, maxR: 0.30 },
-    zen:   { damp: 0.94, speed: 0.009, maxR: 0.38 }
+    "modern-pop": { damp: 0.89, speed: 0.019, maxR: 0.27 },
+    club:         { damp: 0.91, speed: 0.021, maxR: 0.29 },
+    indie:        { damp: 0.80, speed: 0.013, maxR: 0.19 },
+    cajon:        { damp: 0.88, speed: 0.015, maxR: 0.25 },
+    brush:        { damp: 0.90, speed: 0.012, maxR: 0.24 },
+    folk:         { damp: 0.85, speed: 0.016, maxR: 0.23 },
+    tape:         { damp: 0.72, speed: 0.008, maxR: 0.11 },
+    "808":        { damp: 0.91, speed: 0.017, maxR: 0.26 },
+    arena:        { damp: 0.92, speed: 0.020, maxR: 0.30 },
+    zen:          { damp: 0.94, speed: 0.009, maxR: 0.38 }
   };
 
   function clamp(v, lo, hi) {
@@ -389,7 +392,7 @@
         g.fill();
       }
     } else if (id === "tape") {
-      /* Tea-towel linen cross-weave micro-grid + analog dust */
+      /* Vintage damped linen cross-weave micro-grid + analog dust */
       g.strokeStyle = "rgba(224, 206, 168, 0.038)";
       g.lineWidth = 0.75;
       for (var tx = 0; tx < 128; tx += 6) {
@@ -407,6 +410,50 @@
       for (var td = 0; td < 110; td += 1) {
         g.fillStyle = "rgba(242, 224, 186, 0.03)";
         g.fillRect(rng() * 128, rng() * 128, 1, 1);
+      }
+    } else if (id === "modern-pop") {
+      /* Sleek studio anodized brushed sheen + micro dot matrix */
+      for (var my = 0; my < 128; my += 4) {
+        g.fillStyle = "rgba(244, 240, 246, " + (0.012 + rng() * 0.016).toFixed(3) + ")";
+        g.fillRect(0, my, 128, 1);
+      }
+      g.fillStyle = "rgba(232, 74, 127, 0.055)";
+      for (var mx = 8; mx < 128; mx += 16) {
+        for (var md = 8; md < 128; md += 16) {
+          g.fillRect(mx, md, 1.5, 1.5);
+        }
+      }
+    } else if (id === "club") {
+      /* Crisp dark club precision sub-grid + violet studio ticks */
+      g.strokeStyle = "rgba(180, 168, 255, 0.038)";
+      g.lineWidth = 0.85;
+      for (var clx = 0; clx < 128; clx += 16) {
+        g.beginPath();
+        g.moveTo(clx + 0.5, 0);
+        g.lineTo(clx + 0.5, 128);
+        g.stroke();
+      }
+      for (var cly = 0; cly < 128; cly += 16) {
+        g.beginPath();
+        g.moveTo(0, cly + 0.5);
+        g.lineTo(128, cly + 0.5);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(124, 92, 255, 0.065)";
+      for (var ccx = 0; ccx < 128; ccx += 32) {
+        for (var ccy = 0; ccy < 128; ccy += 32) {
+          g.fillRect(ccx - 0.5, ccy - 0.5, 2, 2);
+        }
+      }
+    } else if (id === "indie") {
+      /* Tight dry analog studio room grain + subtle teal speckle */
+      for (var ii = 0; ii < 300; ii += 1) {
+        g.fillStyle = "rgba(220, 232, 224, " + (0.016 + rng() * 0.026).toFixed(3) + ")";
+        g.fillRect(rng() * 128, rng() * 128, 1.1, 1.1);
+      }
+      for (var it = 0; it < 24; it += 1) {
+        g.fillStyle = "rgba(46, 168, 178, 0.04)";
+        g.fillRect(rng() * 120, rng() * 128, 6 + rng() * 12, 0.8);
       }
     } else if (id === "808") {
       /* Precision 1px oscilloscope graticule */
@@ -622,6 +669,14 @@
       durMs: 1200
     };
 
+    /* Transient Grid feedback pill when editing underlying Verse/Chorus steps during a Bar-8 Fill */
+    var fillEditNotice = {
+      active: false,
+      text: "",
+      startMs: 0,
+      durMs: 1550
+    };
+
     /* Kit CanvasPattern cache per context */
     var patternCache = { ctx: null, kit: "", pat: null };
 
@@ -693,7 +748,7 @@
       if (mEl) {
         if (engine.breakMuted && engine.isPlaying) {
           mEl.hidden = false;
-          mEl.textContent = lang === "en" ? "BREAK" : "留白";
+          mEl.textContent = lang === "en" ? "BREAK" : "停拍";
         } else {
           mEl.hidden = !engine.topperMode;
           mEl.textContent = t("topperBtn");
@@ -786,12 +841,12 @@
       var isEn = getLang() === "en";
       if (!snap || snap.mode === "warming") {
         if (dot) dot.style.left = "50%";
-        if (lbl) lbl.textContent = isEn ? "Calibrating echo…" : "消回音校準中…";
+        if (lbl) lbl.textContent = isEn ? "Calibrating AEC…" : "回音消除校準中…";
         return;
       }
       if (snap.mode === "holding") {
         if (dot) dot.style.left = "50%";
-        if (lbl) lbl.textContent = isEn ? "Waiting for song beat…" : "聽不到原曲拍點（請靠近音樂）";
+        if (lbl) lbl.textContent = isEn ? "Waiting for beat pulse…" : "未偵測到拍點（請靠近音源）";
         return;
       }
 
@@ -806,18 +861,18 @@
 
       if (absMs <= METER_CFG.lockedBandMs) {
         scope.classList.add("is-locked");
-        if (lbl) lbl.textContent = isEn ? ("Locked ±" + absMs + "ms") : ("已貼齊 ±" + absMs + "ms");
+        if (lbl) lbl.textContent = isEn ? ("Locked ±" + absMs + "ms") : ("已鎖定 ±" + absMs + "ms");
       } else if (absMs <= METER_CFG.nudgingBandMs) {
         scope.classList.add("is-nudging");
         if (lbl) {
-          if (drumErrMs > 0) lbl.textContent = isEn ? ("Drum +" + absMs + "ms late · pulling") : ("鼓偏慢 +" + absMs + "ms · 自動拉齊中");
-          else lbl.textContent = isEn ? ("Drum -" + absMs + "ms early · pulling") : ("鼓偏快 −" + absMs + "ms · 自動拉齊中");
+          if (drumErrMs > 0) lbl.textContent = isEn ? ("Drum +" + absMs + "ms late · syncing") : ("鼓組偏慢 +" + absMs + "ms · 自動對齊中");
+          else lbl.textContent = isEn ? ("Drum −" + absMs + "ms early · syncing") : ("鼓組偏快 −" + absMs + "ms · 自動對齊中");
         }
       } else {
         scope.classList.add("is-off");
         if (lbl) {
-          if (drumErrMs > 0) lbl.textContent = isEn ? ("Late +" + absMs + "ms (tap -15ms)") : ("鼓偏慢 +" + absMs + "ms（可點 −15ms）");
-          else lbl.textContent = isEn ? ("Early -" + absMs + "ms (tap +15ms)") : ("鼓偏快 −" + absMs + "ms（可點 +15ms）");
+          if (drumErrMs > 0) lbl.textContent = isEn ? ("Late +" + absMs + "ms (tap −15ms)") : ("鼓組偏慢 +" + absMs + "ms（可點 −15ms）");
+          else lbl.textContent = isEn ? ("Early −" + absMs + "ms (tap +15ms)") : ("鼓組偏快 −" + absMs + "ms（可點 +15ms）");
         }
       }
     }
@@ -835,21 +890,21 @@
       var isEn = getLang() === "en";
       if (!snap || snap.mode === "warming") {
         pill.classList.remove("is-holding");
-        pill.textContent = isEn ? "Live Sync · AEC" : "動態跟拍 · 消回音中";
+        pill.textContent = isEn ? "Live Sync · AEC" : "即時跟拍 · 回音消除中";
         return;
       }
       if (snap.mode === "holding") {
         pill.classList.add("is-holding");
-        pill.textContent = isEn ? "Live Sync · Hold" : "動態跟拍 · 待機";
+        pill.textContent = isEn ? "Live Sync · Hold" : "即時跟拍 · 待機";
       } else {
         pill.classList.remove("is-holding");
         var drumErr = (typeof snap.drumErrMs === "number")
           ? snap.drumErrMs
           : -(typeof snap.phaseErrMs === "number" ? snap.phaseErrMs : 0);
-        var sign = drumErr >= 0 ? "+" : "";
+        var errStr = drumErr >= 0 ? ("+" + drumErr) : ("−" + Math.abs(drumErr));
         pill.textContent = isEn
-          ? ("Live Sync · " + sign + drumErr + "ms")
-          : ("動態跟拍 · " + sign + drumErr + "ms");
+          ? ("Live Sync · " + errStr + "ms")
+          : ("即時跟拍 · " + errStr + "ms");
       }
     }
 
@@ -1995,7 +2050,7 @@
     function computeFeelMeasureLayout(spec, w, h, cssH, dpr, theme) {
       var steps = Math.max(1, spec.steps || 16);
       var splits = spec.splitAfterStep || [];
-      var padLeft = 30 * dpr;
+      var padLeft = 36 * dpr;
       var padRight = 14 * dpr;
       var innerW = Math.max(60 * dpr, w - padLeft - padRight);
       var splitGap = splits.length > 0 ? 5.5 * dpr : 0;
@@ -2213,15 +2268,15 @@
         );
       }
 
-      /* 4-Row Minimal Drum-Hit Dot Score (鈸 / 邊 / 小 / 大) — Animations fire STRICTLY ON struck dots! */
+      /* 4-Row Minimal Drum-Hit Dot Score (踏鈸 / 鼓框 / 小鼓 / 大鼓) — Animations fire STRICTLY ON struck dots! */
       var secKey = state.fillActive ? "fill" : (engine.section === "chorus" ? "chorus" : "verse");
       var bank = g ? g[secKey] : null;
       var isZh = getLang() !== "en";
       var laneDefs = [
-        { key: "hat",   label: isZh ? "鈸" : "H", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,  dimInTopper: false },
-        { key: "rim",   label: isZh ? "邊" : "R", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim, dimInTopper: false },
-        { key: "snare", label: isZh ? "小" : "S", color: pal.lanes.snare, dimInTopper: true },
-        { key: "kick",  label: isZh ? "大" : "K", color: pal.lanes.kick,  dimInTopper: true }
+        { key: "hat",   label: isZh ? "踏鈸" : "HAT", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,  dimInPercOnly: false },
+        { key: "rim",   label: isZh ? "鼓框" : "RIM", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim, dimInPercOnly: false },
+        { key: "snare", label: isZh ? "小鼓" : "SNR", color: pal.lanes.snare, dimInPercOnly: true },
+        { key: "kick",  label: isZh ? "大鼓" : "KCK", color: pal.lanes.kick,  dimInPercOnly: true }
       ];
       var laneH = layout.scoreH / 4;
 
@@ -2246,7 +2301,7 @@
         var ld = laneDefs[li];
         var ly = layout.scoreTop + (li + 0.5) * laneH;
         var userMuted = Boolean(engine.voiceMutes && engine.voiceMutes[ld.key]);
-        var mutedLane = Boolean((engine.topperMode && ld.dimInTopper) || userMuted || (engine.breakMuted && engine.isPlaying));
+        var mutedLane = Boolean((engine.topperMode && ld.dimInPercOnly) || userMuted || (engine.breakMuted && engine.isPlaying));
         var voiceHit = mutedLane ? 0 : Math.max(padStrike[li], padPress[li]);
 
         /* Hairline track guide */
@@ -2258,12 +2313,12 @@
         ctx.stroke();
 
         /* Compact left voice indicator (lights up cleanly right when that drum strikes!) */
-        ctx.font = "700 " + Math.round(9 * dpr) + "px " + (isZh ? FONT_SANS : FONT_MONO);
+        ctx.font = "700 " + Math.round((isZh ? 8.5 : 8.5) * dpr) + "px " + (isZh ? FONT_SANS : FONT_MONO);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = mutedLane
-          ? rgbaStr(pal.ink, 0.16)
-          : (voiceHit > 0.08 ? rgbaStr(ld.color, 0.55 + voiceHit * 0.45) : rgbaStr(pal.ink, 0.38));
+          ? rgbaStr(pal.ink, 0.22)
+          : (voiceHit > 0.08 ? rgbaStr(ld.color, 0.62 + voiceHit * 0.38) : rgbaStr(pal.ink, 0.58));
         ctx.fillText(ld.label, layout.padLeft * 0.5, ly);
 
         /* Draw every actual drum hit dot along this voice lane */
@@ -2389,17 +2444,18 @@
             ctx.fillStyle = rgbaStr(pal.primary, 0.95);
             ctx.fill();
           } else {
-            ctx.strokeStyle = rgbaStr(pal.ink, 0.36);
-            ctx.lineWidth = 1.1 * dpr;
+            ctx.strokeStyle = rgbaStr(pal.ink, 0.54);
+            ctx.lineWidth = 1.15 * dpr;
             ctx.stroke();
           }
         }
       } else if (!engine.isPlaying) {
-        ctx.font = "500 " + Math.round(10 * dpr) + "px " + FONT_SANS;
+        /* P1-9: WCAG AA (>= 8:1 contrast across all 5 dark recessed themes) */
+        ctx.font = "600 " + Math.round(10 * dpr) + "px " + FONT_SANS;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = rgbaStr(pal.ink, 0.34);
-        var feelHint = getLang() === "en" ? "Tap anywhere here to set tempo" : "輕點這裡跟著拍子敲 4 下定速";
+        ctx.fillStyle = rgbaStr(pal.ink, 0.72);
+        var feelHint = getLang() === "en" ? "Tap 4 beats here for Tap Tempo" : "輕點舞台 4 下敲拍測速";
         ctx.fillText(feelHint, w * 0.5, promptY);
       }
 
@@ -2432,15 +2488,24 @@
         c.lineTo(cx, cy + 4.8 * scale);
         c.stroke();
       } else if (key === "rim") {
+        /* Cross-stick / drum rim hoop with angled drumstick resting across edge */
+        c.lineWidth = 1.15 * scale;
         c.beginPath();
-        c.ellipse(cx, cy, 5.4 * scale, 3.8 * scale, -0.35, 0, Math.PI * 2);
+        c.ellipse(cx - 0.3 * scale, cy + 1.1 * scale, 5.2 * scale, 2.7 * scale, 0, 0, Math.PI * 2);
         c.stroke();
-        var jPts = [[-3.6, -1.5], [0.5, -3.5], [3.9, -0.3]];
-        for (var ji = 0; ji < jPts.length; ji += 1) {
-          c.beginPath();
-          c.arc(cx + jPts[ji][0] * scale, cy + jPts[ji][1] * scale, 1.0 * scale, 0, Math.PI * 2);
-          c.fill();
-        }
+        c.lineWidth = 1.65 * scale;
+        c.beginPath();
+        c.moveTo(cx - 5.4 * scale, cy + 3.8 * scale);
+        c.lineTo(cx + 5.2 * scale, cy - 3.6 * scale);
+        c.stroke();
+        c.beginPath();
+        c.arc(cx + 5.2 * scale, cy - 3.6 * scale, 1.15 * scale, 0, Math.PI * 2);
+        c.fill();
+        c.lineWidth = 1.1 * scale;
+        c.beginPath();
+        c.moveTo(cx + 0.8 * scale, cy - 4.4 * scale);
+        c.lineTo(cx + 1.5 * scale, cy - 2.9 * scale);
+        c.stroke();
       } else if (key === "snare") {
         c.beginPath();
         c.ellipse(cx, cy - 2.2 * scale, 5.6 * scale, 2.2 * scale, 0, 0, Math.PI * 2);
@@ -2580,10 +2645,10 @@
       var bank = g ? g[secKey] : null;
       var isZhGrid = getLang() !== "en";
       var laneDefs = [
-        { key: "hat",   label: isZhGrid ? "鈸" : "HAT", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,   dimInTopper: false },
-        { key: "rim",   label: isZhGrid ? "邊" : "RIM", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim,  dimInTopper: false },
-        { key: "snare", label: isZhGrid ? "小" : "SNR", color: pal.lanes.snare, dimInTopper: true },
-        { key: "kick",  label: isZhGrid ? "大" : "KIK", color: pal.lanes.kick,  dimInTopper: true }
+        { key: "hat",   label: isZhGrid ? "踏鈸" : "HAT", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,   dimInPercOnly: false },
+        { key: "rim",   label: isZhGrid ? "鼓框" : "RIM", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim,  dimInPercOnly: false },
+        { key: "snare", label: isZhGrid ? "小鼓" : "SNR", color: pal.lanes.snare, dimInPercOnly: true },
+        { key: "kick",  label: isZhGrid ? "大鼓" : "KCK", color: pal.lanes.kick,  dimInPercOnly: true }
       ];
 
       /* Tight narrow-screen slot margins when 5/4 (20 steps) runs on 360px phone */
@@ -2599,7 +2664,7 @@
         var laneTop = topY + li * laneH;
         var ly = laneTop + laneH * 0.5;
         var userMuted = Boolean(engine.voiceMutes && engine.voiceMutes[ld.key]);
-        var mutedLane = Boolean((engine.topperMode && ld.dimInTopper) || userMuted || (engine.breakMuted && engine.isPlaying));
+        var mutedLane = Boolean((engine.topperMode && ld.dimInPercOnly) || userMuted || (engine.breakMuted && engine.isPlaying));
 
         /* ---- Left Tactile 3D Drum Pad Button (Reacts directly on every real drum hit!) ---- */
         var activePad = mutedLane ? 0 : Math.max(padPress[li], padStrike[li]);
@@ -2637,22 +2702,23 @@
         ctx.arc(pX + pW - 4.2 * dpr, pY + 4.2 * dpr, (activePad > 0.18 ? 1.85 : 1.45) * dpr, 0, Math.PI * 2);
         ctx.fill();
 
-        /* Compact drum icon + label */
+        /* Compact drum icon + canonical label */
         var iconScale = clamp(laneH / (34 * dpr), 0.62, 0.88) * dpr;
         var icoCol = mutedLane
           ? "rgba(242, 240, 236, 0.22)"
           : (activePad > 0.18 ? rgbaStr(ld.color, 0.96) : rgbaStr(pal.ink, 0.82));
+        var gridLblFont = isZhGrid ? FONT_SANS : FONT_MONO;
         if (laneH >= 28 * dpr) {
           drawLaneIcon(ctx, ld.key, pX + pW * 0.46, pY + pH * 0.36, iconScale, icoCol, icoCol);
-          ctx.font = "600 " + Math.round(clamp(8.5 * dpr, 7.5 * dpr, 9.5 * dpr)) + "px " + FONT_SANS;
+          ctx.font = "600 " + Math.round(clamp(8.5 * dpr, 7.5 * dpr, 9.2 * dpr)) + "px " + gridLblFont;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = mutedLane
             ? "rgba(242, 240, 236, 0.22)"
-            : (activePad > 0.18 ? rgbaStr(pal.ink, 0.96) : rgbaStr(pal.ink, 0.66));
+            : (activePad > 0.18 ? rgbaStr(pal.ink, 0.96) : rgbaStr(pal.ink, 0.74));
           ctx.fillText(ld.label, pX + pW * 0.48, pY + pH * 0.76);
         } else {
-          ctx.font = "700 " + Math.round(9 * dpr) + "px " + FONT_SANS;
+          ctx.font = "700 " + Math.round(8.5 * dpr) + "px " + gridLblFont;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = icoCol;
@@ -2742,7 +2808,7 @@
             continue;
           }
 
-          /* LEVEL 2: NORMAL (0.44 < vel < 0.85) — 76% HEIGHT SOLID MATTE KEYCAP, ZERO PERMANENT WHITE BAR! */
+          /* LEVEL 2: MEDIUM (0.44 < vel < 0.85) — 76% HEIGHT SOLID MATTE KEYCAP, ZERO PERMANENT WHITE BAR! */
           if (vel < 0.85) {
             var nW = Math.min(colW - 1 * dpr, slotW * swell);
             var nH = Math.min(slotH, Math.max(7 * dpr, slotH * 0.76 * swell));
@@ -2817,7 +2883,7 @@
           }
         }
 
-        /* Muted / Topper / Break 45° subtle diagonal hatch across lane slots */
+        /* Muted / Perc Only / Break 45° subtle diagonal hatch across lane slots */
         if (mutedLane) {
           drawMutedHatch(ctx, padLeft, laneTop + 1 * dpr, innerW, laneH - 2 * dpr, dpr);
         }
@@ -2852,6 +2918,43 @@
 
       /* Top-Right Safe Zone Letterpress Lock Stamp */
       drawLockStamp(ctx, w, dpr, nowMs, pal);
+
+      /* P1-7: Transient feedback pill when editing Verse/Chorus steps during Bar-8 Fill */
+      drawFillEditNotice(ctx, w, dpr, nowMs, pal);
+    }
+
+    function drawFillEditNotice(ctx, w, dpr, nowMs, pal) {
+      if (!fillEditNotice.active || !fillEditNotice.text) return;
+      var age = nowMs - fillEditNotice.startMs;
+      if (age < 0) {
+        fillEditNotice.startMs = nowMs;
+        age = 0;
+      }
+      if (age >= fillEditNotice.durMs) {
+        fillEditNotice.active = false;
+        return;
+      }
+      var alpha = age < 120 ? (age / 120) : (age > fillEditNotice.durMs - 340 ? Math.max(0, (fillEditNotice.durMs - age) / 340) : 1);
+      ctx.save();
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.font = "600 " + Math.round(9.5 * dpr) + "px " + FONT_SANS;
+      var textW = ctx.measureText(fillEditNotice.text).width;
+      var padX = 9 * dpr;
+      var pillW = Math.min(w - 20 * dpr, textW + padX * 2);
+      var pillH = 20 * dpr;
+      var px = w - 10 * dpr - pillW;
+      var py = 6 * dpr;
+      ctx.fillStyle = rgbaStr(pal.bg, 0.90);
+      roundRectPath(ctx, px, py, pillW, pillH, pillH * 0.5);
+      ctx.fill();
+      ctx.strokeStyle = rgbaStr(pal.primary, 0.78);
+      ctx.lineWidth = 1.1 * dpr;
+      ctx.stroke();
+      ctx.fillStyle = rgbaStr(pal.ink, 0.96);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(fillEditNotice.text, px + pillW * 0.5, py + pillH * 0.5 + 0.5 * dpr, pillW - 10 * dpr);
+      ctx.restore();
     }
 
     /* ------------------------------------------------------------------------
@@ -2865,9 +2968,10 @@
       /* Decay aggregate envelopes (for Console VU fallback & Terracotta filament sag) */
       var decay60 = dtSec * 60;
       var curKit = (auditionState.active && !engine.isPlaying && auditionState.kit) ? auditionState.kit : (engine.kit || "cajon");
-      var kickDamp = curKit === "808" ? 0.90 : (curKit === "tape" ? 0.78 : (curKit === "zen" ? 0.89 : 0.86));
+      var kickDamp = curKit === "808" ? 0.90
+        : (curKit === "tape" ? 0.78 : (curKit === "indie" ? 0.81 : (curKit === "club" ? 0.88 : (curKit === "zen" ? 0.89 : 0.86))));
       state.kickPulse *= Math.pow(kickDamp, decay60);
-      state.snarePulse *= Math.pow(curKit === "tape" ? 0.76 : 0.84, decay60);
+      state.snarePulse *= Math.pow(curKit === "tape" ? 0.76 : (curKit === "indie" ? 0.80 : 0.84), decay60);
       state.hatPulse *= Math.pow(0.82, decay60);
       state.rimPulse *= Math.pow(0.84, decay60);
       state.crashPulse *= Math.pow(0.93, decay60);
@@ -2878,11 +2982,12 @@
       if (state.crashPulse < 0.004) state.crashPulse = 0;
 
       /* Advance per-cell, per-pad & per-beat strike impulses (snappy, kit-aware decay!) */
-      var ringDur = curKit === "tape" ? 0.11 : (curKit === "zen" ? 0.22 : 0.16);
+      var ringDur = curKit === "tape" ? 0.11
+        : (curKit === "indie" ? 0.13 : (curKit === "club" || curKit === "modern-pop" ? 0.145 : (curKit === "zen" ? 0.22 : 0.16)));
       var ringStep = dtSec / ringDur;
       var hasStrikeTail = false;
       for (var li = 0; li < LANE_COUNT; li += 1) {
-        var laneTau = curKit === "tape" ? 0.075 : (li === 3 ? 0.13 : (li === 2 ? 0.115 : 0.095));
+        var laneTau = curKit === "tape" ? 0.075 : (curKit === "indie" ? 0.088 : (li === 3 ? 0.13 : (li === 2 ? 0.115 : 0.095)));
         var laneDecay = Math.exp(-dtSec / laneTau);
         if (padStrike[li] > 0) {
           padStrike[li] *= laneDecay;
@@ -3002,7 +3107,7 @@
 
       var stillAlive = isListening() || engine.isPlaying || hasActivePool || hasPadPress || hasStrikeTail ||
         hasTerracottaTail || hasVuTail || hasBadgeTail || hasTapExpiry ||
-        stampState.active || meterHighlight.active || auditionState.active ||
+        stampState.active || meterHighlight.active || fillEditNotice.active || auditionState.active ||
         state.kickPulse > 0.01 || state.snarePulse > 0.01 || state.hatPulse > 0.01 ||
         state.rimPulse > 0.01 || state.crashPulse > 0.01;
 
@@ -3073,15 +3178,8 @@
         var nx = clamp((xCss - geom.padLeft) / geom.innerW, 0, 0.999);
         var stepIdx = Math.floor(nx * steps);
 
-        if (engine.fillActive) {
-          if (engine && typeof engine.previewVoice === "function") {
-            engine.previewVoice(bestKey).catch(function () {});
-          }
-          triggerCellStrike(laneIdx, stepIdx, 0.78);
-          ensureLoop();
-          return;
-        }
-
+        /* P1-7: Always write step override to underlying Verse/Chorus even during Bar-8 Auto-Fill */
+        var duringFill = Boolean(engine.fillActive || state.fillActive);
         var newVel = engine.toggleStepOverride(bestKey, stepIdx);
         if (newVel > 0) {
           if (engine && typeof engine.previewVoice === "function") {
@@ -3092,6 +3190,20 @@
           var clearIdx = laneIdx * MAX_STEPS + stepIdx;
           cellStrike[clearIdx] = 0;
           cellRingAge[clearIdx] = 0;
+          if (duringFill) padPress[laneIdx] = 0.55;
+        }
+        if (duringFill) {
+          var isEnFill = getLang() === "en";
+          var isChorusSec = engine.section === "chorus";
+          var secLabel = isEnFill ? (isChorusSec ? "Chorus" : "Verse") : (isChorusSec ? "副歌" : "主歌");
+          var tierLabel = newVel <= 0.02
+            ? (isEnFill ? "Rest" : "休止")
+            : (newVel <= 0.44 ? (isEnFill ? "Ghost" : "鬼音") : (newVel < 0.85 ? (isEnFill ? "Medium" : "中強") : (isEnFill ? "Accent" : "重音")));
+          fillEditNotice.active = true;
+          fillEditNotice.startMs = performance.now();
+          fillEditNotice.text = isEnFill
+            ? (secLabel + " step → " + tierLabel + " · next bar")
+            : (secLabel + "已設為" + tierLabel + " · 過門後套用");
         }
         if (typeof onStepEdited === "function") onStepEdited(newVel);
         updateHud();

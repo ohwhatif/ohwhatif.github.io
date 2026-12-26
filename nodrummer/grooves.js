@@ -2,28 +2,373 @@
   "use strict";
 
   /*
-   * 12 Acoustic Sing-Along Grooves
-   * Each pattern uses velocity arrays (0..1) over `steps` per bar:
+   * 36 Multi-Genre & Modern Grooves (v36.0)
+   * Indices 0..8: 9 flagship 2024-2026 modern chart grooves (index 0 = synth-nu-disco default).
+   * Indices 9..35: 27 classic, acoustic, rock, jazz, Latin, Eastern & odd-meter grooves.
+   *
+   * Each pattern uses continuous velocity arrays (0..1) over `steps` per bar:
    * - 4/4 grooves: 16 steps (16th notes)
    * - 3/4 grooves: 12 steps (16th notes in 3 beats)
    * - 6/8 grooves: 12 steps (16th-pair feel in 6 eighth beats)
+   * - 5/4 grooves: 20 steps (16th notes in 5 beats)
+   * - 7/8 grooves: 14 steps (16th notes in 7 eighth beats)
    *
-   * Voices:
-   * - kick: Bass drum / Cajon bass thump
-   * - snare: Snare / Cajon slap / Brush accent
-   * - hat: Shaker / Hi-hat / Brush sweep
-   * - rim: Rim click / Finger ghost tap
-   * - tom: Floor tom / Low wood accent (used mostly in fills)
-   * - crash: Soft ride bell / Crash landing on beat 1 after fill
+   * Voices & optional expression fields:
+   * - kick: Bass drum / Sub kick / Cajon bass
+   * - snare: Snare / Layered clap / Cajon slap / Brush sweep
+   * - hat: Hi-hat / Shaker / Ride cymbal
+   * - rim: Cross-stick / Rim / Log-perc
+   * - tom: Rack & floor tom cascade (used mostly in fills)
+   * - openHat: Optional 0/1 step flags for dynamic off-beat open hi-hat (choked by next closed hat)
+   * - hatRoll: Optional map { stepIndex: subdivCount (2 or 3) } for 32nd/triplet pitch-drop hi-hat rolls
    */
   var GROOVES = [
+    /* ========================================================================
+     * 0..8: 9 Flagship 2024-2026 Modern Chart Grooves
+     * ======================================================================== */
     {
-      id: "campfire-folk",
-      name: { "zh-Hant": "民謠木吉他八分", en: "Acoustic Folk 8-Beat" },
-      tag: { "zh-Hant": "百搭自彈自唱", en: "Everyday Sing-Along" },
+      id: "synth-nu-disco",
+      modern: true,
+      name: { "zh-Hant": "現代流行・Nu-Disco", en: "Synth-Pop / Nu-Disco" },
+      tag: { "zh-Hant": "四拍舞曲・反拍開鈸・俐落拍手", en: "Glossy 4-on-Floor · Open Hat" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 116,
+      bpmRange: [102, 134],
+      swing: 0.0,
+      sub16: 0.60,
+      defaultKit: "modern-pop",
+      signature: [1, 0.25, 0.72, 0.25, 0.96, 0.25, 0.74, 0.34, 0.94, 0.25, 0.72, 0.25, 0.98, 0.25, 0.78, 0.36],
+      verse: {
+        kick:    [0.92, 0, 0, 0, 0.84, 0, 0, 0, 0.90, 0, 0, 0, 0.84, 0, 0.34, 0],
+        snare:   [0, 0, 0, 0, 0.80, 0, 0, 0, 0, 0, 0, 0, 0.84, 0, 0, 0],
+        hat:     [0.52, 0.24, 0.58, 0.24, 0.50, 0.24, 0.68, 0.26, 0.52, 0.24, 0.58, 0.24, 0.50, 0.24, 0.72, 0.26],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.22, 0, 0, 0, 0.26],
+        openHat: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      chorus: {
+        kick:    [0.98, 0, 0, 0, 0.92, 0, 0, 0, 0.96, 0, 0, 0, 0.92, 0, 0.42, 0],
+        snare:   [0, 0, 0, 0, 0.96, 0, 0, 0.26, 0, 0, 0, 0, 0.98, 0, 0, 0.28],
+        hat:     [0.58, 0.28, 0.86, 0.26, 0.56, 0.28, 0.86, 0.26, 0.58, 0.28, 0.86, 0.26, 0.56, 0.28, 0.90, 0.30],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.26, 0, 0, 0, 0.30],
+        openHat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+      },
+      fill: {
+        kick:  [0.94, 0, 0, 0, 0.88, 0, 0, 0, 0.90, 0, 0, 0, 0, 0, 0.76, 0],
+        snare: [0, 0, 0, 0, 0.90, 0, 0, 0, 0, 0, 0.76, 0, 0.92, 0, 0.94, 0.98],
+        hat:   [0.54, 0, 0.74, 0, 0.54, 0, 0.74, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0.78, 0.72, 0, 0.82, 0, 0.88, 0, 0]
+      }
+    },
+    {
+      id: "modern-pop-stomp",
+      modern: true,
+      name: { "zh-Hant": "現代流行重踏", en: "Modern Pop Stomp" },
+      tag: { "zh-Hant": "搶耳大鼓・雙連重踏拍手", en: "Glam-Pop Stomp · Big Clap" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 146,
+      bpmRange: [126, 160],
+      swing: 0.0,
+      defaultKit: "modern-pop",
+      signature: [1, 0, 0.62, 0, 0.98, 0, 0.56, 0, 0.94, 0, 0.82, 0, 0.98, 0, 0.66, 0],
+      verse: {
+        kick:    [0.94, 0, 0, 0, 0, 0, 0.48, 0, 0.88, 0, 0.76, 0, 0, 0, 0, 0],
+        snare:   [0, 0, 0, 0, 0.88, 0, 0, 0, 0, 0, 0, 0, 0.90, 0, 0, 0],
+        hat:     [0.56, 0, 0.46, 0, 0.64, 0, 0.46, 0, 0.56, 0, 0.48, 0, 0.64, 0, 0.56, 0],
+        rim:     [0, 0, 0, 0, 0.52, 0, 0, 0, 0, 0, 0, 0, 0.56, 0, 0, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      chorus: {
+        kick:    [1.0, 0, 0.62, 0, 0, 0, 0.58, 0, 0.96, 0, 0.88, 0, 0, 0, 0.60, 0],
+        snare:   [0, 0, 0, 0, 0.98, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0.30],
+        hat:     [0.74, 0, 0.64, 0, 0.84, 0, 0.64, 0, 0.74, 0, 0.66, 0, 0.84, 0, 0.86, 0],
+        rim:     [0, 0, 0, 0, 0.68, 0, 0, 0, 0, 0, 0, 0, 0.72, 0, 0, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      fill: {
+        kick:  [0.96, 0, 0.68, 0, 0, 0, 0, 0, 0.94, 0, 0.88, 0, 0, 0, 0, 0],
+        snare: [0, 0, 0, 0, 0.94, 0, 0, 0, 0, 0, 0, 0, 0.96, 0, 0.98, 0],
+        hat:   [0.64, 0, 0.56, 0, 0.68, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0, 0.62, 0, 0, 0, 0, 0, 0, 0, 0.82, 0, 0.88, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0.84, 0, 0.90, 0, 0, 0, 0, 0]
+      }
+    },
+    {
+      id: "ukg-2step",
+      modern: true,
+      name: { "zh-Hant": "UK Garage 2-Step", en: "UK Garage 2-Step" },
+      tag: { "zh-Hant": "16 分搖擺碎拍・K-Pop 流行彈跳", en: "Swung 2-Step Skip · Modern K-Pop" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 132,
+      bpmRange: [120, 144],
+      swing: 0.24,
+      swingMode: "16th",
+      sub16: 0.82,
+      defaultKit: "club",
+      signature: [1, 0, 0.68, 0.56, 0.94, 0.28, 0.45, 0.72, 0.42, 0.36, 0.90, 0.32, 0.96, 0.28, 0.76, 0.62],
+      verse: {
+        kick:    [0.94, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.84, 0, 0, 0, 0, 0],
+        snare:   [0, 0, 0, 0, 0.82, 0, 0, 0.30, 0, 0, 0, 0, 0.86, 0, 0, 0.34],
+        hat:     [0.52, 0, 0.78, 0.32, 0.48, 0.24, 0.52, 0.30, 0.50, 0, 0.74, 0.32, 0.48, 0.24, 0.78, 0.34],
+        rim:     [0, 0, 0, 0.54, 0, 0, 0, 0.44, 0, 0.28, 0, 0, 0, 0, 0.46, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+      },
+      chorus: {
+        kick:    [0.98, 0, 0, 0.44, 0, 0, 0, 0.62, 0, 0, 0.92, 0, 0, 0, 0, 0],
+        snare:   [0, 0, 0, 0, 0.96, 0, 0, 0.40, 0, 0, 0, 0, 0.98, 0, 0, 0.54],
+        hat:     [0.62, 0.26, 0.88, 0.38, 0.58, 0.30, 0.62, 0.38, 0.60, 0.26, 0.86, 0.38, 0.58, 0.32, 0.90, 0.42],
+        rim:     [0, 0, 0, 0.64, 0, 0, 0, 0.56, 0, 0.36, 0, 0, 0, 0, 0.58, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0],
+        hatRoll: { 15: 2 }
+      },
+      fill: {
+        kick:  [0.96, 0, 0, 0, 0, 0, 0, 0.64, 0, 0, 0.86, 0, 0, 0, 0, 0],
+        snare: [0, 0, 0, 0, 0.88, 0, 0, 0.42, 0, 0.62, 0, 0.78, 0.92, 0, 0.86, 0.96],
+        hat:   [0.56, 0, 0.80, 0.34, 0.54, 0, 0.56, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0.56, 0, 0, 0, 0, 0.58, 0, 0.72, 0, 0, 0.76, 0, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.68, 0.82, 0]
+      }
+    },
+    {
+      id: "jersey-club-bounce",
+      modern: true,
+      name: { "zh-Hant": "Jersey Club 五連跳", en: "Jersey Club Bounce" },
+      tag: { "zh-Hant": "140 BPM・五連大鼓切分律動", en: "140 BPM · Signature 5-Kick Pattern" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 140,
+      bpmRange: [130, 152],
+      swing: 0.0,
+      sub16: 0.74,
+      defaultKit: "club",
+      signature: [1, 0, 0.48, 0.35, 0.96, 0, 0.52, 0, 0.98, 0, 0.35, 0.92, 0.88, 0, 0.94, 0.38],
+      verse: {
+        kick:    [0.94, 0, 0, 0, 0.88, 0, 0, 0, 0.92, 0, 0, 0.86, 0, 0, 0.88, 0],
+        snare:   [0, 0, 0, 0, 0.72, 0, 0, 0, 0, 0, 0, 0, 0.78, 0, 0, 0],
+        hat:     [0.50, 0, 0.64, 0, 0.48, 0, 0.64, 0, 0.50, 0, 0.44, 0.56, 0.48, 0, 0.68, 0],
+        rim:     [0, 0, 0, 0.42, 0, 0, 0, 0, 0, 0, 0, 0.52, 0, 0, 0.56, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      chorus: {
+        kick:    [1.0, 0, 0, 0, 0.94, 0, 0, 0, 0.98, 0, 0, 0.92, 0, 0, 0.96, 0],
+        snare:   [0, 0, 0, 0, 0.94, 0, 0, 0, 0, 0, 0, 0, 0.98, 0, 0, 0.52],
+        hat:     [0.60, 0.24, 0.84, 0.24, 0.58, 0.24, 0.84, 0.24, 0.60, 0.24, 0.52, 0.68, 0.58, 0.26, 0.88, 0.36],
+        rim:     [0, 0, 0, 0.58, 0, 0, 0.54, 0, 0, 0, 0, 0.68, 0, 0, 0.72, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+        hatRoll: { 15: 2 }
+      },
+      fill: {
+        kick:  [0.98, 0, 0, 0, 0.92, 0, 0, 0, 0.96, 0, 0.88, 0, 0.92, 0, 0.96, 0],
+        snare: [0, 0, 0, 0, 0.86, 0, 0, 0, 0, 0.66, 0, 0.78, 0, 0.88, 0, 0.98],
+        hat:   [0.54, 0, 0.72, 0, 0.54, 0, 0.72, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0.56, 0, 0, 0.56, 0, 0.68, 0, 0.76, 0, 0.84, 0, 0.92, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    },
+    {
+      id: "afro-amapiano",
+      modern: true,
+      name: { "zh-Hant": "Afrobeats・Amapiano", en: "Afrobeats / Amapiano" },
+      tag: { "zh-Hant": "非洲流行切分・南非舞曲搖擺", en: "3-3-2 Rim Bounce · Amapiano Lift" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 112,
+      bpmRange: [98, 124],
+      swing: 0.16,
+      swingMode: "16th",
+      sub16: 0.80,
+      defaultKit: "club",
+      signature: [1, 0.25, 0.42, 0.88, 0.78, 0.25, 0.90, 0.35, 0.92, 0.25, 0.86, 0.62, 0.80, 0.25, 0.90, 0.35],
+      verse: {
+        kick:    [0.92, 0, 0, 0, 0, 0, 0.68, 0, 0.86, 0, 0, 0, 0, 0, 0.60, 0],
+        snare:   [0, 0, 0, 0.26, 0, 0, 0.34, 0, 0, 0, 0.28, 0, 0, 0, 0.36, 0],
+        hat:     [0.52, 0.26, 0.44, 0.56, 0.50, 0.26, 0.44, 0.52, 0.52, 0.26, 0.44, 0.56, 0.50, 0.26, 0.58, 0.48],
+        rim:     [0, 0, 0, 0.82, 0, 0, 0.78, 0, 0, 0, 0.80, 0, 0, 0, 0.76, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      chorus: {
+        kick:    [0.98, 0, 0, 0, 0.86, 0, 0, 0, 0.94, 0, 0, 0.66, 0.86, 0, 0, 0],
+        snare:   [0, 0, 0, 0.44, 0, 0, 0.58, 0, 0, 0, 0.48, 0, 0, 0, 0.62, 0],
+        hat:     [0.64, 0.34, 0.54, 0.68, 0.62, 0.34, 0.54, 0.64, 0.64, 0.34, 0.54, 0.68, 0.62, 0.34, 0.84, 0.56],
+        rim:     [0, 0, 0, 0.94, 0, 0, 0.90, 0, 0, 0, 0.92, 0, 0, 0, 0.90, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      fill: {
+        kick:  [0.94, 0, 0, 0, 0.84, 0, 0, 0, 0.88, 0, 0, 0.74, 0, 0, 0.82, 0],
+        snare: [0, 0, 0, 0.76, 0, 0, 0.74, 0, 0, 0.54, 0.78, 0, 0.84, 0.68, 0.88, 0.92],
+        hat:   [0.54, 0.28, 0.48, 0.58, 0.54, 0.28, 0.48, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0.88, 0, 0, 0.86, 0, 0.78, 0, 0.84, 0, 0, 0, 0, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.72, 0.80, 0.86, 0, 0.92, 0]
+      }
+    },
+    {
+      id: "liquid-dnb",
+      modern: true,
+      name: { "zh-Hant": "Liquid DnB 鼓打貝斯", en: "Liquid Drum & Bass" },
+      tag: { "zh-Hant": "172 BPM・流暢碎拍・Amen 鬼音", en: "172 BPM · Two-Step Breakbeat" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 172,
+      bpmRange: [160, 182],
+      swing: 0.0,
+      sub16: 0.80,
+      defaultKit: "club",
+      signature: [1, 0.30, 0.64, 0.25, 0.98, 0.25, 0.48, 0.56, 0.44, 0.52, 0.94, 0.28, 1.0, 0.28, 0.68, 0.54],
+      verse: {
+        kick:    [0.96, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.88, 0, 0, 0, 0, 0],
+        snare:   [0, 0, 0, 0, 0.88, 0, 0, 0.28, 0, 0.26, 0, 0, 0.92, 0, 0, 0],
+        hat:     [0.58, 0.26, 0.76, 0.26, 0.56, 0.26, 0.52, 0.28, 0.58, 0.26, 0.54, 0.26, 0.56, 0.26, 0.78, 0.28],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0.22, 0, 0.20, 0, 0, 0, 0, 0, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      chorus: {
+        kick:    [1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.96, 0, 0, 0, 0.44, 0],
+        snare:   [0, 0, 0, 0, 0.98, 0, 0, 0.38, 0, 0.36, 0, 0, 1.0, 0, 0, 0.34],
+        hat:     [0.70, 0.34, 0.88, 0.34, 0.68, 0.34, 0.66, 0.36, 0.70, 0.34, 0.66, 0.34, 0.68, 0.34, 0.90, 0.38],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0.32, 0, 0.30, 0, 0, 0, 0, 0, 0.28],
+        openHat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+      },
+      fill: {
+        kick:  [0.98, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.88, 0, 0, 0, 0, 0],
+        snare: [0, 0, 0, 0, 0.94, 0, 0, 0.44, 0.72, 0.56, 0, 0.78, 0.92, 0.74, 0.88, 0.98],
+        hat:   [0.64, 0.30, 0.80, 0.30, 0.62, 0.30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.72, 0.84, 0]
+      }
+    },
+    {
+      id: "alt-rnb-trap",
+      modern: true,
+      name: { "zh-Hant": "現代 R&B Trap", en: "Modern Alt-R&B / Trap" },
+      tag: { "zh-Hant": "半速律動・32 分踏鈸滾奏・808", en: "Half-Time 808 · 32nd Hat Rolls" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 138,
+      bpmRange: [120, 156],
+      swing: 0.08,
+      swingMode: "16th",
+      sub16: 0.78,
+      defaultKit: "808",
+      signature: [1, 0.22, 0.56, 0.52, 0.42, 0.22, 0.78, 0.58, 0.98, 0.24, 0.80, 0.62, 0.44, 0.54, 0.58, 0.64],
+      verse: {
+        kick:    [0.94, 0, 0, 0, 0, 0, 0.72, 0, 0, 0, 0.68, 0, 0, 0, 0, 0],
+        snare:   [0, 0, 0, 0, 0, 0, 0, 0, 0.86, 0, 0, 0, 0, 0, 0, 0],
+        hat:     [0.56, 0.24, 0.50, 0.28, 0.52, 0.24, 0.48, 0.58, 0.58, 0.24, 0.48, 0.60, 0.52, 0.26, 0.50, 0.58],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0.54, 0, 0, 0, 0, 0, 0.42, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        hatRoll: { 7: 2, 11: 3, 15: 2 }
+      },
+      chorus: {
+        kick:    [1.0, 0, 0, 0.54, 0, 0, 0.84, 0, 0, 0, 0.82, 0, 0, 0.58, 0, 0],
+        snare:   [0, 0, 0, 0, 0, 0, 0, 0, 0.98, 0, 0, 0, 0, 0, 0, 0.30],
+        hat:     [0.64, 0.30, 0.82, 0.54, 0.60, 0.30, 0.58, 0.68, 0.66, 0.30, 0.58, 0.70, 0.60, 0.34, 0.64, 0.72],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0.68, 0, 0, 0, 0, 0, 0.54, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        hatRoll: { 3: 2, 7: 3, 11: 2, 14: 3, 15: 2 }
+      },
+      fill: {
+        kick:  [0.98, 0, 0, 0, 0, 0, 0.78, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        snare: [0, 0, 0, 0, 0, 0, 0, 0, 0.94, 0, 0, 0, 0.62, 0.74, 0.86, 0.98],
+        hat:   [0.60, 0.28, 0.78, 0.28, 0.58, 0.28, 0.56, 0.62, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0.66, 0, 0.56, 0.64, 0, 0, 0, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    },
+    {
+      id: "jpop-synco-drive",
+      modern: true,
+      name: { "zh-Hant": "日系疾速切分 J-Pop", en: "J-Pop Driving Syncopation" },
+      tag: { "zh-Hant": "154 BPM・16 分切分・動漫流行", en: "154 BPM · Anime Pop Syncopation" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 154,
+      bpmRange: [136, 178],
+      swing: 0.0,
+      sub16: 0.82,
+      defaultKit: "modern-pop",
+      signature: [1, 0.25, 0.68, 0.56, 0.96, 0.25, 0.72, 0.44, 0.94, 0.40, 0.86, 0.25, 0.98, 0.25, 0.78, 0.48],
+      verse: {
+        kick:    [0.92, 0, 0, 0, 0.76, 0, 0, 0, 0.88, 0, 0.72, 0, 0, 0, 0.52, 0],
+        snare:   [0, 0, 0, 0, 0.84, 0, 0, 0.28, 0, 0, 0, 0, 0.88, 0, 0, 0.30],
+        hat:     [0.58, 0.24, 0.68, 0.24, 0.56, 0.24, 0.68, 0.26, 0.58, 0.24, 0.68, 0.24, 0.56, 0.24, 0.78, 0.28],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      chorus: {
+        kick:    [1.0, 0, 0, 0.58, 0, 0, 0.64, 0, 0.96, 0, 0.86, 0, 0, 0, 0.62, 0],
+        snare:   [0, 0, 0, 0, 0.98, 0, 0, 0.34, 0, 0.30, 0, 0, 1.0, 0, 0, 0.36],
+        hat:     [0.68, 0.30, 0.86, 0.30, 0.66, 0.30, 0.86, 0.32, 0.68, 0.30, 0.86, 0.30, 0.66, 0.30, 0.92, 0.34],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+      },
+      fill: {
+        kick:  [0.96, 0, 0, 0.56, 0, 0, 0, 0, 0.90, 0, 0, 0.82, 0, 0, 0, 0],
+        snare: [0, 0, 0, 0, 0.92, 0, 0, 0, 0, 0.78, 0.66, 0, 0, 0, 0.90, 0.98],
+        hat:   [0.64, 0, 0.78, 0, 0.64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.84, 0.90, 0, 0]
+      }
+    },
+    {
+      id: "taipei-indie-groove",
+      modern: true,
+      name: { "zh-Hant": "當代獨立・都會律動", en: "Modern Indie / Neo-City Pop" },
+      tag: { "zh-Hant": "乾燥套鼓・微切分獨立都會", en: "Dry Analog Pocket · Indie City" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 106,
+      bpmRange: [92, 122],
+      swing: 0.06,
+      swingMode: "16th",
+      sub16: 0.70,
+      defaultKit: "indie",
+      signature: [1, 0.26, 0.52, 0.46, 0.94, 0.24, 0.62, 0.68, 0.48, 0.42, 0.86, 0.28, 0.96, 0.26, 0.68, 0.42],
+      verse: {
+        kick:    [0.90, 0, 0, 0, 0, 0, 0, 0.62, 0, 0, 0.80, 0, 0, 0, 0, 0],
+        snare:   [0, 0, 0, 0, 0.80, 0, 0, 0, 0, 0.24, 0, 0, 0.84, 0, 0, 0.26],
+        hat:     [0.58, 0.28, 0.50, 0.26, 0.56, 0.26, 0.64, 0.28, 0.58, 0.28, 0.50, 0.26, 0.56, 0.26, 0.68, 0.30],
+        rim:     [0, 0, 0, 0.32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      chorus: {
+        kick:    [0.98, 0, 0, 0.44, 0, 0, 0, 0.72, 0, 0, 0.90, 0, 0, 0, 0.52, 0],
+        snare:   [0, 0, 0, 0, 0.94, 0, 0, 0.28, 0, 0.30, 0, 0, 0.96, 0, 0, 0.32],
+        hat:     [0.68, 0.34, 0.60, 0.32, 0.66, 0.34, 0.82, 0.34, 0.68, 0.34, 0.60, 0.32, 0.66, 0.34, 0.86, 0.36],
+        rim:     [0, 0, 0, 0.36, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      fill: {
+        kick:  [0.92, 0, 0, 0, 0, 0, 0, 0.64, 0, 0, 0, 0, 0, 0, 0.76, 0],
+        snare: [0, 0, 0, 0, 0.86, 0, 0, 0.28, 0.66, 0.46, 0.78, 0, 0, 0, 0, 0.92],
+        hat:   [0.60, 0.30, 0.54, 0.28, 0.58, 0.30, 0.54, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.74, 0.82, 0.88, 0, 0]
+      }
+    },
+
+    /* ========================================================================
+     * 9..35: 27 Classic, Acoustic, Rock, Jazz, Latin, Eastern & Odd-Meter Grooves
+     * ======================================================================== */
+    {
+      id: "campfire-folk",
+      name: { "zh-Hant": "原聲民謠 8-Beat", en: "Acoustic Folk 8-Beat" },
+      tag: { "zh-Hant": "木吉他彈唱・直拍八分", en: "Strummed Guitar · Straight 8ths" },
+      meter: "4/4",
+      beatsPerBar: 4,
+      steps: 16,
+      defaultBpm: 98,
       bpmRange: [74, 126],
       swing: 0.0,
       defaultKit: "cajon",
@@ -49,14 +394,15 @@
     },
     {
       id: "syncopated-strum",
-      name: { "zh-Hant": "切分刷弦律動", en: "Syncopated Strum" },
-      tag: { "zh-Hant": "華語流行・吉他刷法", en: "Pop Guitar Pocket" },
+      name: { "zh-Hant": "流行切分刷弦", en: "Syncopated Pop Strum" },
+      tag: { "zh-Hant": "華語流行・16 分切分大鼓", en: "Acoustic Pop · Syncopated Kick" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 102,
       bpmRange: [78, 128],
       swing: 0.0,
-      defaultKit: "cajon",
+      defaultKit: "indie",
       signature: [1, 0, 0.25, 0.62, 0.85, 0, 0.72, 0, 0.4, 0, 0.78, 0, 0.88, 0, 0.52, 0],
       verse: {
         kick:  [0.84, 0, 0, 0.45, 0, 0, 0.62, 0, 0, 0, 0.64, 0, 0, 0, 0, 0],
@@ -79,11 +425,12 @@
     },
     {
       id: "quiet-ballad",
-      name: { "zh-Hant": "深夜抒情慢板", en: "Late-Night Ballad" },
-      tag: { "zh-Hant": "鋼琴・溫柔彈唱", en: "Piano & Slow Vocal" },
+      name: { "zh-Hant": "抒情慢板 8-Beat", en: "Slow 8-Beat Ballad" },
+      tag: { "zh-Hant": "鋼琴彈唱・主歌敲邊", en: "Piano Ballad · Cross-Stick Verse" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 72,
       bpmRange: [58, 86],
       swing: 0.0,
       defaultKit: "brush",
@@ -109,14 +456,15 @@
     },
     {
       id: "indie-drive",
-      name: { "zh-Hant": "輕快獨立搖滾", en: "Dry Indie Drive" },
-      tag: { "zh-Hant": "推進感・副歌大開", en: "Upbeat Indie" },
+      name: { "zh-Hant": "獨立搖滾 8-Beat", en: "Indie Rock Drive" },
+      tag: { "zh-Hant": "直拍推進・八分踏鈸", en: "Straight 8ths · Punchy Chorus" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 126,
       bpmRange: [108, 152],
       swing: 0.0,
-      defaultKit: "folk",
+      defaultKit: "indie",
       signature: [1, 0, 0.45, 0, 0.92, 0, 0.45, 0, 0.95, 0, 0.55, 0, 0.92, 0, 0.48, 0],
       verse: {
         kick:  [0.86, 0, 0, 0, 0, 0, 0, 0, 0.82, 0, 0.55, 0, 0, 0, 0, 0],
@@ -139,11 +487,12 @@
     },
     {
       id: "acoustic-shuffle",
-      name: { "zh-Hant": "搖擺藍調 Shuffle", en: "Warm Acoustic Shuffle" },
-      tag: { "zh-Hant": "三連音搖擺感", en: "Swung Pocket" },
+      name: { "zh-Hant": "藍調搖擺 Shuffle", en: "Blues Acoustic Shuffle" },
+      tag: { "zh-Hant": "三連音搖擺・藍調民謠", en: "Triplet Swing · 2 & 4 Backbeat" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 104,
       bpmRange: [74, 138],
       swing: 0.34,
       defaultKit: "brush",
@@ -169,14 +518,15 @@
     },
     {
       id: "bossa-breeze",
-      name: { "zh-Hant": "午後 Bossa 微風", en: "Warm Bossa Breeze" },
-      tag: { "zh-Hant": "尼龍弦・咖啡廳感", en: "Nylon & Cafe Groove" },
+      name: { "zh-Hant": "經典 Bossa Nova", en: "Classic Bossa Nova" },
+      tag: { "zh-Hant": "巴薩諾瓦・敲邊 Clave 切分", en: "Nylon Guitar · Cross-Stick Clave" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 116,
       bpmRange: [92, 138],
       swing: 0.0,
-      defaultKit: "cajon",
+      defaultKit: "brush",
       signature: [1, 0, 0, 0.72, 0.35, 0, 0.76, 0, 0.85, 0, 0.68, 0, 0.4, 0, 0.7, 0],
       verse: {
         kick:  [0.82, 0, 0, 0.55, 0, 0, 0, 0.48, 0.78, 0, 0, 0.55, 0, 0, 0, 0.48],
@@ -199,26 +549,28 @@
     },
     {
       id: "four-on-floor",
-      name: { "zh-Hant": "四拍穩健大鼓", en: "Warm Four-on-the-Floor" },
-      tag: { "zh-Hant": "穩定脈搏・都會流行", en: "Steady Pulse" },
+      name: { "zh-Hant": "四拍大鼓 Four-on-Floor", en: "Four-on-the-Floor Pop" },
+      tag: { "zh-Hant": "每拍落地・反拍踏鈸推進", en: "Quarter Kick · Off-Beat Hi-Hat" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 122,
       bpmRange: [98, 134],
       swing: 0.0,
-      defaultKit: "808",
+      defaultKit: "club",
       signature: [1, 0, 0.35, 0, 0.96, 0, 0.35, 0, 0.96, 0, 0.35, 0, 0.96, 0, 0.4, 0],
       verse: {
         kick:  [0.82, 0, 0, 0, 0.76, 0, 0, 0, 0.8, 0, 0, 0, 0.76, 0, 0, 0],
-        snare: [0, 0, 0, 0, 0.46, 0, 0, 0, 0, 0, 0, 0, 0.48, 0, 0, 0],
+        snare: [0, 0, 0, 0, 0.70, 0, 0, 0, 0, 0, 0, 0, 0.74, 0, 0, 0],
         hat:   [0.24, 0, 0.54, 0, 0.24, 0, 0.54, 0, 0.24, 0, 0.54, 0, 0.24, 0, 0.56, 0],
         rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
       },
       chorus: {
-        kick:  [0.95, 0, 0, 0, 0.88, 0, 0, 0, 0.92, 0, 0, 0, 0.88, 0, 0, 0],
-        snare: [0, 0, 0, 0, 0.86, 0, 0, 0, 0, 0, 0, 0, 0.88, 0, 0, 0],
-        hat:   [0.36, 0.22, 0.72, 0.24, 0.36, 0.22, 0.72, 0.24, 0.36, 0.22, 0.72, 0.24, 0.36, 0.22, 0.74, 0.28],
-        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        kick:    [0.95, 0, 0, 0, 0.88, 0, 0, 0, 0.92, 0, 0, 0, 0.88, 0, 0, 0],
+        snare:   [0, 0, 0, 0, 0.86, 0, 0, 0, 0, 0, 0, 0, 0.88, 0, 0, 0],
+        hat:     [0.36, 0.22, 0.72, 0.24, 0.36, 0.22, 0.72, 0.24, 0.36, 0.22, 0.72, 0.24, 0.36, 0.22, 0.74, 0.28],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]
       },
       fill: {
         kick:  [0.9, 0, 0, 0, 0.84, 0, 0, 0, 0.86, 0, 0, 0, 0, 0, 0, 0],
@@ -229,11 +581,12 @@
     },
     {
       id: "halftime-anthem",
-      name: { "zh-Hant": "寬闊半拍氣勢", en: "Wide Half-Time" },
-      tag: { "zh-Hant": "抒情大歌・空間感", en: "Spacious Backbeat" },
+      name: { "zh-Hant": "搖滾半速 Half-Time", en: "Arena Rock Half-Time" },
+      tag: { "zh-Hant": "Half-Time 律動・第 3 拍小鼓", en: "Half-Time Feel · Beat-3 Snare" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 136,
       bpmRange: [110, 168],
       swing: 0.0,
       defaultKit: "arena",
@@ -259,11 +612,12 @@
     },
     {
       id: "boom-chick",
-      name: { "zh-Hant": "鄉村行進 Boom-Chick", en: "Campfire Boom-Chick" },
-      tag: { "zh-Hant": "輕快民謠・木箱鼓", en: "Train-Beat Folk" },
+      name: { "zh-Hant": "鄉村 Boom-Chick", en: "Country Train Beat" },
+      tag: { "zh-Hant": "火車拍律動・二四拍重音", en: "Boom-Chick · Accented 2 & 4" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 108,
       bpmRange: [86, 136],
       swing: 0.08,
       defaultKit: "cajon",
@@ -289,11 +643,12 @@
     },
     {
       id: "warm-rnb-pocket",
-      name: { "zh-Hant": "鬆軟 R&B 十六分", en: "Laid-Back 16th Pocket" },
-      tag: { "zh-Hant": "微懶切分・彈唱律動", en: "Warm Neo-Soul" },
+      name: { "zh-Hant": "R&B / Neo-Soul 16-Beat", en: "Neo-Soul 16th Pocket" },
+      tag: { "zh-Hant": "16 分搖擺・切分大鼓", en: "Swung 16ths · R&B Groove" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 86,
       bpmRange: [68, 102],
       swing: 0.14,
       swingMode: "16th",
@@ -320,11 +675,12 @@
     },
     {
       id: "waltz-34",
-      name: { "zh-Hant": "三拍民謠圓舞", en: "Acoustic 3/4 Waltz" },
-      tag: { "zh-Hant": "3/4 拍・搖曳三拍", en: "Gentle 3/4 Sway" },
+      name: { "zh-Hant": "民謠圓舞曲 3/4", en: "Acoustic 3/4 Waltz" },
+      tag: { "zh-Hant": "3/4 拍・鼓刷圓舞律動", en: "3/4 Meter · Brushed Waltz" },
       meter: "3/4",
       beatsPerBar: 3,
       steps: 12,
+      defaultBpm: 96,
       bpmRange: [72, 132],
       swing: 0.0,
       defaultKit: "brush",
@@ -350,11 +706,12 @@
     },
     {
       id: "slow-68",
-      name: { "zh-Hant": "六八拍抒情搖籃", en: "Slow 6/8 Ballad" },
-      tag: { "zh-Hant": "6/8 拍・深情民謠", en: "6/8 Sway" },
+      name: { "zh-Hant": "抒情慢板 6/8", en: "Slow 6/8 Ballad" },
+      tag: { "zh-Hant": "6/8 複拍子・抒情與藍調", en: "6/8 Compound · Blues & Ballad" },
       meter: "6/8",
       beatsPerBar: 2,
       steps: 12,
+      defaultBpm: 68,
       bpmRange: [48, 108],
       swing: 0.0,
       defaultKit: "brush",
@@ -380,15 +737,16 @@
     },
     {
       id: "city-pop-funk",
-      name: { "zh-Hant": "都會 16 分 Funk", en: "City Pop / 16-Beat Funk" },
-      tag: { "zh-Hant": "日系都會・緊緻十六分", en: "Crisp 16th Pocket" },
+      name: { "zh-Hant": "City Pop 16-Beat Funk", en: "City Pop / 16-Beat Funk" },
+      tag: { "zh-Hant": "16 分踏鈸・小鼓鬼音切分", en: "Tight 16th Hat · Snare Ghosts" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 112,
       bpmRange: [98, 128],
       swing: 0.0,
       sub16: 0.85,
-      defaultKit: "folk",
+      defaultKit: "indie",
       signature: [1, 0.35, 0.55, 0.42, 0.94, 0.32, 0.55, 0.52, 0.72, 0.38, 0.84, 0.4, 0.95, 0.35, 0.58, 0.44],
       verse: {
         kick:  [0.88, 0, 0, 0, 0, 0, 0, 0.48, 0, 0, 0.78, 0, 0, 0, 0.36, 0],
@@ -397,10 +755,11 @@
         rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
       },
       chorus: {
-        kick:  [0.98, 0, 0, 0.44, 0, 0, 0, 0.62, 0, 0, 0.88, 0, 0, 0, 0.54, 0],
-        snare: [0, 0, 0, 0, 0.94, 0, 0, 0.28, 0, 0.26, 0, 0, 0.96, 0, 0, 0.3],
-        hat:   [0.74, 0.44, 0.64, 0.42, 0.72, 0.44, 0.64, 0.46, 0.74, 0.44, 0.64, 0.42, 0.72, 0.44, 0.68, 0.48],
-        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        kick:    [0.98, 0, 0, 0.44, 0, 0, 0, 0.62, 0, 0, 0.88, 0, 0, 0, 0.54, 0],
+        snare:   [0, 0, 0, 0, 0.94, 0, 0, 0.28, 0, 0.26, 0, 0, 0.96, 0, 0, 0.3],
+        hat:     [0.74, 0.44, 0.64, 0.42, 0.72, 0.44, 0.64, 0.46, 0.74, 0.44, 0.64, 0.42, 0.72, 0.44, 0.68, 0.48],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
       },
       fill: {
         kick:  [0.92, 0, 0, 0.42, 0, 0, 0, 0.58, 0, 0, 0.78, 0, 0, 0, 0.72, 0],
@@ -411,11 +770,12 @@
     },
     {
       id: "reggae-onedrop",
-      name: { "zh-Hant": "慵懶雷鬼 One-Drop", en: "Reggae One-Drop" },
-      tag: { "zh-Hant": "海風反拍・第三拍落地", en: "Offbeat Skank Pocket" },
+      name: { "zh-Hant": "雷鬼 One-Drop", en: "Reggae One-Drop" },
+      tag: { "zh-Hant": "第 3 拍大鼓敲邊・反拍切音", en: "Beat-3 Drop · Off-Beat Skank" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 82,
       bpmRange: [66, 116],
       swing: 0.14,
       swingMode: "16th",
@@ -444,11 +804,12 @@
     },
     {
       id: "fast-jrock-punk",
-      name: { "zh-Hant": "熱血疾走 J-Rock", en: "Fast J-Rock / Punk" },
-      tag: { "zh-Hant": "動漫搖滾・高速推進", en: "High-Energy 8th Drive" },
+      name: { "zh-Hant": "J-Rock / 龐克高速 8-Beat", en: "Fast J-Rock / Pop-Punk" },
+      tag: { "zh-Hant": "142–184 BPM・高速八分推進", en: "High-Tempo 8-Beat · Driving Kick" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 164,
       bpmRange: [142, 184],
       swing: 0.0,
       defaultKit: "arena",
@@ -474,11 +835,12 @@
     },
     {
       id: "lofi-boombap",
-      name: { "zh-Hant": "Lo-Fi 鬆軟 Boom-Bap", en: "Lo-Fi Boom-Bap" },
-      tag: { "zh-Hant": "微懶搖擺・嘻哈節奏", en: "Dusty Hip-Hop Chill" },
+      name: { "zh-Hant": "Lo-Fi Boom-Bap", en: "Lo-Fi Boom-Bap" },
+      tag: { "zh-Hant": "復古悶音・16 分搖擺嘻哈", en: "Swung Hip-Hop · Damped Kit" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 88,
       bpmRange: [70, 112],
       swing: 0.22,
       swingMode: "16th",
@@ -505,11 +867,12 @@
     },
     {
       id: "classic-rock",
-      name: { "zh-Hant": "經典搖滾八分", en: "Classic Rock Backbeat" },
-      tag: { "zh-Hant": "厚實反拍・電吉他搖滾", en: "Punchy Rock 8-Beat" },
+      name: { "zh-Hant": "經典搖滾 8-Beat", en: "Classic Rock 8-Beat" },
+      tag: { "zh-Hant": "紮實二四拍・標準搖滾套鼓", en: "Heavy Backbeat · Straight 8ths" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 112,
       bpmRange: [86, 138],
       swing: 0.0,
       defaultKit: "arena",
@@ -535,11 +898,12 @@
     },
     {
       id: "jazz-ride-swing",
-      name: { "zh-Hant": "爵士 Swing 搖擺", en: "Jazz Ride Swing" },
-      tag: { "zh-Hant": "經典叮噹鈸・爵士必備", en: "Spang-a-Lang Ride" },
+      name: { "zh-Hant": "爵士搖擺 Jazz Swing", en: "Jazz Ride Swing" },
+      tag: { "zh-Hant": "節奏鈸 Ride 律動・二四拍踏鈸", en: "Spang-a-Lang Ride · 2 & 4 Hat" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 128,
       bpmRange: [92, 172],
       swing: 0.38,
       defaultKit: "brush",
@@ -565,45 +929,51 @@
     },
     {
       id: "modern-trap-808",
-      name: { "zh-Hant": "現代 Trap 半拍", en: "Modern Trap Half-Time" },
-      tag: { "zh-Hant": "重低音 808・細碎 Hi-Hat", en: "Half-Time 808 Pocket" },
+      modern: true,
+      name: { "zh-Hant": "現代 Trap Half-Time", en: "Modern Trap Half-Time" },
+      tag: { "zh-Hant": "808 重低音・半速第 3 拍小鼓", en: "808 Sub · Beat-3 Snare & Hats" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 140,
       bpmRange: [112, 166],
       swing: 0.0,
       sub16: 0.65,
       defaultKit: "808",
       signature: [1, 0, 0.48, 0.32, 0.35, 0, 0.62, 0.35, 0.96, 0, 0.52, 0.4, 0.38, 0.35, 0.55, 0.42],
       verse: {
-        kick:  [0.94, 0, 0, 0, 0, 0, 0.68, 0, 0, 0, 0.56, 0, 0, 0, 0, 0],
-        snare: [0, 0, 0, 0, 0, 0, 0, 0, 0.86, 0, 0, 0, 0, 0, 0, 0],
-        hat:   [0.54, 0.28, 0.46, 0.26, 0.52, 0.28, 0.46, 0.44, 0.56, 0.28, 0.46, 0.36, 0.52, 0.42, 0.48, 0.38],
-        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0.50, 0, 0, 0, 0, 0, 0.26, 0]
+        kick:    [0.94, 0, 0, 0, 0, 0, 0.68, 0, 0, 0, 0.56, 0, 0, 0, 0, 0],
+        snare:   [0, 0, 0, 0, 0, 0, 0, 0, 0.86, 0, 0, 0, 0, 0, 0, 0],
+        hat:     [0.54, 0.28, 0.46, 0.26, 0.52, 0.28, 0.46, 0.56, 0.56, 0.28, 0.46, 0.58, 0.52, 0.42, 0.48, 0.42],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0.50, 0, 0, 0, 0, 0, 0.26, 0],
+        hatRoll: { 7: 2, 11: 3 }
       },
       chorus: {
-        kick:  [1.0, 0, 0, 0.42, 0, 0, 0.78, 0, 0, 0, 0.72, 0, 0, 0.46, 0, 0],
-        snare: [0, 0, 0, 0, 0, 0, 0, 0, 0.98, 0, 0, 0, 0, 0, 0, 0.28],
-        hat:   [0.64, 0.38, 0.56, 0.36, 0.62, 0.38, 0.56, 0.54, 0.66, 0.38, 0.58, 0.48, 0.62, 0.52, 0.58, 0.48],
-        rim:   [0, 0, 0, 0, 0, 0, 0, 0, 0.64, 0, 0, 0, 0, 0, 0.32, 0]
+        kick:    [1.0, 0, 0, 0.42, 0, 0, 0.78, 0, 0, 0, 0.72, 0, 0, 0.46, 0, 0],
+        snare:   [0, 0, 0, 0, 0, 0, 0, 0, 0.98, 0, 0, 0, 0, 0, 0, 0.28],
+        hat:     [0.64, 0.38, 0.76, 0.36, 0.62, 0.38, 0.56, 0.66, 0.66, 0.38, 0.58, 0.64, 0.62, 0.52, 0.58, 0.68],
+        rim:     [0, 0, 0, 0, 0, 0, 0, 0, 0.64, 0, 0, 0, 0, 0, 0.32, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        hatRoll: { 7: 3, 11: 2, 15: 3 }
       },
       fill: {
-        kick:  [0.96, 0, 0, 0, 0, 0, 0.72, 0, 0, 0, 0.64, 0, 0, 0, 0.78, 0],
-        snare: [0, 0, 0, 0, 0, 0, 0, 0, 0.92, 0, 0.48, 0.56, 0.72, 0.78, 0.86, 0.94],
+        kick:  [0.96, 0, 0, 0, 0, 0, 0.72, 0, 0, 0, 0.64, 0, 0, 0, 0, 0],
+        snare: [0, 0, 0, 0, 0, 0, 0, 0, 0.92, 0, 0.48, 0.56, 0.72, 0.78, 0.86, 0.96],
         hat:   [0.58, 0.34, 0.5, 0.32, 0.58, 0.34, 0.5, 0.44, 0, 0, 0, 0, 0, 0, 0, 0],
         tom:   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.64, 0.78, 0]
       }
     },
     {
       id: "latin-samba-groove",
-      name: { "zh-Hant": "熱情拉丁森巴", en: "Latin Samba / Dance" },
-      tag: { "zh-Hant": "切分森巴・恰恰拉丁", en: "Latin Percussive Bounce" },
+      name: { "zh-Hant": "巴西森巴 Samba", en: "Brazilian Samba" },
+      tag: { "zh-Hant": "Surdo 大鼓切分・拉丁敲邊", en: "Surdo Bass Pattern · Cross-Stick" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 114,
       bpmRange: [92, 146],
       swing: 0.0,
-      defaultKit: "cajon",
+      defaultKit: "folk",
       signature: [1, 0, 0.38, 0.78, 0.86, 0, 0.68, 0.45, 0.92, 0, 0.42, 0.78, 0.84, 0, 0.64, 0.52],
       verse: {
         kick:  [0.86, 0, 0, 0.60, 0.72, 0, 0, 0.56, 0.84, 0, 0, 0.60, 0.72, 0, 0, 0.56],
@@ -626,11 +996,12 @@
     },
     {
       id: "zen-minimal-pulse",
-      name: { "zh-Hant": "東方原聲輕脈", en: "Zen Acoustic Pulse" },
-      tag: { "zh-Hant": "古箏・鋼琴・堂鼓木魚", en: "Guzheng / Piano / Oriental" },
+      name: { "zh-Hant": "東方器樂律動", en: "Eastern Acoustic Pulse" },
+      tag: { "zh-Hant": "古箏・鋼琴・堂鼓與木魚", en: "Guzheng & Piano · Tanggu & Woodblock" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 84,
       bpmRange: [54, 118],
       swing: 0.0,
       defaultKit: "zen",
@@ -656,14 +1027,16 @@
     },
     {
       id: "reggaeton-dembow",
-      name: { "zh-Hant": "拉丁 Reggaeton", en: "Reggaeton Dem-Bow" },
-      tag: { "zh-Hant": "拉丁流行・舞曲律動", en: "Latin Urban Bounce" },
+      modern: true,
+      name: { "zh-Hant": "Reggaeton Dem-Bow", en: "Reggaeton Dem-Bow" },
+      tag: { "zh-Hant": "拉丁雷鬼頓・經典 3+3+2 切分", en: "Four-Kick · Classic Dem-Bow Snare" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 96,
       bpmRange: [84, 114],
       swing: 0.0,
-      defaultKit: "808",
+      defaultKit: "club",
       signature: [1, 0, 0, 0.82, 0.88, 0, 0.78, 0, 0.96, 0, 0, 0.82, 0.88, 0, 0.78, 0],
       verse: {
         kick:  [0.94, 0, 0, 0, 0.86, 0, 0, 0, 0.92, 0, 0, 0, 0.86, 0, 0, 0],
@@ -672,10 +1045,11 @@
         rim:   [0, 0, 0, 0.48, 0, 0, 0.42, 0, 0, 0, 0, 0.48, 0, 0, 0.44, 0]
       },
       chorus: {
-        kick:  [1.0, 0, 0, 0, 0.94, 0, 0, 0, 0.98, 0, 0, 0, 0.94, 0, 0, 0],
-        snare: [0, 0, 0, 0.90, 0, 0, 0.84, 0, 0, 0, 0, 0.92, 0, 0, 0.86, 0],
-        hat:   [0.54, 0.24, 0.46, 0.26, 0.54, 0.24, 0.46, 0.26, 0.54, 0.24, 0.46, 0.26, 0.54, 0.24, 0.50, 0.28],
-        rim:   [0, 0, 0, 0.58, 0, 0, 0.52, 0, 0, 0, 0, 0.58, 0, 0, 0.54, 0]
+        kick:    [1.0, 0, 0, 0, 0.94, 0, 0, 0, 0.98, 0, 0, 0, 0.94, 0, 0, 0],
+        snare:   [0, 0, 0, 0.90, 0, 0, 0.84, 0, 0, 0, 0, 0.92, 0, 0, 0.86, 0],
+        hat:     [0.54, 0.24, 0.46, 0.26, 0.54, 0.24, 0.46, 0.26, 0.54, 0.24, 0.46, 0.26, 0.54, 0.24, 0.62, 0.28],
+        rim:     [0, 0, 0, 0.58, 0, 0, 0.52, 0, 0, 0, 0, 0.58, 0, 0, 0.54, 0],
+        openHat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
       },
       fill: {
         kick:  [0.96, 0, 0, 0, 0.90, 0, 0, 0, 0.92, 0, 0.65, 0, 0, 0, 0.76, 0],
@@ -686,16 +1060,18 @@
     },
     {
       id: "kpop-house-2step",
-      name: { "zh-Hant": "現代 K-Pop 2-Step", en: "K-Pop / UK 2-Step" },
-      tag: { "zh-Hant": "輕快碎拍・現代流行舞曲", en: "Crisp Modern Pop Bounce" },
+      modern: true,
+      name: { "zh-Hant": "K-Pop / UKG 2-Step", en: "K-Pop / UKG 2-Step" },
+      tag: { "zh-Hant": "英式車庫碎拍・16 分微搖擺", en: "Skippy 2-Step Kick · Swung 16ths" },
       meter: "4/4",
       beatsPerBar: 4,
       steps: 16,
+      defaultBpm: 124,
       bpmRange: [112, 144],
-      swing: 0.12,
+      swing: 0.14,
       swingMode: "16th",
       sub16: 0.72,
-      defaultKit: "808",
+      defaultKit: "modern-pop",
       signature: [1, 0, 0.42, 0.52, 0.94, 0, 0.46, 0.60, 0.52, 0.35, 0.78, 0.45, 0.96, 0, 0.56, 0.44],
       verse: {
         kick:  [0.90, 0, 0, 0, 0, 0, 0, 0.52, 0, 0, 0.76, 0, 0, 0, 0, 0],
@@ -704,10 +1080,12 @@
         rim:   [0, 0, 0, 0.28, 0, 0, 0, 0, 0, 0.26, 0, 0, 0, 0, 0.30, 0]
       },
       chorus: {
-        kick:  [0.98, 0, 0, 0.48, 0, 0, 0, 0.66, 0, 0, 0.86, 0, 0, 0, 0.48, 0],
-        snare: [0, 0, 0, 0, 0.94, 0, 0, 0.26, 0, 0, 0, 0, 0.96, 0, 0, 0.30],
-        hat:   [0.64, 0.34, 0.58, 0.42, 0.64, 0.34, 0.60, 0.44, 0.64, 0.34, 0.58, 0.42, 0.64, 0.36, 0.66, 0.46],
-        rim:   [0, 0, 0, 0.36, 0, 0, 0, 0, 0, 0.34, 0, 0, 0, 0, 0.38, 0]
+        kick:    [0.98, 0, 0, 0.48, 0, 0, 0, 0.66, 0, 0, 0.86, 0, 0, 0, 0.48, 0],
+        snare:   [0, 0, 0, 0, 0.94, 0, 0, 0.26, 0, 0, 0, 0, 0.96, 0, 0, 0.30],
+        hat:     [0.64, 0.34, 0.76, 0.42, 0.64, 0.34, 0.60, 0.44, 0.64, 0.34, 0.76, 0.42, 0.64, 0.36, 0.80, 0.48],
+        rim:     [0, 0, 0, 0.36, 0, 0, 0, 0, 0, 0.34, 0, 0, 0, 0, 0.38, 0],
+        openHat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0],
+        hatRoll: { 15: 2 }
       },
       fill: {
         kick:  [0.94, 0, 0, 0.44, 0, 0, 0, 0.60, 0, 0, 0.78, 0, 0, 0, 0.74, 0],
@@ -718,11 +1096,12 @@
     },
     {
       id: "power-68",
-      name: { "zh-Hant": "史詩搖滾 6/8 大歌", en: "Epic 6/8 Power Ballad" },
-      tag: { "zh-Hant": "6/8 拍・張力副歌重擊", en: "Arena 6/8 Rock Anthem" },
+      name: { "zh-Hant": "重擊搖滾 6/8", en: "Rock Power 6/8" },
+      tag: { "zh-Hant": "6/8 複拍子・現場搖滾重擊", en: "Arena 6/8 · Heavy Beat-4 Snare" },
       meter: "6/8",
       beatsPerBar: 2,
       steps: 12,
+      defaultBpm: 66,
       bpmRange: [48, 96],
       swing: 0.0,
       defaultKit: "arena",
@@ -748,11 +1127,12 @@
     },
     {
       id: "pop-waltz-34",
-      name: { "zh-Hant": "輕快流行三拍 3/4", en: "Upbeat Pop 3/4" },
-      tag: { "zh-Hant": "3/4 拍・明快搖滾民謠", en: "Bright 3/4 Indie Pulse" },
+      name: { "zh-Hant": "流行搖滾三拍 3/4", en: "Indie Pop 3/4" },
+      tag: { "zh-Hant": "3/4 拍・獨立搖滾與民謠", en: "Upbeat 3/4 · Snare on 2 & 3" },
       meter: "3/4",
       beatsPerBar: 3,
       steps: 12,
+      defaultBpm: 120,
       bpmRange: [90, 158],
       swing: 0.0,
       defaultKit: "folk",
@@ -778,11 +1158,12 @@
     },
     {
       id: "take-five-54",
-      name: { "zh-Hant": "五拍爵士 5/4", en: "Jazz Five 5/4" },
-      tag: { "zh-Hant": "5/4 拍・3+2 奇數律動", en: "3+2 Odd-Meter Swing" },
+      name: { "zh-Hant": "5/4 爵士搖擺", en: "5/4 Jazz Swing" },
+      tag: { "zh-Hant": "5/4 奇數拍・3+2 分組律動", en: "5/4 Odd Meter · 3+2 Grouping" },
       meter: "5/4",
       beatsPerBar: 5,
       steps: 20,
+      defaultBpm: 126,
       bpmRange: [92, 168],
       swing: 0.24,
       defaultKit: "brush",
@@ -808,11 +1189,12 @@
     },
     {
       id: "prog-pulse-78",
-      name: { "zh-Hant": "七八拍前衛律動 7/8", en: "Prog Pulse 7/8" },
-      tag: { "zh-Hant": "7/8 拍・2+2+3 數學搖滾", en: "2+2+3 Math-Rock Groove" },
+      name: { "zh-Hant": "7/8 前衛搖滾", en: "7/8 Prog & Math-Rock" },
+      tag: { "zh-Hant": "7/8 奇數拍・2+2+3 數學搖滾", en: "7/8 Odd Meter · 2+2+3 Grouping" },
       meter: "7/8",
       beatsPerBar: 7,
       steps: 14,
+      defaultBpm: 144,
       bpmRange: [110, 190],
       swing: 0.0,
       defaultKit: "folk",

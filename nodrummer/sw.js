@@ -1,22 +1,22 @@
 /* ============================================================================
- * Pocket Drummer — Offline-First Service Worker (v30.0)
+ * Pocket Drummer — Offline-First Service Worker (v36.0)
  * ============================================================================
  * Strategy:
  *   - App shell (HTML/CSS/JS/icons/manifest): network-first for HTML navigations
  *     so new deployments arrive immediately online; cache-first for versioned
- *     assets (?v=30.0) with strict HTTP 200 caching (never 206 Partial Content!).
- *   - Heavy immutable assets (./models/, ./vendor/, ./samples/): cache-first in
- *     versioned `pd-assets-v30.0` bucket so updated v30 phase-aligned CC0 WAVs
- *     replace v29 caches cleanly and never re-download after GitHub Pages'
- *     10-minute default HTTP max-age expires.
- *   - Supports `{ type: "warm-assets" }` from main app after first load so
- *     Visit #1 populates offline caches for all 25 CC0 WAVs + BeatNet + ORT WASM.
+ *     assets (?v=36.0) with strict HTTP 200 caching (never 206 Partial Content!).
+ *   - Heavy immutable assets (./models/, ./vendor/ort-wasm*, ./samples/):
+ *     cache-first in versioned `pd-assets-v36.0` bucket so updated phase-aligned
+ *     CC0 WAVs and on-demand neural weights cache cleanly once requested.
+ *   - Supports `{ type: "warm-assets" }` from main app after first load to warm
+ *     only the lightweight 25 CC0 drum WAVs (~580 KB) — NEVER pre-fetching
+ *     20 MB WASM/ONNX models on cold boot (Gate B2).
  *   - Strictly same-origin GET only; zero external requests.
  * ============================================================================ */
 "use strict";
 
-var VER = "35.3";
-var ASSET_VER = "35.0";
+var VER = "36.0";
+var ASSET_VER = "36.0";
 var SHELL_CACHE = "pd-shell-v" + VER;
 var ASSET_CACHE = "pd-assets-v" + ASSET_VER;
 var KEEP_CACHES = [SHELL_CACHE, ASSET_CACHE];
@@ -31,38 +31,41 @@ var SHELL_URLS = [
   "./grain-paper.png",
   "./grain-dark.png",
   "./styles.css?v=" + VER,
-  "./theme-boot.js?v=35.2",
-  "./grooves.js?v=" + ASSET_VER,
-  "./i18n.js?v=" + ASSET_VER,
-  "./storage-share.js?v=" + ASSET_VER,
-  "./analyzer-dsp.js?v=" + ASSET_VER,
-  "./analyzer-style.js?v=" + ASSET_VER,
-  "./analyzer-viterbi.js?v=" + ASSET_VER,
-  "./neural-beatthis.js?v=" + ASSET_VER,
-  "./neural-beatnet.js?v=" + ASSET_VER,
-  "./audio-analyzer.js?v=" + ASSET_VER,
-  "./drum-samples.js?v=" + ASSET_VER,
-  "./drum-engine.js?v=" + ASSET_VER,
-  "./sync-aec.js?v=" + ASSET_VER,
-  "./live-sync.js?v=" + ASSET_VER,
-  "./sync-bridge.js?v=" + ASSET_VER,
-  "./studio-console.js?v=" + ASSET_VER,
-  "./calibrator.js?v=" + ASSET_VER,
+  "./theme-boot.js?v=" + VER,
+  "./grooves.js?v=" + VER,
+  "./i18n.js?v=" + VER,
+  "./storage-share.js?v=" + VER,
+  "./analyzer-dsp.js?v=" + VER,
+  "./analyzer-style.js?v=" + VER,
+  "./analyzer-viterbi.js?v=" + VER,
+  "./neural-beatthis.js?v=" + VER,
+  "./neural-beatnet.js?v=" + VER,
+  "./audio-analyzer.js?v=" + VER,
+  "./drum-samples.js?v=" + VER,
+  "./drum-engine.js?v=" + VER,
+  "./sync-aec.js?v=" + VER,
+  "./live-sync.js?v=" + VER,
+  "./sync-bridge.js?v=" + VER,
+  "./studio-console.js?v=" + VER,
+  "./calibrator.js?v=" + VER,
   "./stage-view.js?v=" + VER,
-  "./backing-track.js?v=" + ASSET_VER,
-  "./setlist.js?v=" + ASSET_VER,
-  "./recorder-export.js?v=" + ASSET_VER,
-  "./groove-card.js?v=" + ASSET_VER,
-  "./app.js?v=35.2",
-  "./mic-worklet.js?v=" + ASSET_VER,
-  "./clock-worker.js?v=" + ASSET_VER,
-  "./neural-worker.js?v=" + ASSET_VER,
-  "./sync-worker.js?v=" + ASSET_VER,
+  "./backing-track.js?v=" + VER,
+  "./setlist.js?v=" + VER,
+  "./recorder-export.js?v=" + VER,
+  "./groove-card.js?v=" + VER,
+  "./blind-beat.js?v=" + VER,
+  "./pitch-runner.js?v=" + VER,
+  "./challenge-hub.js?v=" + VER,
+  "./app.js?v=" + VER,
+  "./mic-worklet.js?v=" + VER,
+  "./clock-worker.js?v=" + VER,
+  "./neural-worker.js?v=" + VER,
+  "./sync-worker.js?v=" + VER,
   "./vendor/ort.wasm.min.js"
 ];
 
+/* Lightweight CC0 drum samples only (strictly zero .wasm or .onnx on cold boot) */
 var WARM_ASSETS = [
-  "./models/beatnet-m1-int8.bin",
   "./samples/snare_soft_1.wav", "./samples/snare_soft_2.wav",
   "./samples/snare_med_1.wav", "./samples/snare_med_2.wav",
   "./samples/snare_hard_1.wav", "./samples/snare_hard_2.wav",

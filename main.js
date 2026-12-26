@@ -59,23 +59,25 @@
       psychOrigin:
         "現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？",
       musicTitle: "音樂 · Pocket Drummer",
-      musicSummary: "手邊沒譜也沒鼓手時，打開就能聽歌抓拍，幫你配出合拍的原聲鼓點。",
-      musicCta: "開啟鼓手",
-      drumBpm: "聽歌測 BPM",
+      musicSummary: "開啟即可聽音對拍，內建 36 組現代與經典節奏、10 套鼓組，還有盲拍與音準雙挑戰。",
+      musicCta: "開始演奏",
+      drumBlindChallenge: "盲拍挑戰",
+      drumPitchChallenge: "音準闖關",
+      drumBpm: "聽音測 BPM",
       drumCajon: "木箱鼓吉他伴奏",
       drum54: "5/4 五拍爵士",
-      drumMoreToggle: "更多 9 種免費鼓點",
+      drumMoreToggle: "更多 9 組免費節奏",
       drum78: "7/8 前衛奇數拍",
       drum68: "6/8 抒情慢歌",
       drum34: "3/4 民謠圓舞曲",
       drumBossa: "Bossa Nova",
-      drumSwing: "爵士輕刷 Swing",
+      drumSwing: "爵士鼓刷 Swing",
       drumFunk: "City Pop / Funk",
       drumLofi: "Lo-Fi Boom-Bap",
       drumReggae: "雷鬼 One-Drop",
       drumJrock: "日搖 J-Rock",
       musicOrigin:
-        "自彈自唱或隨手哼一段時，常常沒有譜，也說不上來該配哪一種鼓；節拍器太乾，從幾百個鼓點清單裡慢慢翻又很打斷興致。現在打開手機、平板或電腦就能直接用——抓拍、消回音和配鼓全部在瀏覽器裡跑，內建 7 組原聲鼓與 5 種隨音樂變色的外觀風格，不用登入，音訊也不上傳。",
+        "自彈自唱或隨手哼一段時，常常沒有譜，也說不上來該配哪一種鼓；節拍器太乾，從幾百個清單裡慢慢翻又很打斷興致。現在打開手機、平板或電腦就能直接演奏——節拍偵測、回音消除與鼓組伴奏全程於瀏覽器本機運算，內建 36 組現代與經典節奏、10 套鼓組音色、5 種外觀風格，以及「盲拍挑戰」與「音準闖關」雙核玩法，不用登入，音訊絕不上傳。",
       gameTitle: "小遊戲",
       gameSummary: "三分鐘就能開一局的網頁小遊戲，沒教學也能直接上手。",
       gameOrigin:
@@ -83,7 +85,7 @@
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 僅匿名計次，不追蹤個人",
       pageTitle: "OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具",
       metaDescription:
-        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達與 Pocket Drummer 聽歌即時配鼓，持續醞釀生活成分表、心理與關係與小遊戲。"
+        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達與 Pocket Drummer 離線即時鼓組伴奏（含盲拍與音準挑戰），持續醞釀生活成分表、心理與關係與小遊戲。"
     },
     en: {
       skipLink: "Skip to main content",
@@ -137,8 +139,10 @@
         "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite: stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
       musicTitle: "Music · Pocket Drummer",
       musicSummary:
-        "No sheet music and no drummer? Open it up—it listens, finds the beat, and drops in an acoustic groove right in your browser.",
-      musicCta: "Open Drummer",
+        "Open it for real-time beat detection, 36 modern & studio grooves, 10 drum kits, plus Blind Beat & Pitch Run challenges.",
+      musicCta: "Start Playing",
+      drumBlindChallenge: "Blind Beat",
+      drumPitchChallenge: "Pitch Run",
       drumBpm: "Mic BPM Detector",
       drumCajon: "Cajon for Guitar",
       drum54: "5/4 Jazz Loop",
@@ -147,13 +151,13 @@
       drum68: "6/8 Acoustic Ballad",
       drum34: "3/4 Folk Waltz",
       drumBossa: "Bossa Nova",
-      drumSwing: "Jazz Brush Swing",
+      drumSwing: "Jazz Brushes Swing",
       drumFunk: "City Pop / Funk",
       drumLofi: "Lo-Fi Boom-Bap",
       drumReggae: "Reggae One-Drop",
       drumJrock: "Fast J-Rock / Punk",
       musicOrigin:
-        "When you're playing and singing without sheet music, a click track feels stiff, and scrolling through hundreds of drum presets kills the mood. Open Pocket Drummer on phone, tablet, or desktop—beat tracking, echo cancellation, 7 acoustic kits, and 5 color themes all run right in your browser, with no login and no audio uploaded.",
+        "When you're playing and singing without sheet music, a click track feels stiff, and scrolling through hundreds of drum presets kills the mood. Open Pocket Drummer on phone, tablet, or desktop—beat detection, echo cancellation, 36 modern & studio grooves, 10 drum kits, 5 color themes, plus Blind Beat and Pitch Run challenges all run locally in your browser, with no login and no audio uploaded.",
       gameTitle: "Mini-Games",
       gameSummary:
         "Three-minute browser games you can figure out in ten seconds.",
@@ -162,7 +166,7 @@
       footerNote: "© 2026 OhWhatIf · Zero cookies · Cookieless aggregate counts only",
       pageTitle: "OhWhatIf — Nordic Aurora Radar, Pocket Drummer & Quiet Web Tools",
       metaDescription:
-        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar and Pocket Drummer (offline live drummer). In progress: Life Ingredients, Psychology & Relations, and Mini-Games."
+        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar and Pocket Drummer (offline session drummer with Blind Beat & Pitch Run challenges). In progress: Life Ingredients, Psychology & Relations, and Mini-Games."
     }
   };
 
@@ -382,6 +386,14 @@
     var drummerLink = document.getElementById("link-pocket-drummer");
     if (drummerLink) {
       drummerLink.setAttribute("href", currentLang === "en" ? "/nodrummer/?lang=en" : "/nodrummer/");
+    }
+    var blindLink = document.getElementById("link-pocket-blind");
+    if (blindLink) {
+      blindLink.setAttribute("href", currentLang === "en" ? "/nodrummer/?mode=blind&lang=en" : "/nodrummer/?mode=blind");
+    }
+    var pitchLink = document.getElementById("link-pocket-pitch");
+    if (pitchLink) {
+      pitchLink.setAttribute("href", currentLang === "en" ? "/nodrummer/?mode=pitch&lang=en" : "/nodrummer/?mode=pitch");
     }
     var drumLinks = document.querySelectorAll("[data-drum-slug]");
     for (var dIdx = 0; dIdx < drumLinks.length; dIdx += 1) {

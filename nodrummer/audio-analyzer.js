@@ -2129,7 +2129,7 @@
     };
   }
 
-  function analyzeTapTimestamps(timestamps, grooves) {
+  function analyzeTapTimestamps(timestamps, grooves, optsOrMeter) {
     if (!timestamps || timestamps.length < 2) {
       return null;
     }
@@ -2140,17 +2140,29 @@
     }
     if (!intervals.length) return null;
 
+    var activeMeter = "4/4";
+    if (typeof optsOrMeter === "string" && optsOrMeter.trim()) {
+      activeMeter = optsOrMeter.trim();
+    } else if (optsOrMeter && typeof optsOrMeter === "object") {
+      var m = optsOrMeter.activeMeter || optsOrMeter.meter;
+      if (typeof m === "string" && m.trim()) activeMeter = m.trim();
+    }
+
     intervals.sort(function (a, b) { return a - b; });
     var medianMs = intervals[Math.floor(intervals.length / 2)];
-    var bpm = Math.round(60000 / medianMs);
-    while (bpm < 56) bpm *= 2;
-    while (bpm > 184) bpm /= 2;
+    var rawBpm = 60000 / medianMs;
+    while (rawBpm < 40) rawBpm *= 2;
+    while (rawBpm > 220) rawBpm *= 0.5;
+    rawBpm = Math.max(40, Math.min(220, rawBpm));
+    var bpm = Math.max(40, Math.min(220, Math.round(rawBpm)));
 
     var analysis = {
       bpm: bpm,
+      exactBpm: rawBpm,
+      medianMs: medianMs,
       altBpm: null,
       octaveAmbiguous: false,
-      meter: "4/4",
+      meter: activeMeter,
       swing: 0,
       sub16: 0,
       offbeat: 0,
