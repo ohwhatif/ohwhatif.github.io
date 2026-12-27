@@ -1,17 +1,14 @@
 # Pocket Drummer (NoDrummer｜鼓手沒來)
 
-> Free offline session drummer and dual-mode music challenge hub by OhWhatIf. Runs locally in your browser on phone, tablet, and desktop—no audio uploads, no cookies, no login.
+> Free offline session drummer by OhWhatIf. Runs locally in your browser on phone, tablet, and desktop—no audio uploads, no cookies, no login.
 
 ## Live App & Core Capabilities
 
 - **Live App**: [https://ohwhatif.com/nodrummer/](https://ohwhatif.com/nodrummer/)
 - **On-Demand Offline Beat Detection**: Runs ONNX WASM Beat This! (MIT) + BeatNet (CC BY 4.0) + hybrid PBFDAF/Wiener acoustic echo cancellation locally inside your browser—loaded only when you start Listen & Sync or Import Audio, and microphone audio never leaves your device.
-- **36 Modern & Studio Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five), and 7/8 (Prog) across Modern Hot (Synth-Pop / Nu-Disco, Modern Pop Stomp, UK Garage 2-Step, Jersey Club Bounce, Afrobeats / Amapiano, Liquid DnB, Alt-R&B Trap, J-Pop Driving Syncopation, Modern Indie / Neo-City Pop), Pop & Rock, 808 & Club, Acoustic Folk, Jazz & Latin, and Eastern/Odd-Meter styles.
+- **36 Modern & Classic Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five), and 7/8 (Prog) across Modern Hot (Synth-Pop / Nu-Disco, Modern Pop Stomp, UK Garage 2-Step, Jersey Club Bounce, Afrobeats / Amapiano, Liquid DnB, Alt-R&B Trap, J-Pop Driving Syncopation, Modern Indie / Neo-City Pop), Pop & Rock, 808 & Club, Acoustic Folk, Jazz & Latin, and Eastern/Odd-Meter styles.
 - **10 Studio & Electronic Drum Kits**: Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, and Eastern Perc (0 ms parallel glue bus, kick mono-choke, electronic hats, open-hat & 32nd-note hat rolls, plus 25 phase-aligned VCSL CC0 acoustic samples).
-- **Dual-Mode Challenge Hub (Blind Beat & Pitch Run)**:
-  - **Blind Beat**: 4-phase internal-clock rhythm challenge with Bar-2 automatic Bluetooth/device latency anchoring, silent blackout bars, and Bar-5 Reveal Drop.
-  - **Pitch Run**: Real-time YIN vocal pitch obstacle course (1-second personal base-pitch calibration, 6 progressive stages + Daily + Endless warmup, plus Touch Practice fallback for quiet spaces or in-app browsers), with 9:16 & 1:1 result cards.
-- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 beat pulse stage (tap 4 beats anywhere on stage for Tap Tempo) with a switch to an editable 4-track step grid (Kick, Snare, Hi-Hat, Rim — Rest · Ghost · Medium · Accent).
+- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 beat pulse stage (tap 4 beats anywhere on stage for Tap Tempo) with a switch to an editable 16-step 4-track velocity grid (Kick, Snare, Hi-Hat, Rim — Rest · Ghost · Medium · Accent).
 - **5 Cross-Polarity Themes**: Calfskin Studio, Field 808, Blue Note, Studio Green, and Warm Tube—automatically following your active kit and groove (with late-night darkroom protection) or manually chosen.
 - **7-Inch Vinyl Groove Card & Sharing**: Export any groove (including your custom step edits) as a 1:1 or 9:16 7-inch vinyl center-label PNG rendered locally in your browser, or copy a compact shareable URL.
 - **Follow Any Song Workflow**: Optional Background Audio Mix, imported backing track player with Pitch Lock + Low-Cut + Mute Track toggle, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.

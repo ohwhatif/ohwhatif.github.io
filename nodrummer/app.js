@@ -1,8 +1,8 @@
 /* ============================================================================
- * Pocket Drummer — Main Application Controller (v37.0)
+ * Pocket Drummer — Main Application Controller (v38.0)
  * ============================================================================
  * Architecture (clean, single-responsibility modules):
- *   - storage-share.js  : APP_VERSION, validated localStorage & share/challenge URLs
+ *   - storage-share.js  : APP_VERSION, validated localStorage & share URLs
  *   - telemetry.js      : Zero-cookie GoatCounter funnel telemetry & ?debug=metrics panel
  *   - i18n.js           : Bilingual copy (zh-Hant / en), 10 kit colors, crate tabs
  *   - drum-samples.js   : 25 phase-aligned VCSL CC0 samples & loudness matching
@@ -16,16 +16,13 @@
  *   - calibrator.js     : Per-device latency storage, 3-Ping & 8-Tap calibrators
  *   - stage-view.js     : 60fps canvas stage, mic meter & Live Phase-Sync Scope
  *   - audio-analyzer.js : Stage-1 VAD + on-demand Beat This! / BeatNet engine
- *   - blind-beat.js     : 4-phase internal-clock rhythm challenge engine
- *   - pitch-runner.js   : Pure-JS YIN pitch engine & Voice Pitch Run challenge
- *   - challenge-hub.js  : Dual-mode Challenge Hub, mic mutex & 9:16/1:1 battle cards
  *   - app.js (this)     : State coordination, mic capture lifecycle & UI wiring
  * ============================================================================ */
 (function () {
   "use strict";
 
   var STORAGE = window.PocketStorage || {};
-  var APP_VER = STORAGE.APP_VERSION || "37.0";
+  var APP_VER = STORAGE.APP_VERSION || "38.0";
   var WORKLET_URL = "./mic-worklet.js?v=" + APP_VER;
   var SYNC_WORKER_URL = "./sync-worker.js?v=" + APP_VER;
   var NEURAL_WORKER_URL = "./neural-worker.js?v=" + APP_VER;
@@ -149,8 +146,6 @@
   var lastStandardStatus = "";
   var takeFiveEasterShown = false;
   var sevenEightEasterShown = false;
-  var activeNoteItem = null;
-  var activeNoteFinale = false;
   var vinylFormat = "square";
   var vinylSide = "verse";
   var renderVinylCardPreviewFn = null;
@@ -162,7 +157,6 @@
   var extraSeedsRequested = false;
   var autoDynamicsPref = false;
   var liveSync = null;
-  var challengeHub = null;
 
   var selectedGroove = findGrooveById("synth-nu-disco") || grooves[0];
   var currentMatches = [];
@@ -343,9 +337,6 @@
     }
     updateDynamicFavicon(resolved, Boolean(engine && engine.isPlaying));
     if (stageView && stageView.ensureLoop) stageView.ensureLoop();
-    if (challengeHub && typeof challengeHub.refreshTheme === "function") {
-      challengeHub.refreshTheme();
-    }
     if (renderVinylCardPreviewFn) {
       var vm = document.getElementById("vinyl-card-modal");
       if (vm && !vm.hidden) renderVinylCardPreviewFn();
@@ -382,8 +373,7 @@
       engine.isPlaying ||
       isListening ||
       isStartingMic ||
-      (calibrator && (calibrator.isPingActive() || calibrator.isTapActive())) ||
-      (challengeHub && typeof challengeHub.isAudioActive === "function" && challengeHub.isAudioActive())
+      (calibrator && (calibrator.isPingActive() || calibrator.isTapActive()))
     );
   }
 
@@ -664,6 +654,7 @@
     liveSync: null,
     getTelemetry: function () { return liveSync ? liveSync.getVisualTelemetry() : null; },
     onStepEdited: function () {
+      trackMetricOnce("nd/act/grid_edit");
       scheduleSaveState();
       checkSevenEightEaster();
     },
@@ -760,8 +751,7 @@
   }
 
   function syncPlaybackDwell(playing) {
-    var inChallenge = document.body && document.body.getAttribute("data-app-tab") === "challenge";
-    if (!playing || inChallenge) {
+    if (!playing) {
       stopMetricDwell("groove");
       stopMetricDwell("kit");
       return;
@@ -779,21 +769,6 @@
     } else {
       stopMetricDwell("kit");
     }
-  }
-
-  function stopDrummerForChallenge() {
-    refineGen += 1;
-    hideAbstainCard();
-    stopActiveListeningOrCal();
-    if (studioConsole) studioConsole.pauseTrainer();
-    if (backingTrack && backingTrack.isPlaying && backingTrack.isPlaying()) backingTrack.stop(false);
-    if (exporter) exporter.stopPreview();
-    if (engine.isPlaying) {
-      engine.stop();
-      setPlayUI(false);
-    }
-    syncPlaybackDwell(false);
-    stageView.updateSyncPill(null);
   }
 
   function cleanupMic() {
@@ -1070,8 +1045,7 @@
     stageView.updateHud();
     stageView.ensureLoop();
     syncWakeLock();
-    var inChallengeTab = document.body && document.body.getAttribute("data-app-tab") === "challenge";
-    if (playing && !inChallengeTab) {
+    if (playing) {
       trackMetricOnce("nd/act/play_drum");
       syncPlaybackDwell(true);
     } else {
@@ -1114,7 +1088,10 @@
   }
 
   function setSectionUI(section, isUserAction) {
-    if (isUserAction !== false && !isRestoringState && liveSync) liveSync.markManualSectionHold();
+    if (isUserAction !== false && !isRestoringState) {
+      trackMetricOnce("nd/act/section_switch");
+      if (liveSync) liveSync.markManualSectionHold();
+    }
     engine.setSection(section);
     var pads = document.querySelectorAll("[data-section]");
     for (var i = 0; i < pads.length; i += 1) {
@@ -1909,6 +1886,7 @@
       : ("這組 Pocket Drummer 鼓組節奏分享給你（點開即播）：" + engine.bpm + " BPM · " + gName + "（" + kName + (engine.topperMode ? " · 純打擊" : "") + "）🥁");
     var fullText = body + " " + url;
     function copyFallback() {
+      trackMetric("nd/share/copy_link");
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(fullText).then(function () { setStatus(t("statusShareCopied")); }).catch(function () { setStatus(fullText); });
       } else {
@@ -1916,7 +1894,9 @@
       }
     }
     if (navigator.share) {
-      navigator.share({ title: "Pocket Drummer", text: body, url: url }).catch(function (err) {
+      navigator.share({ title: "Pocket Drummer", text: body, url: url }).then(function () {
+        trackMetric("nd/share/copy_link");
+      }).catch(function (err) {
         if (err && err.name === "AbortError") return;
         copyFallback();
       });
@@ -1968,22 +1948,9 @@
     if (backingTrack) backingTrack.updateUI();
     if (setlist) setlist.render();
     if (exporter) exporter.updateRecUI();
-    if (challengeHub && typeof challengeHub.refreshLanguage === "function") {
-      challengeHub.refreshLanguage();
-    }
     var slIn = document.getElementById("setlist-name-input");
     if (slIn) slIn.placeholder = currentLang === "en" ? "Song name (blank = auto)…" : "輸入歌名（留空自動命名）…";
     if (pendingAbstainResult) showAbstainCard(pendingAbstainResult);
-    if (activeNoteItem) {
-      var nt = document.getElementById("rehearsal-note-text");
-      var nf = document.getElementById("rehearsal-note-foot");
-      if (nt) nt.textContent = currentLang === "en" ? activeNoteItem.en : activeNoteItem.zh;
-      if (nf && activeNoteFinale) {
-        nf.textContent = currentLang === "en"
-          ? ("(" + t("rehearsalNoteFinale") + ")")
-          : ("（" + t("rehearsalNoteFinale") + "）");
-      }
-    }
     lastStandardStatus = "";
     if (renderVinylCardPreviewFn) {
       var vm = document.getElementById("vinyl-card-modal");
@@ -1995,6 +1962,7 @@
   /* ---- Local Audio File Import (Zero Upload) ---- */
   function handleAudioFileImport(f) {
     if (!f) return;
+    trackMetricOnce("nd/act/import_audio");
     var fileGen = ++refineGen;
     hideAbstainCard();
     calibrator.cancelTapCalibration(false);
@@ -2194,7 +2162,7 @@
       window.localStorage.setItem("pd_visited_v1", "1");
     } catch (_) {}
 
-    /* Wrap initial groove boot in isRestoringState so Share or Challenge URLs never clobber localStorage! */
+    /* Wrap initial groove boot in isRestoringState so Share URLs never clobber localStorage! */
     isRestoringState = true;
     if (defaultG1 && defaultG1.defaultBpm) {
       engine.setBpm(defaultG1.defaultBpm, { foldOctave: false });
@@ -2206,32 +2174,16 @@
       urlParams = new URLSearchParams(window.location.search);
       urlLang = (urlParams.get("lang") || "").toLowerCase();
     } catch (_) {}
-    var challengeParams = STORAGE.parseChallengeUrl ? STORAGE.parseChallengeUrl(window.location.search) : null;
+    var sharedSnap = STORAGE.parseShareUrl ? STORAGE.parseShareUrl(window.location.search, grooves) : null;
     var uaStr = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
     if (WEBVIEW_UA_RE.test(uaStr)) {
       trackMetricOnce("nd/visit/webview");
     }
-    var hasRivalParam = Boolean(
-      (challengeParams && (challengeParams.rival || challengeParams.target !== null)) ||
-      (urlParams && (
-        (urlParams.get("rival") || "").trim() ||
-        (urlParams.get("target") || "").trim() ||
-        (urlParams.get("targetMs") || "").trim() ||
-        (urlParams.get("targetCents") || "").trim()
-      ))
-    );
-    if (hasRivalParam) {
-      trackMetricOnce("nd/visit/rival");
-    }
-    var modeQuery = urlParams ? (urlParams.get("mode") || "").trim().toLowerCase() : "";
-    if (modeQuery === "blind" || (challengeParams && challengeParams.mode === "blind")) {
-      trackMetricOnce("nd/visit/blind");
-    } else if (modeQuery === "pitch" || (challengeParams && challengeParams.mode === "pitch")) {
-      trackMetricOnce("nd/visit/pitch");
+    if (sharedSnap) {
+      trackMetricOnce("nd/visit/shared");
     } else {
       trackMetricOnce("nd/visit/direct");
     }
-    var sharedSnap = (!challengeParams && STORAGE.parseShareUrl) ? STORAGE.parseShareUrl(window.location.search, grooves) : null;
     var savedSnap = (!sharedSnap && STORAGE.loadLastState) ? STORAGE.loadLastState(grooves) : null;
     var isReturningVisitor = Boolean(savedSnap || hasSavedThemePref || visitedBefore);
     var initLang = urlLang ? I18N.detectLang() : ((savedSnap && savedSnap.lang) ? savedSnap.lang : I18N.detectLang());
@@ -2249,6 +2201,14 @@
     if (backingTrack) backingTrack.bindUI();
     if (setlist) setlist.bindUI();
     if (exporter) exporter.bindUI();
+    var exportMidiBtn = document.getElementById("btn-export-midi");
+    if (exportMidiBtn) {
+      exportMidiBtn.addEventListener("click", function () { trackMetric("nd/export/midi"); });
+    }
+    var exportWavBtn = document.getElementById("btn-export-wav");
+    if (exportWavBtn) {
+      exportWavBtn.addEventListener("click", function () { trackMetric("nd/export/wav"); });
+    }
     studioConsole.bindUI();
     stageView.bindCanvasInteraction();
     stageView.ensureLoop();
@@ -2276,12 +2236,6 @@
       updateVernierPosition();
     });
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "hidden") {
-        /* P1-9: 0ms synchronous abort & mic track release when app/tab hides */
-        if (challengeHub && typeof challengeHub.onVisibilityHidden === "function") {
-          challengeHub.onVisibilityHidden();
-        }
-      }
       syncWakeLock();
       if (document.visibilityState === "visible") {
         syncSystemChromeColor(lastResolvedTheme || resolveVisualTheme());
@@ -2591,7 +2545,6 @@
       moreCloseBtn.addEventListener("click", function () { setMoreSheetOpen(false); });
     }
     window.addEventListener("keydown", function (ev) {
-      if (challengeHub && typeof challengeHub.isActive === "function" && challengeHub.isActive()) return;
       if (ev.key === "Escape") {
         if (vinylModal && !vinylModal.hidden) {
           setVinylModalOpen(false);
@@ -2600,123 +2553,6 @@
         if (moreBackdrop && !moreBackdrop.hidden) setMoreSheetOpen(false);
       }
     });
-
-    /* Hidden Easter Egg: 4-Tap Brand Mark -> Stick Clicks + Taiwan Rehearsal-Room Shuffle Bag */
-    var noteWrap = document.getElementById("rehearsal-note");
-    var noteCard = document.getElementById("rehearsal-note-card");
-    var noteNumEl = document.getElementById("rehearsal-note-num");
-    var noteTextEl = document.getElementById("rehearsal-note-text");
-    var noteFootEl = document.getElementById("rehearsal-note-foot");
-    var brandTapCount = 0;
-    var brandLastTapMs = 0;
-    var noteBag = [];
-    var lastNoteId = -1;
-    var noteDrawnCount = 0;
-    var noteAutoHideTimer = 0;
-    var noteHideDoneTimer = 0;
-
-    function refillNoteBag(total) {
-      var arr = [];
-      for (var ni = 0; ni < total; ni += 1) arr.push(ni);
-      for (var s = arr.length - 1; s > 0; s -= 1) {
-        var r = Math.floor(Math.random() * (s + 1));
-        var tmp = arr[s];
-        arr[s] = arr[r];
-        arr[r] = tmp;
-      }
-      if (arr.length > 1 && arr[0] === lastNoteId) {
-        var sw = arr[0];
-        arr[0] = arr[arr.length - 1];
-        arr[arr.length - 1] = sw;
-      }
-      return arr;
-    }
-
-    function hideRehearsalNote() {
-      if (noteAutoHideTimer) {
-        window.clearTimeout(noteAutoHideTimer);
-        noteAutoHideTimer = 0;
-      }
-      if (!noteWrap) return;
-      noteWrap.classList.remove("is-open");
-      if (noteHideDoneTimer) window.clearTimeout(noteHideDoneTimer);
-      noteHideDoneTimer = window.setTimeout(function () {
-        noteHideDoneTimer = 0;
-        if (noteWrap && !noteWrap.classList.contains("is-open")) {
-          noteWrap.hidden = true;
-          activeNoteItem = null;
-          activeNoteFinale = false;
-        }
-      }, 290);
-    }
-
-    function showNextRehearsalNote() {
-      var notes = (I18N && I18N.REHEARSAL_NOTES) || [];
-      if (!notes.length || !noteWrap) return;
-      if (!noteBag.length) noteBag = refillNoteBag(notes.length);
-      var idx = noteBag.shift();
-      lastNoteId = idx;
-      var item = notes[idx];
-      if (!item) return;
-      noteDrawnCount += 1;
-      var showFinale = noteDrawnCount >= notes.length && (noteDrawnCount % notes.length === 0);
-      activeNoteItem = item;
-      activeNoteFinale = showFinale;
-
-      if (noteHideDoneTimer) {
-        window.clearTimeout(noteHideDoneTimer);
-        noteHideDoneTimer = 0;
-      }
-      if (noteAutoHideTimer) {
-        window.clearTimeout(noteAutoHideTimer);
-        noteAutoHideTimer = 0;
-      }
-      var padId = item.id < 10 ? ("0" + item.id) : String(item.id);
-      if (noteNumEl) noteNumEl.textContent = "#" + padId + " / " + notes.length;
-      if (noteTextEl) noteTextEl.textContent = currentLang === "en" ? item.en : item.zh;
-      if (noteFootEl) {
-        noteFootEl.hidden = !showFinale;
-        if (showFinale) {
-          noteFootEl.textContent = currentLang === "en"
-            ? ("(" + t("rehearsalNoteFinale") + ")")
-            : ("（" + t("rehearsalNoteFinale") + "）");
-        }
-      }
-      noteWrap.hidden = false;
-      void noteWrap.offsetWidth;
-      noteWrap.classList.add("is-open");
-      noteAutoHideTimer = window.setTimeout(hideRehearsalNote, 5500);
-    }
-
-    if (noteCard) {
-      noteCard.addEventListener("click", hideRehearsalNote);
-      noteCard.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          hideRehearsalNote();
-        }
-      });
-    }
-
-    var brandEasterBtns = document.querySelectorAll("[data-brand-easter]");
-    for (var bei = 0; bei < brandEasterBtns.length; bei += 1) {
-      brandEasterBtns[bei].addEventListener("click", function () {
-        var now = performance.now();
-        if (brandLastTapMs && (now - brandLastTapMs) > 900) brandTapCount = 0;
-        brandLastTapMs = now;
-        var tapIdx = brandTapCount;
-        brandTapCount += 1;
-        if (!engine.isPlaying && !isListening && typeof engine.playStickClick === "function") {
-          engine.playStickClick(tapIdx);
-        }
-        if (brandTapCount >= 4) {
-          brandTapCount = 0;
-          brandLastTapMs = 0;
-          if (moreBackdrop && !moreBackdrop.hidden) setMoreSheetOpen(false);
-          showNextRehearsalNote();
-        }
-      });
-    }
 
     /* Stage Display Mode Toggle: Beginner-First Pulse ("feel") vs Pro Sequencer ("grid") */
     function setStageViewMode(mode) {
@@ -2777,7 +2613,7 @@
     window.requestAnimationFrame(updateVernierPosition);
 
     /* P1-9: Late-Night Soft Hint & Standby Whisper — NEVER overwrite first-time visitor onboarding! */
-    if (!sharedSnap && !challengeParams && !engine.isPlaying && !isListening) {
+    if (!sharedSnap && !engine.isPlaying && !isListening) {
       var nowDate = new Date();
       var minsOfDay = nowDate.getHours() * 60 + nowDate.getMinutes();
       var inWhisperWindow = minsOfDay >= 30 && minsOfDay <= 270;
@@ -2845,37 +2681,9 @@
       });
     }
 
-    /* 1P iOS / Android 4-Tab Bar, Challenge Hub Switcher & Desktop Inspector */
-    var desktopChallengeBtn = document.getElementById("btn-desktop-challenge");
-    var quickChallengeBtn = document.getElementById("btn-quick-challenge");
-    var tabDailyDot = document.getElementById("tab-daily-dot");
-
-    function syncDailyBadge() {
-      if (!tabDailyDot) return;
-      var done = Boolean(challengeHub && typeof challengeHub.hasCompletedDailyToday === "function" && challengeHub.hasCompletedDailyToday());
-      tabDailyDot.hidden = done;
-    }
-
-    function setAppTab(tab, opts) {
-      var prevTab = document.body.getAttribute("data-app-tab") || "play";
-      var next = (tab === "challenge" || tab === "grooves" || tab === "studio") ? tab : "play";
-
-      if (prevTab === "challenge" && next !== "challenge") {
-        /* 0ms synchronous cleanup of Challenge Hub (mic tracks, timers, engine snapshot restore) */
-        if (challengeHub && typeof challengeHub.deactivateAll === "function") {
-          challengeHub.deactivateAll();
-        }
-        syncDailyBadge();
-        isRestoringState = true;
-        try {
-          updateBpmDisplay();
-          stageView.updateHud();
-          if (studioConsole) studioConsole.syncUI();
-        } finally {
-          isRestoringState = false;
-        }
-      }
-
+    /* 1P iOS / Android 3-Tab Bar & Desktop Inspector */
+    function setAppTab(tab) {
+      var next = (tab === "grooves" || tab === "studio") ? tab : "play";
       document.body.setAttribute("data-app-tab", next);
       var navBtns = document.querySelectorAll("[data-nav-tab]");
       for (var ni = 0; ni < navBtns.length; ni += 1) {
@@ -2883,21 +2691,8 @@
         navBtns[ni].classList.toggle("is-active", active);
         navBtns[ni].setAttribute("aria-selected", active ? "true" : "false");
       }
-      if (desktopChallengeBtn) {
-        var isCh = next === "challenge";
-        desktopChallengeBtn.classList.toggle("is-active", isCh);
-        desktopChallengeBtn.setAttribute("aria-pressed", isCh ? "true" : "false");
-      }
 
-      if (next === "challenge") {
-        setMoreSheetOpen(false);
-        setVinylModalOpen(false);
-        stopDrummerForChallenge();
-        trackMetricOnce("nd/act/open_challenge");
-        if (!(opts && opts.skipAutoEnter) && challengeHub && typeof challengeHub.onEnter === "function") {
-          challengeHub.onEnter();
-        }
-      } else if (next === "play") {
+      if (next === "play") {
         window.requestAnimationFrame(function () { stageView.ensureLoop(); });
       } else if (next === "grooves") {
         renderCrateFilters();
@@ -2910,36 +2705,6 @@
       if (window.innerWidth < 1024) {
         try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (_) { window.scrollTo(0, 0); }
       }
-    }
-
-    /* Instantiate Dual-Mode Challenge Hub (Blind Beat + Voice Pitch Run) */
-    if (window.PocketChallengeHub && typeof window.PocketChallengeHub.create === "function") {
-      challengeHub = window.PocketChallengeHub.create({
-        engine: engine,
-        grooves: grooves,
-        getGrooves: function () { return grooves; },
-        storage: STORAGE,
-        t: t,
-        getLang: function () { return currentLang; },
-        getResolvedTheme: resolveVisualTheme,
-        setAudioSessionType: setAudioSessionType,
-        bindAudioContextResilience: bindAudioContextResilience,
-        stopDrummerAndMic: stopDrummerForChallenge,
-        exitToDrummer: function () { setAppTab("play"); }
-      });
-    }
-    syncDailyBadge();
-
-    if (desktopChallengeBtn) {
-      desktopChallengeBtn.addEventListener("click", function () {
-        var cur = document.body.getAttribute("data-app-tab") || "play";
-        setAppTab(cur === "challenge" ? "play" : "challenge");
-      });
-    }
-    if (quickChallengeBtn) {
-      quickChallengeBtn.addEventListener("click", function () {
-        setAppTab("challenge");
-      });
     }
 
     function setGrooveSub(sub) {
@@ -2994,10 +2759,7 @@
     if (stageGrooveBtn) {
       stageGrooveBtn.addEventListener("click", function () {
         if (window.innerWidth < 1024) setAppTab("grooves");
-        else {
-          if (document.body.getAttribute("data-app-tab") === "challenge") setAppTab("play");
-          setInspectorTab("grooves");
-        }
+        else setInspectorTab("grooves");
       });
     }
     var miniPlayerInfo = document.getElementById("mini-player-info");
@@ -3015,17 +2777,6 @@
     renderCrateGrid();
     if (studioConsole) studioConsole.syncUI();
     if (setlist) setlist.render();
-
-    /* Gate C7: Direct Challenge Deep-Link Landing (?mode=blind|pitch, ?daily=..., ?challenge=...) */
-    if (challengeParams && challengeHub && typeof challengeHub.enterFromChallengeParams === "function") {
-      isRestoringState = true;
-      try {
-        setAppTab("challenge", { skipAutoEnter: true });
-        challengeHub.enterFromChallengeParams(challengeParams);
-      } finally {
-        isRestoringState = false;
-      }
-    }
 
     /* Perc-Only Hint & Abstain Card */
     var topperHint = document.getElementById("topper-hint");
@@ -3310,6 +3061,7 @@
       secPads[s].addEventListener("click", function (ev) { setSectionUI(ev.currentTarget.getAttribute("data-section"), true); });
     }
     document.getElementById("pad-fill").addEventListener("click", function () {
+      trackMetricOnce("nd/act/fill");
       if (!engine.isPlaying) {
         stopActiveListeningOrCal();
         startPlaybackWithBacking({ leadSec: 0.04, allowCountIn: false }).then(function () {
@@ -3334,8 +3086,6 @@
     /* Keyboard & Bluetooth Foot-Pedal Shortcuts (AirTurn / PageFlip / Donner) */
     window.addEventListener("keydown", function (ev) {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      /* Gate C8: Complete keyboard isolation while Dual-Mode Challenge Hub is active! */
-      if (challengeHub && typeof challengeHub.isActive === "function" && challengeHub.isActive()) return;
       if (vinylModal && !vinylModal.hidden) return;
       var tag = ev.target && ev.target.tagName;
       var inType = (ev.target && ev.target.type) ? String(ev.target.type).toLowerCase() : "";

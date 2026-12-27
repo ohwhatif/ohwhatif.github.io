@@ -1,10 +1,10 @@
 /* ============================================================================
- * PocketStageView v36.0 — Strike-Locked Acoustic Stage, Colorblind Hardware Grid
+ * PocketStageView v38.0 — Hardware OLED Acoustic Stage, Adaptive Velocity Grid
  *                         & 5-Theme Instrument Micro-Rituals
  * ============================================================================
  * Pure Canvas 2D + DOM HUD rendering module:
  *  - Zero external fonts, zero external images, strict CSP safe
- *  - Zero per-frame ctx.shadowBlur (uses pre-baked offscreen glow sprites)
+ *  - Zero per-frame canvas blur shadows (uses pre-baked offscreen glow sprites)
  *  - Zero per-frame object-pool GC churn & automatic 0%-CPU idle rAF sleep
  *  - Full prefers-reduced-motion: reduce degradation
  *  - Unified deep recessed stage polarity across all 5 visual themes
@@ -273,7 +273,7 @@
   }
 
   /* ==========================================================================
-   * Offscreen Canvas Asset Caches (Zero per-frame shadowBlur, strict CSP)
+   * Offscreen Canvas Asset Caches (Zero per-frame canvas blur, strict CSP)
    * ========================================================================== */
   var glowCache = {};
   var glowCacheKeys = [];
@@ -679,6 +679,59 @@
 
     /* Kit CanvasPattern cache per context */
     var patternCache = { ctx: null, kit: "", pat: null };
+
+    /* Zero-GC reusable buffers for 60fps Feel / Grid rendering */
+    var feelLayoutBuf = {
+      padLeft: 0,
+      padRight: 0,
+      innerW: 0,
+      colW: 0,
+      splitGap: 0,
+      stepXs: new Float32Array(MAX_STEPS),
+      beatXs: new Float32Array(8),
+      baseR: 0,
+      beatY: 0,
+      scoreTop: 0,
+      scoreBot: 0,
+      scoreH: 0,
+      laneH: 0,
+      promptY: 0,
+      hNorm: 0,
+      wNorm: 0
+    };
+    var gridGeomBuf = {
+      padLeft: 44,
+      padRight: 10,
+      headerH: 20,
+      topOffset: 0,
+      topY: 20,
+      botY: 160,
+      innerW: 260,
+      innerH: 140,
+      hNorm: 0,
+      wNorm: 0
+    };
+    var TOPPER_HAT_RGB = [78, 227, 173];
+    var TOPPER_RIM_RGB = [122, 224, 186];
+    var laneDefsBuf = [
+      { key: "hat",   label: "踏鈸", color: TOPPER_HAT_RGB, dimInPercOnly: false },
+      { key: "rim",   label: "鼓框", color: TOPPER_RIM_RGB, dimInPercOnly: false },
+      { key: "snare", label: "小鼓", color: TOPPER_HAT_RGB, dimInPercOnly: true },
+      { key: "kick",  label: "大鼓", color: TOPPER_HAT_RGB, dimInPercOnly: true }
+    ];
+    var playheadGradCache = { ctx: null, key: "", grad: null };
+
+    function fillLaneDefs(pal, isZh) {
+      laneDefsBuf[0].label = isZh ? "踏鈸" : "HAT";
+      laneDefsBuf[0].color = engine.topperMode ? TOPPER_HAT_RGB : pal.lanes.hat;
+      laneDefsBuf[1].label = isZh ? "鼓框" : "RIM";
+      laneDefsBuf[1].color = engine.topperMode ? TOPPER_RIM_RGB : pal.lanes.rim;
+      laneDefsBuf[2].label = isZh ? "小鼓" : "SNR";
+      laneDefsBuf[2].color = pal.lanes.snare;
+      laneDefsBuf[3].label = isZh ? "大鼓" : "KCK";
+      laneDefsBuf[3].color = pal.lanes.kick;
+      return laneDefsBuf;
+    }
 
     /* ------------------------------------------------------------------------
      * Strike & Tap Pool Spawners
@@ -1226,21 +1279,68 @@
       return 0.14 + (acc / total) * 0.72;
     }
 
-    /* Shared Grid geometry (in CSS px) — guarantees 100% pixel-accurate touch/click mapping! */
+    /* Shared height-adaptive Grid geometry (in CSS px) — guarantees 100% pixel-accurate touch/click mapping! */
+    function computeGridGeometry(out, cssW, cssH, theme) {
+      var wSafe = Math.max(120, cssW || 300);
+      var hSafe = Math.max(96, cssH || 150);
+      var hNorm = clamp((hSafe - 150) / 180, 0, 1);
+      var wNorm = clamp((wSafe - 320) / 360, 0, 1);
+
+      var padLeft = Math.round(lerp(44, 58, Math.max(hNorm * 0.65, wNorm * 0.85)));
+      var padRight = Math.round(lerp(10, 14, wNorm));
+      var innerW = Math.max(40, wSafe - padLeft - padRight);
+
+      var headerH = Math.round(lerp(20, 28, hNorm));
+      var baseBottom = (theme === "console" && hSafe >= 165)
+        ? Math.round(lerp(18, 24, hNorm))
+        : Math.round(lerp(11, 18, hNorm));
+      var availH = Math.max(64, hSafe - headerH - baseBottom);
+
+      /* Tactile hardware keycap proportion cap: keeps buttons crisp on tall phones & balanced on tablets */
+      var refColW = innerW / 16;
+      var maxLaneH = clamp(refColW * 1.9 + 7, 35, 56);
+      var maxInnerH = maxLaneH * 4;
+
+      var innerH = Math.min(availH, maxInnerH);
+      var extraV = Math.max(0, availH - innerH);
+      var topOffset = Math.round(extraV * 0.44);
+      var topY = headerH + topOffset;
+      var botY = topY + innerH;
+
+      out.padLeft = padLeft;
+      out.padRight = padRight;
+      out.headerH = headerH;
+      out.topOffset = topOffset;
+      out.topY = topY;
+      out.botY = botY;
+      out.innerW = innerW;
+      out.innerH = innerH;
+      out.hNorm = hNorm;
+      out.wNorm = wNorm;
+      return out;
+    }
+
     function getGridGeometry(cssW, cssH, theme) {
-      var padLeft = 44;
-      var padRight = 10;
-      var topY = 19;
-      var bottomSafe = (theme === "console" && cssH >= 165) ? 17 : 10;
-      var botY = Math.max(topY + 64, cssH - bottomSafe);
-      return {
-        padLeft: padLeft,
-        padRight: padRight,
-        topY: topY,
-        botY: botY,
-        innerW: Math.max(40, cssW - padLeft - padRight),
-        innerH: Math.max(48, botY - topY)
-      };
+      return computeGridGeometry({
+        padLeft: 44, padRight: 10, headerH: 20, topOffset: 0,
+        topY: 20, botY: 160, innerW: 260, innerH: 140, hNorm: 0, wNorm: 0
+      }, cssW, cssH, theme);
+    }
+
+    function hitTestGrid(xCss, yCss, cssW, cssH, theme, steps) {
+      var geom = getGridGeometry(cssW, cssH, theme);
+      if (yCss < geom.topY - 6 || yCss > geom.botY + 6) return null;
+      if (xCss < 0 || xCss > cssW) return null;
+      var ny = clamp((yCss - geom.topY) / geom.innerH, 0, 0.9999);
+      var laneIdx = clamp(Math.floor(ny * 4), 0, 3);
+      if (xCss < geom.padLeft) {
+        return { kind: "pad", laneIdx: laneIdx, stepIdx: -1, geom: geom };
+      }
+      if (xCss > geom.padLeft + geom.innerW + 4) return null;
+      var nSteps = Math.max(1, steps || 16);
+      var nx = clamp((xCss - geom.padLeft) / geom.innerW, 0, 0.9999);
+      var stepIdx = Math.floor(nx * nSteps);
+      return { kind: "cell", laneIdx: laneIdx, stepIdx: stepIdx, geom: geom };
     }
 
     function resizeCanvasHiDPI(canvas) {
@@ -1445,6 +1545,8 @@
           if (spec.meter === "5/4" || spec.meter === "7/8") {
             segAnim.badgeText = spec.label;
             segAnim.badgeStartMs = nowMs;
+          } else {
+            segAnim.badgeText = "";
           }
         } else {
           for (var si = 0; si < 20; si += 1) {
@@ -1454,6 +1556,9 @@
             segCurW[si] = segToW[si];
           }
           segAnim.active = false;
+          if (spec.meter !== "5/4" && spec.meter !== "7/8") {
+            segAnim.badgeText = "";
+          }
         }
         segAnim.key = key;
         segAnim.count = n;
@@ -1671,16 +1776,18 @@
 
     /* Draw universal bottom safe-band micro-ritual for active theme */
     function drawThemeBottomBand(ctx, theme, spec, x0, spanW, w, h, cssH, dpr, nowMs, dtSec, mode) {
+      var hNorm = clamp(((cssH || (h / dpr)) - 150) / 180, 0, 1);
       if (theme === "calfskin") {
         drawCalfskinBottomRule(ctx, spec, x0, spanW, h, dpr, nowMs);
       } else if (theme === "field808") {
         if (mode === "feel") {
-          drawField808Bar(ctx, spec, x0, spanW, h - 6.5 * dpr, 4 * dpr, dpr, nowMs, true);
+          var barH = lerp(4.0, 4.8, hNorm) * dpr;
+          drawField808Bar(ctx, spec, x0, spanW, h - barH - 2.5 * dpr, barH, dpr, nowMs, true);
         }
       } else if (theme === "console") {
         updateAndDrawConsoleVu(ctx, x0, spanW, h, cssH, dpr, dtSec);
       }
-      /* bluenote draws Swing offbeat pips on node baseline + vinyl backdrop; terracotta draws vent filament */
+      /* bluenote draws vinyl backdrop; terracotta draws vent filament */
       var field808BadgeBusy = theme === "field808" && mode === "feel" && segAnim.badgeText !== "";
       if (meterHighlight.active && !field808BadgeBusy) {
         var hlA = getMeterHighlightStrength(nowMs);
@@ -1967,7 +2074,7 @@
       }
       ctx.restore();
 
-      /* Soft central energy bloom (pre-baked sprite, zero shadowBlur) */
+      /* Soft central energy bloom (pre-baked sprite, zero per-frame blur) */
       var energyGlow = Math.min(0.28, Math.tanh(peakAbs * visGain * 1.15) * 0.32);
       if (energyGlow > 0.01) {
         drawGlowAt(ctx, w * 0.5, cy, w * 0.34, pal.accent, energyGlow);
@@ -2044,19 +2151,24 @@
     }
 
     /* ------------------------------------------------------------------------
-     * FEEL MODE — Strike-Locked Beat Anchors × 4-Voice Rhythmic Hit Score
+     * FEEL MODE — Hardware OLED Beat Anchors × 4-Voice Rhythmic Hit Score
      * (Every visual motion happens STRICTLY on real drum strikes — zero clutter!)
      * ------------------------------------------------------------------------ */
-    function computeFeelMeasureLayout(spec, w, h, cssH, dpr, theme) {
-      var steps = Math.max(1, spec.steps || 16);
+    function computeFeelMeasureLayout(spec, w, h, cssW, cssH, dpr, theme) {
+      var steps = Math.max(1, Math.min(MAX_STEPS, spec.steps || 16));
       var splits = spec.splitAfterStep || [];
-      var padLeft = 36 * dpr;
-      var padRight = 14 * dpr;
+      var safeCssH = cssH || (h / dpr);
+      var safeCssW = cssW || (w / dpr);
+      var hNorm = clamp((safeCssH - 150) / 180, 0, 1);
+      var wNorm = clamp((safeCssW - 320) / 360, 0, 1);
+
+      var padLeft = Math.round(lerp(42, 54, Math.max(hNorm * 0.55, wNorm * 0.75))) * dpr;
+      var padRight = Math.round(lerp(13, 18, wNorm)) * dpr;
       var innerW = Math.max(60 * dpr, w - padLeft - padRight);
-      var splitGap = splits.length > 0 ? 5.5 * dpr : 0;
+      var splitGap = splits.length > 0 ? lerp(5.5, 9.0, wNorm) * dpr : 0;
       var colW = (innerW - splits.length * splitGap) / steps;
 
-      var stepXs = new Array(steps);
+      var stepXs = feelLayoutBuf.stepXs;
       var curX = padLeft;
       for (var s = 0; s < steps; s += 1) {
         stepXs[s] = curX + colW * 0.5;
@@ -2064,44 +2176,75 @@
         if (splits.indexOf(s) >= 0) curX += splitGap;
       }
 
-      var beatXs = new Array(spec.bpb);
-      for (var b = 0; b < spec.bpb; b += 1) {
+      var beatXs = feelLayoutBuf.beatXs;
+      var bpb = Math.max(1, Math.min(8, spec.bpb || 4));
+      for (var b = 0; b < bpb; b += 1) {
         var bStep = Math.min(steps - 1, b * spec.spb);
         beatXs[b] = stepXs[bStep];
       }
 
       var minBeatDist = spec.spb * colW;
-      var baseR = clamp(Math.min(minBeatDist * 0.28, h * 0.095, 14.5 * dpr), 9.5 * dpr, 15.0 * dpr);
-      var beatY = Math.max(baseR + 10 * dpr, h * 0.22);
-      var bottomSafe = (theme === "console" && cssH >= 165) ? 23 * dpr : 18 * dpr;
-      var idleReserve = engine.isPlaying ? 4 * dpr : 13 * dpr;
-      var scoreTop = beatY + baseR + 11 * dpr;
-      var scoreBot = Math.max(scoreTop + 44 * dpr, h - bottomSafe - idleReserve);
+      var maxBeatR = lerp(14.0, 21.0, hNorm) * dpr;
+      var baseR = clamp(Math.min(minBeatDist * 0.30, maxBeatR), 9.5 * dpr, 21.5 * dpr);
 
-      return {
-        padLeft: padLeft,
-        padRight: padRight,
-        innerW: innerW,
-        colW: colW,
-        stepXs: stepXs,
-        beatXs: beatXs,
-        baseR: baseR,
-        beatY: beatY,
-        scoreTop: scoreTop,
-        scoreBot: scoreBot,
-        scoreH: scoreBot - scoreTop
-      };
+      /* Consistent bottom reserve across idle & play prevents vertical jump on transport toggle
+       * and guarantees generous breathing air between idle prompt and bottom 5-theme hardware band */
+      var promptY = h - lerp(18.0, 25.0, hNorm) * dpr;
+      var bottomSafe = lerp(31.0, 44.0, hNorm) * dpr;
+      var topPad = lerp(9.0, 20.0, hNorm) * dpr;
+      var beatToScoreGap = lerp(10.0, 22.0, hNorm) * dpr;
+      var availForBlock = Math.max(88 * dpr, h - topPad - bottomSafe);
+      var maxScoreH = lerp(84.0, 180.0, hNorm) * dpr;
+      var rawScoreH = Math.max(56 * dpr, availForBlock - baseR * 2.16 - beatToScoreGap);
+      var scoreH = Math.min(rawScoreH, maxScoreH);
+      var extraV = Math.max(0, rawScoreH - scoreH);
+
+      var beatY = topPad + baseR * 1.08 + extraV * 0.44;
+      var scoreTop = beatY + baseR * 1.08 + beatToScoreGap;
+      var scoreBot = scoreTop + scoreH;
+
+      feelLayoutBuf.padLeft = padLeft;
+      feelLayoutBuf.padRight = padRight;
+      feelLayoutBuf.innerW = innerW;
+      feelLayoutBuf.colW = colW;
+      feelLayoutBuf.splitGap = splitGap;
+      feelLayoutBuf.baseR = baseR;
+      feelLayoutBuf.beatY = beatY;
+      feelLayoutBuf.scoreTop = scoreTop;
+      feelLayoutBuf.scoreBot = scoreBot;
+      feelLayoutBuf.scoreH = scoreH;
+      feelLayoutBuf.laneH = scoreH / 4;
+      feelLayoutBuf.promptY = promptY;
+      feelLayoutBuf.hNorm = hNorm;
+      feelLayoutBuf.wNorm = wNorm;
+      return feelLayoutBuf;
+    }
+
+    function getFeelPlayheadGrad(ctx, pal, phTop, phBot) {
+      var key = pal.primary[0] + "," + pal.primary[1] + "," + pal.primary[2] + ":" + Math.round(phTop) + ":" + Math.round(phBot);
+      if (playheadGradCache.ctx === ctx && playheadGradCache.key === key && playheadGradCache.grad) {
+        return playheadGradCache.grad;
+      }
+      var grad = ctx.createLinearGradient(0, phTop, 0, phBot);
+      grad.addColorStop(0, rgbaStr(pal.primary, 0.06));
+      grad.addColorStop(0.14, rgbaStr(pal.primary, 0.82));
+      grad.addColorStop(0.86, rgbaStr(pal.primary, 0.82));
+      grad.addColorStop(1, rgbaStr(pal.primary, 0.06));
+      playheadGradCache.ctx = ctx;
+      playheadGradCache.key = key;
+      playheadGradCache.grad = grad;
+      return grad;
     }
 
     function drawFeelBeatNode(ctx, kit, theme, pal, cx, cy, baseR, beatIdx, isOne, isLeader, isCurBeat, strikeAmt, ringP, dpr) {
-      var pop = 1 + strikeAmt * 0.09;
+      var pop = reducedMotion ? 1.0 : (1 + strikeAmt * 0.09);
       var r = baseR * (isOne ? 1.08 : 0.96) * pop;
       var col = isOne ? pal.primary : pal.secondary;
 
       /* Crisp localized strike ring strictly around THIS beat station on actual drum hit */
       if (ringP > 0 && ringP < 1 && !reducedMotion) {
         var e = 1 - Math.pow(1 - ringP, 2.3);
-        var ringAlpha = (1 - ringP) * (0.28 + strikeAmt * 0.56);
+        var ringAlpha = (1 - ringP) * (0.30 + strikeAmt * 0.56);
         var expand = (kit === "tape" ? 4.5 : 8.5) * dpr * e;
         ctx.strokeStyle = rgbaStr(col, ringAlpha);
         ctx.lineWidth = (1.35 * (1 - ringP * 0.45)) * dpr;
@@ -2118,13 +2261,13 @@
 
       /* Tight localized glow strictly when this beat is actually struck */
       if (strikeAmt > 0.04) {
-        drawGlowAt(ctx, cx, cy, r * 1.85, col, strikeAmt * 0.34);
+        drawGlowAt(ctx, cx, cy, r * 1.9, col, strikeAmt * 0.36);
       }
 
-      /* Odd-meter group leader subtle top tick (beats 4 in 5/4; beats 3 & 5 in 7/8) */
+      /* Odd-meter group leader subtle top calibration tick (beat 4 in 5/4; beats 3 & 5 in 7/8; beat 2 in 6/8) */
       if (isLeader && !isOne) {
-        ctx.strokeStyle = rgbaStr(pal.brass, isCurBeat ? 0.85 : 0.36);
-        ctx.lineWidth = 1.4 * dpr;
+        ctx.strokeStyle = rgbaStr(pal.brass, isCurBeat ? 0.92 : 0.56);
+        ctx.lineWidth = 1.45 * dpr;
         ctx.beginPath();
         ctx.moveTo(cx, cy - r - 5 * dpr);
         ctx.lineTo(cx, cy - r - 2 * dpr);
@@ -2132,11 +2275,11 @@
       }
 
       var fillA = strikeAmt > 0.05
-        ? (0.18 + strikeAmt * 0.68)
-        : (isCurBeat ? (isOne ? 0.24 : 0.14) : (isOne ? 0.14 : 0.06));
+        ? (0.22 + strikeAmt * 0.72)
+        : (isCurBeat ? (isOne ? 0.28 : 0.16) : (isOne ? 0.16 : 0.085));
       var strokeA = strikeAmt > 0.05
-        ? (0.55 + strikeAmt * 0.43)
-        : (isCurBeat ? 0.62 : (isOne ? 0.48 : 0.22));
+        ? (0.68 + strikeAmt * 0.32)
+        : (isCurBeat ? 0.82 : (isOne ? 0.78 : (isLeader ? 0.56 : 0.38)));
 
       if (kit === "808") {
         var kSize = r * 1.82;
@@ -2144,31 +2287,68 @@
         var ky = cy - kSize * 0.5;
         var kr = Math.min(7 * dpr, kSize * 0.24);
         var kCol = theme === "field808" ? TR808_COLORS[beatIdx % 4] : col;
+
+        /* Recessed dark hardware backing plate */
+        ctx.fillStyle = rgbaStr(pal.bg, 0.82);
+        roundRectPath(ctx, kx, ky, kSize, kSize, kr);
+        ctx.fill();
+
         ctx.fillStyle = rgbaStr(kCol, fillA);
         roundRectPath(ctx, kx, ky, kSize, kSize, kr);
         ctx.fill();
         ctx.strokeStyle = rgbaStr(kCol, strokeA);
-        ctx.lineWidth = (isOne ? 1.4 : 1.1) * dpr;
+        ctx.lineWidth = (isOne ? 1.55 : 1.15) * dpr;
         ctx.stroke();
+
+        /* Fine hardware inner bezel hairline */
+        var kInset = 2.6 * dpr;
+        if (kSize - kInset * 2 > 8 * dpr) {
+          ctx.strokeStyle = rgbaStr(kCol, isOne ? (isCurBeat ? 0.50 : 0.30) : (isCurBeat ? 0.30 : 0.15));
+          ctx.lineWidth = 0.65 * dpr;
+          roundRectPath(ctx, kx + kInset, ky + kInset, kSize - kInset * 2, kSize - kInset * 2, Math.max(1.5 * dpr, kr - kInset * 0.6));
+          ctx.stroke();
+        }
       } else {
+        /* Recessed dark hardware disc backing */
+        ctx.fillStyle = rgbaStr(pal.bg, 0.82);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.fillStyle = rgbaStr(col, fillA);
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = rgbaStr(isOne ? pal.brass : col, strokeA);
-        ctx.lineWidth = (isOne ? 1.5 : 1.15) * dpr;
+
+        var outerRingCol = isOne
+          ? pal.brass
+          : (strikeAmt > 0.05 ? pal.secondary : (isLeader ? pal.brass : pal.ink));
+        ctx.strokeStyle = rgbaStr(outerRingCol, strokeA);
+        ctx.lineWidth = (isOne ? 1.55 : 1.15) * dpr;
         ctx.stroke();
+
+        /* Fine machined inner hardware hairline ring */
+        var innerR = r - 2.6 * dpr;
+        if (innerR > 4.5 * dpr) {
+          ctx.strokeStyle = isOne
+            ? rgbaStr(pal.brass, isCurBeat ? 0.52 : 0.30)
+            : rgbaStr(isLeader ? pal.brass : pal.ink, isCurBeat ? 0.30 : 0.14);
+          ctx.lineWidth = 0.65 * dpr;
+          ctx.beginPath();
+          ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
 
-      /* Crisp Beat Numeral */
-      var numSize = Math.round(clamp(baseR * 0.72, 9.5 * dpr, 13 * dpr));
+      /* Crisp High-Contrast Beat Numeral */
+      var numSize = Math.round(clamp(baseR * 0.74, 10 * dpr, 15.5 * dpr));
       ctx.font = "700 " + numSize + "px " + (kit === "808" ? FONT_MONO : FONT_SANS);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       var darkInk = strikeAmt > 0.42;
       ctx.fillStyle = darkInk
-        ? rgbaStr(pal.bg, 0.96)
-        : rgbaStr(pal.ink, isCurBeat ? 0.95 : (isOne ? 0.86 : 0.58));
+        ? rgbaStr(pal.bg, 0.98)
+        : rgbaStr(pal.ink, isCurBeat ? 1.0 : (isOne ? 0.96 : (isLeader ? 0.86 : 0.78)));
       ctx.fillText(String(beatIdx + 1), cx, cy + 0.5 * dpr);
     }
 
@@ -2210,49 +2390,111 @@
       }
     }
 
-    function drawFeelStage(ctx, w, h, cssH, dpr, nowMs, dtSec, theme, pal, kit, g, spec) {
+    function drawFeelStage(ctx, w, h, cssW, cssH, dpr, nowMs, dtSec, theme, pal, kit, g, spec) {
       /* Calm static kit surface texture + static bluenote vinyl grooves + warm terracotta heater */
       drawKitSurfaceTexture(ctx, kit, w, h, dpr, pal);
       if (theme === "bluenote") drawBluenoteVinylBackdrop(ctx, w, h, dpr);
       if (theme === "terracotta") drawTerracottaFilament(ctx, w, h, dpr);
 
-      var layout = computeFeelMeasureLayout(spec, w, h, cssH, dpr, theme);
-      var steps = spec.steps;
+      var layout = computeFeelMeasureLayout(spec, w, h, cssW, cssH, dpr, theme);
+      var steps = Math.max(1, Math.min(MAX_STEPS, spec.steps || 16));
       var curBeatIdx = (engine.isPlaying && state.step >= 0)
         ? (Math.floor(state.step / spec.spb) % spec.bpb)
         : -1;
       var activeKit = (auditionState.active && !engine.isPlaying && auditionState.kit) ? auditionState.kit : kit;
 
-      /* Subtle vertical beat alignment hairlines connecting Beat 1/2/3/4 straight down to their drum hits */
+      /* Precision OLED Beat Compartments + Structural Vertical Beat Gridlines */
       var hlAlpha = getMeterHighlightStrength(nowMs);
       ctx.save();
+
+      /* Subtle alternating beat-bank luminance bands so measure grouping reads immediately at rest */
+      for (var bg = 0; bg < spec.bpb; bg += 1) {
+        var sStart = bg * spec.spb;
+        var sEnd = Math.min(steps - 1, sStart + spec.spb - 1);
+        if (sStart >= steps) break;
+        var bxL = layout.stepXs[sStart] - layout.colW * 0.5;
+        var bxR = layout.stepXs[sEnd] + layout.colW * 0.5;
+        ctx.fillStyle = (bg % 2 === 0) ? "rgba(255, 255, 255, 0.022)" : "rgba(0, 0, 0, 0.075)";
+        ctx.fillRect(bxL, layout.scoreTop - 1 * dpr, Math.max(0, bxR - bxL), layout.scoreH + 2 * dpr);
+      }
+
+      /* Top & bottom OLED instrument score framing hairlines */
+      ctx.strokeStyle = rgbaStr(pal.ink, 0.08);
+      ctx.lineWidth = 0.85 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(layout.padLeft, layout.scoreTop - 1 * dpr);
+      ctx.lineTo(w - layout.padRight, layout.scoreTop - 1 * dpr);
+      ctx.moveTo(layout.padLeft, layout.scoreBot + 1 * dpr);
+      ctx.lineTo(w - layout.padRight, layout.scoreBot + 1 * dpr);
+      ctx.stroke();
+
+      /* Ultra-subtle sub-beat vertical hairlines (eighth-note "&" in 4/4, 3/4, 5/4; triplet pulses in 6/8) */
+      if (spec.spb === 4 || spec.spb === 6) {
+        ctx.strokeStyle = rgbaStr(pal.ink, spec.spb === 6 ? 0.068 : 0.052);
+        ctx.lineWidth = 0.75 * dpr;
+        ctx.beginPath();
+        for (var subS = 0; subS < steps; subS += 1) {
+          var isSubTick = (spec.spb === 4 && (subS % 4) === 2) ||
+            (spec.spb === 6 && (subS % 2) === 0 && (subS % 6) !== 0);
+          if (!isSubTick) continue;
+          var subX = layout.stepXs[subS];
+          ctx.moveTo(subX, layout.scoreTop);
+          ctx.lineTo(subX, layout.scoreBot);
+        }
+        ctx.stroke();
+      }
+
+      /* Major Beat Structural Vertical Scale Lines (1/2/3/4, 3/4, 6/8, 5/4 3+2, 7/8 2+2+3) */
       for (var vb = 0; vb < spec.bpb; vb += 1) {
         var vbx = layout.beatXs[vb];
         var isVbOne = vb === 0;
+        var isVbLeader = spec.leaders.indexOf(vb) >= 0;
         var isVbCur = curBeatIdx === vb;
-        ctx.strokeStyle = isVbCur
-          ? rgbaStr(isVbOne ? pal.primary : pal.ink, 0.16)
-          : rgbaStr(pal.ink, isVbOne ? 0.10 : 0.045);
-        ctx.lineWidth = 1 * dpr;
+        var beatStemTop = layout.beatY + layout.baseR * (isVbOne ? 1.08 : 0.96) + 3.5 * dpr;
+
+        if (isVbOne) {
+          ctx.strokeStyle = rgbaStr(pal.primary, isVbCur ? 0.42 : 0.25);
+          ctx.lineWidth = 1.15 * dpr;
+        } else if (isVbLeader) {
+          ctx.strokeStyle = rgbaStr(pal.brass, isVbCur ? 0.38 : 0.24);
+          ctx.lineWidth = 1.1 * dpr;
+        } else {
+          ctx.strokeStyle = rgbaStr(pal.ink, isVbCur ? 0.28 : 0.145);
+          ctx.lineWidth = 0.95 * dpr;
+        }
         ctx.beginPath();
-        ctx.moveTo(vbx, layout.beatY + layout.baseR + 4 * dpr);
-        ctx.lineTo(vbx, layout.scoreBot);
+        ctx.moveTo(vbx, beatStemTop);
+        ctx.lineTo(vbx, layout.scoreBot + 3 * dpr);
+        ctx.stroke();
+
+        /* Engraved OLED calibration tick notches at score top & bottom */
+        var tickCol = isVbOne ? pal.primary : (isVbLeader ? pal.brass : pal.ink);
+        ctx.strokeStyle = rgbaStr(tickCol, isVbCur ? 0.72 : (isVbOne || isVbLeader ? 0.48 : 0.28));
+        ctx.lineWidth = 1.25 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(vbx, layout.scoreTop - 3.5 * dpr);
+        ctx.lineTo(vbx, layout.scoreTop + 1.5 * dpr);
+        ctx.moveTo(vbx, layout.scoreBot - 1.5 * dpr);
+        ctx.lineTo(vbx, layout.scoreBot + 3.5 * dpr);
         ctx.stroke();
       }
-      /* Odd-meter subtle grouping divider (5/4 3+2, 7/8 2+2+3, 6/8 3+3) */
+
+      /* Odd-meter structural group divider (5/4 3+2, 7/8 2+2+3, 6/8 3+3) */
       if (spec.splitAfterStep && spec.splitAfterStep.length > 0) {
+        ctx.setLineDash([3 * dpr, 2.5 * dpr]);
         for (var spI = 0; spI < spec.splitAfterStep.length; spI += 1) {
           var splitIdx = spec.splitAfterStep[spI];
           if (splitIdx >= 0 && splitIdx + 1 < steps) {
             var midX = (layout.stepXs[splitIdx] + layout.stepXs[splitIdx + 1]) * 0.5;
-            ctx.strokeStyle = rgbaStr(pal.brass, 0.22 + hlAlpha * 0.50);
-            ctx.lineWidth = 1.2 * dpr;
+            ctx.strokeStyle = rgbaStr(pal.brass, 0.34 + hlAlpha * 0.50);
+            ctx.lineWidth = 1.25 * dpr;
             ctx.beginPath();
-            ctx.moveTo(midX, layout.scoreTop - 2 * dpr);
-            ctx.lineTo(midX, layout.scoreBot + 2 * dpr);
+            ctx.moveTo(midX, layout.scoreTop - 3 * dpr);
+            ctx.lineTo(midX, layout.scoreBot + 3 * dpr);
             ctx.stroke();
           }
         }
+        ctx.setLineDash([]);
       }
       ctx.restore();
 
@@ -2272,30 +2514,59 @@
       var secKey = state.fillActive ? "fill" : (engine.section === "chorus" ? "chorus" : "verse");
       var bank = g ? g[secKey] : null;
       var isZh = getLang() !== "en";
-      var laneDefs = [
-        { key: "hat",   label: isZh ? "踏鈸" : "HAT", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,  dimInPercOnly: false },
-        { key: "rim",   label: isZh ? "鼓框" : "RIM", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim, dimInPercOnly: false },
-        { key: "snare", label: isZh ? "小鼓" : "SNR", color: pal.lanes.snare, dimInPercOnly: true },
-        { key: "kick",  label: isZh ? "大鼓" : "KCK", color: pal.lanes.kick,  dimInPercOnly: true }
-      ];
-      var laneH = layout.scoreH / 4;
+      var laneDefs = fillLaneDefs(pal, isZh);
+      var laneH = layout.laneH;
 
-      /* Calm slim vertical playhead hairline synced to exact swung step time */
+      /* Crisp Step-Locked Vertical Playhead Scan Beam (ONLY visible while playing, 100% hidden at rest) */
       if (engine.isPlaying && state.step >= 0 && state.step < steps) {
-        var sinceStep = Math.max(0, nowMs - state.lastStepMs);
-        var subFrac = clamp(sinceStep / Math.max(30, state.curStepDurMs || state.stepDurMs), 0, 0.995);
-        var curStepX = layout.stepXs[state.step];
-        var nextStepX = (state.step + 1 < steps)
-          ? layout.stepXs[state.step + 1]
-          : (curStepX + layout.colW);
-        var phX = lerp(curStepX, nextStepX, subFrac);
-        ctx.strokeStyle = rgbaStr(pal.primary, 0.34);
-        ctx.lineWidth = 1.2 * dpr;
+        var phX = layout.stepXs[state.step];
+        var phTop = layout.scoreTop - 5 * dpr;
+        var phBot = layout.scoreBot + 5 * dpr;
+        var stepHitMax = 0;
+        for (var sh = 0; sh < LANE_COUNT; sh += 1) {
+          var shVal = cellStrike[sh * MAX_STEPS + state.step];
+          if (shVal > stepHitMax) stepHitMax = shVal;
+        }
+
+        /* Soft narrow vertical light column aligned cleanly on current step */
+        var colGlowW = Math.min(layout.colW * 0.88, 20 * dpr);
+        var colGlowAlpha = reducedMotion ? 0.055 : (0.065 + stepHitMax * 0.065);
+        var colGrad = ctx.createLinearGradient(phX - colGlowW * 0.5, 0, phX + colGlowW * 0.5, 0);
+        colGrad.addColorStop(0, rgbaStr(pal.primary, 0));
+        colGrad.addColorStop(0.5, rgbaStr(pal.primary, colGlowAlpha));
+        colGrad.addColorStop(1, rgbaStr(pal.primary, 0));
+        ctx.fillStyle = colGrad;
+        ctx.fillRect(phX - colGlowW * 0.5, layout.scoreTop - 2 * dpr, colGlowW, layout.scoreH + 4 * dpr);
+
+        /* Crisp 1.25 * dpr gradient laser scan line locked to current step */
+        ctx.strokeStyle = getFeelPlayheadGrad(ctx, pal, phTop, phBot);
+        ctx.lineWidth = 1.25 * dpr;
         ctx.beginPath();
-        ctx.moveTo(phX, layout.scoreTop - 3 * dpr);
-        ctx.lineTo(phX, layout.scoreBot + 3 * dpr);
+        ctx.moveTo(phX, phTop);
+        ctx.lineTo(phX, phBot);
         ctx.stroke();
+
+        /* Precision top cursor pip */
+        ctx.fillStyle = rgbaStr(pal.primary, 0.92);
+        ctx.beginPath();
+        ctx.moveTo(phX - 2.3 * dpr, layout.scoreTop - 6.2 * dpr);
+        ctx.lineTo(phX + 2.3 * dpr, layout.scoreTop - 6.2 * dpr);
+        ctx.lineTo(phX, layout.scoreTop - 2.6 * dpr);
+        ctx.closePath();
+        ctx.fill();
       }
+
+      /* Height- and column-adaptive velocity dot radii (poised across 152px SE through 360px iPad!) */
+      var laneScale = clamp((laneH / dpr - 17.5) / 26.5, 0, 1);
+      var maxCellR = Math.min(laneH * 0.27, layout.colW * 0.34);
+      var ghostBaseR = Math.min(maxCellR * 0.74, lerp(2.75, 4.2, laneScale) * dpr);
+      var medBaseR = Math.min(maxCellR * 0.85, lerp(3.45, 5.2, laneScale) * dpr);
+      var accBaseR = Math.min(maxCellR, lerp(4.35, 6.6, laneScale) * dpr);
+      var hitPopMax = lerp(1.35, 2.0, laneScale) * dpr;
+      var lblPx = Math.round(lerp(9.6, 11.4, layout.hNorm) * dpr);
+      var lblCenterX = (9.5 * dpr + (layout.padLeft - 4.0 * dpr)) * 0.5;
+      var pillH = clamp(laneH * 0.36, 6.0 * dpr, 11.5 * dpr);
+      var pillW = 2.1 * dpr;
 
       for (var li = 0; li < 4; li += 1) {
         var ld = laneDefs[li];
@@ -2304,22 +2575,31 @@
         var mutedLane = Boolean((engine.topperMode && ld.dimInPercOnly) || userMuted || (engine.breakMuted && engine.isPlaying));
         var voiceHit = mutedLane ? 0 : Math.max(padStrike[li], padPress[li]);
 
-        /* Hairline track guide */
-        ctx.strokeStyle = rgbaStr(pal.ink, mutedLane ? 0.03 : (0.055 + voiceHit * 0.06));
+        /* Crisp horizontal track guide wire */
+        ctx.strokeStyle = rgbaStr(pal.ink, mutedLane ? 0.035 : (0.085 + voiceHit * 0.08));
         ctx.lineWidth = 0.85 * dpr;
         ctx.beginPath();
         ctx.moveTo(layout.padLeft, ly);
         ctx.lineTo(w - layout.padRight, ly);
         ctx.stroke();
 
-        /* Compact left voice indicator (lights up cleanly right when that drum strikes!) */
-        ctx.font = "700 " + Math.round((isZh ? 8.5 : 8.5) * dpr) + "px " + (isZh ? FONT_SANS : FONT_MONO);
+        /* Left voice color indicator bar (hardware OLED lane legend) */
+        ctx.fillStyle = mutedLane
+          ? rgbaStr(pal.ink, 0.16)
+          : rgbaStr(ld.color, voiceHit > 0.06 ? clamp(0.75 + voiceHit * 0.25, 0, 1) : 0.64);
+        roundRectPath(ctx, 5.0 * dpr, ly - pillH * 0.5, pillW, pillH, pillW * 0.5);
+        ctx.fill();
+
+        /* High-clarity left voice label (idle ~0.76 alpha, full 1.0 brightness on strike) */
+        ctx.font = (isZh ? "600 " : "700 ") + lblPx + "px " + (isZh ? FONT_SANS : FONT_MONO);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = mutedLane
-          ? rgbaStr(pal.ink, 0.22)
-          : (voiceHit > 0.08 ? rgbaStr(ld.color, 0.62 + voiceHit * 0.38) : rgbaStr(pal.ink, 0.58));
-        ctx.fillText(ld.label, layout.padLeft * 0.5, ly);
+          ? rgbaStr(pal.ink, 0.24)
+          : (voiceHit > 0.06
+            ? rgbaStr(ld.color, clamp(0.80 + voiceHit * 0.20, 0, 1))
+            : rgbaStr(pal.ink, 0.76));
+        ctx.fillText(ld.label, lblCenterX, ly + 0.3 * dpr);
 
         /* Draw every actual drum hit dot along this voice lane */
         for (var si = 0; si < steps; si += 1) {
@@ -2347,23 +2627,27 @@
           var dotCol = (theme === "field808" && vel >= 0.85) ? getField808StepColor(spec, si) : ld.color;
           var isGhost = vel > 0.01 && vel <= 0.44;
           var isAccent = vel >= 0.85;
-          var baseDotR = isAccent ? 3.8 * dpr : (isGhost ? 2.5 * dpr : 3.1 * dpr);
-          var dotR = baseDotR + hit * 1.55 * dpr;
+          var baseDotR = isAccent ? accBaseR : (isGhost ? ghostBaseR : medBaseR);
+          var dotR = baseDotR + (reducedMotion ? 0 : hit * hitPopMax);
+          var muteA = mutedLane ? 0.22 : 1.0;
 
-          /* Tight localized strike glow strictly on THIS struck drum dot */
-          if (hit > 0.02) {
-            drawGlowAt(ctx, sx, ly, (9 + hit * 7) * dpr, dotCol, hit * 0.46);
+          /* Pre-baked subtle halo on Accent + tight localized strike glow on hit */
+          if (!mutedLane && (hit > 0.02 || isAccent)) {
+            var glowRad = (isAccent ? (dotR * 2.35) : (dotR * 2.15)) + hit * lerp(7.5, 11.5, laneScale) * dpr;
+            var glowA = (isAccent ? 0.14 : 0) + hit * 0.46;
+            drawGlowAt(ctx, sx, ly, glowRad, dotCol, clamp(glowA, 0, 0.60));
           }
 
           /* Crisp localized concentric strike ring strictly around THIS struck drum dot */
           if (ringP > 0 && ringP < 1 && !reducedMotion) {
             var re = 1 - Math.pow(1 - ringP, 2.4);
-            var maxExpand = activeKit === "tape" ? 6.0 * dpr
-              : (activeKit === "zen" ? 13.0 * dpr : (isAccent ? 11.0 * dpr : 8.5 * dpr));
+            var ringScale = lerp(1.0, 1.38, laneScale);
+            var maxExpand = (activeKit === "tape" ? 6.0
+              : (activeKit === "zen" ? 13.0 : (isAccent ? 11.5 : 8.5))) * ringScale * dpr;
             var rr = dotR + maxExpand * re;
-            var rAlpha = (1 - ringP) * (0.34 + hit * 0.56);
+            var rAlpha = (1 - ringP) * (0.36 + hit * 0.56);
             ctx.strokeStyle = rgbaStr(dotCol, rAlpha);
-            ctx.lineWidth = (isAccent ? 1.4 : 1.1) * (1 - ringP * 0.4) * dpr;
+            ctx.lineWidth = (isAccent ? 1.45 : 1.15) * (1 - ringP * 0.4) * dpr;
             if (activeKit === "808") {
               var sq = rr * 1.9;
               roundRectPath(ctx, sx - sq * 0.5, ly - sq * 0.5, sq, sq, 2.4 * dpr);
@@ -2378,42 +2662,83 @@
           /* Beat-1 Crash localized bronze overtone ring strictly on top-left cymbal hit dot */
           if (li === 0 && si === 0 && crashDotRing > 0 && crashDotRing < 1 && !reducedMotion) {
             var ce = 1 - Math.pow(1 - crashDotRing, 2.2);
-            ctx.strokeStyle = rgbaStr(pal.brass, (1 - crashDotRing) * 0.72);
+            ctx.strokeStyle = rgbaStr(pal.brass, (1 - crashDotRing) * 0.74);
             ctx.lineWidth = 1.25 * dpr;
             ctx.beginPath();
-            ctx.arc(sx, ly, (4 + ce * 14) * dpr, 0, Math.PI * 2);
+            ctx.arc(sx, ly, dotR + ce * lerp(13, 19, laneScale) * dpr, 0, Math.PI * 2);
             ctx.stroke();
           }
 
-          /* The drum dot itself */
-          var muteA = mutedLane ? 0.20 : 1.0;
+          /* 3-Tier Velocity Rendering: Ghost (hollow ring) | Medium (saturated solid) | Accent (larger + bright core) */
           if (isGhost) {
-            ctx.fillStyle = rgbaStr(dotCol, (0.12 + hit * 0.36) * muteA);
-            ctx.beginPath();
-            ctx.arc(sx, ly, dotR, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = rgbaStr(dotCol, (0.56 + hit * 0.44) * muteA);
-            ctx.lineWidth = 1.2 * dpr;
-            ctx.stroke();
+            var gStrokeW = (lerp(1.25, 1.6, laneScale) + hit * 0.4) * dpr;
+            if (activeKit === "808") {
+              var gSz = dotR * 1.82;
+              var gRad = Math.min(2.4 * dpr, gSz * 0.28);
+              ctx.fillStyle = rgbaStr(pal.bg, 0.88);
+              roundRectPath(ctx, sx - gSz * 0.5, ly - gSz * 0.5, gSz, gSz, gRad);
+              ctx.fill();
+              if (hit > 0.02) {
+                ctx.fillStyle = rgbaStr(dotCol, hit * 0.40 * muteA);
+                roundRectPath(ctx, sx - gSz * 0.5, ly - gSz * 0.5, gSz, gSz, gRad);
+                ctx.fill();
+              }
+              ctx.strokeStyle = rgbaStr(dotCol, (0.76 + hit * 0.24) * muteA);
+              ctx.lineWidth = gStrokeW;
+              roundRectPath(ctx, sx - gSz * 0.5, ly - gSz * 0.5, gSz, gSz, gRad);
+              ctx.stroke();
+            } else {
+              /* Mask out horizontal hairline inside hollow ghost ring for razor-crisp OLED legibility */
+              ctx.fillStyle = rgbaStr(pal.bg, 0.88);
+              ctx.beginPath();
+              ctx.arc(sx, ly, dotR, 0, Math.PI * 2);
+              ctx.fill();
+              if (hit > 0.02) {
+                ctx.fillStyle = rgbaStr(dotCol, hit * 0.42 * muteA);
+                ctx.beginPath();
+                ctx.arc(sx, ly, dotR, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.strokeStyle = rgbaStr(dotCol, (0.76 + hit * 0.24) * muteA);
+              ctx.lineWidth = gStrokeW;
+              ctx.beginPath();
+              ctx.arc(sx, ly, dotR, 0, Math.PI * 2);
+              ctx.stroke();
+            }
           } else if (activeKit === "808") {
-            var dSz = dotR * 1.85;
-            ctx.fillStyle = rgbaStr(dotCol, ((isAccent ? 0.84 : 0.58) + hit * 0.42) * muteA);
-            roundRectPath(ctx, sx - dSz * 0.5, ly - dSz * 0.5, dSz, dSz, 2 * dpr);
+            var dSz = dotR * 1.86;
+            var dRad = Math.min(2.6 * dpr, dSz * 0.28);
+            var fillAlpha808 = clamp((isAccent ? 0.94 : 0.80) + hit * 0.20, 0, 1) * muteA;
+            ctx.fillStyle = rgbaStr(dotCol, fillAlpha808);
+            roundRectPath(ctx, sx - dSz * 0.5, ly - dSz * 0.5, dSz, dSz, dRad);
             ctx.fill();
-            if (hit > 0.14) {
-              ctx.fillStyle = "rgba(255, 255, 255, " + (hit * 0.48).toFixed(3) + ")";
-              roundRectPath(ctx, sx - dSz * 0.5, ly - dSz * 0.5, dSz, dSz, 2 * dpr);
+            if (isAccent) {
+              var cSz = dSz * (0.42 + hit * 0.14);
+              ctx.fillStyle = "rgba(255, 255, 255, " + ((0.76 + hit * 0.24) * muteA).toFixed(3) + ")";
+              roundRectPath(ctx, sx - cSz * 0.5, ly - cSz * 0.5, cSz, cSz, Math.max(1 * dpr, cSz * 0.25));
+              ctx.fill();
+            } else if (hit > 0.14) {
+              ctx.fillStyle = "rgba(255, 255, 255, " + (hit * 0.50 * muteA).toFixed(3) + ")";
+              roundRectPath(ctx, sx - dSz * 0.5, ly - dSz * 0.5, dSz, dSz, dRad);
               ctx.fill();
             }
           } else {
-            ctx.fillStyle = rgbaStr(dotCol, ((isAccent ? 0.84 : 0.58) + hit * 0.42) * muteA);
+            var fillAlpha = clamp((isAccent ? 0.94 : 0.80) + hit * 0.20, 0, 1) * muteA;
+            ctx.fillStyle = rgbaStr(dotCol, fillAlpha);
             ctx.beginPath();
             ctx.arc(sx, ly, dotR, 0, Math.PI * 2);
             ctx.fill();
-            if (hit > 0.14) {
-              ctx.fillStyle = "rgba(255, 255, 255, " + (hit * 0.52).toFixed(3) + ")";
+            if (isAccent) {
+              /* Luminous micro-center core makes Accent unmistakably distinct from Medium even at rest */
+              var coreR = dotR * (0.36 + hit * 0.16);
+              ctx.fillStyle = "rgba(255, 255, 255, " + ((0.78 + hit * 0.22) * muteA).toFixed(3) + ")";
               ctx.beginPath();
-              ctx.arc(sx, ly, dotR * 0.55, 0, Math.PI * 2);
+              ctx.arc(sx, ly, coreR, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (hit > 0.14) {
+              ctx.fillStyle = "rgba(255, 255, 255, " + (hit * 0.54 * muteA).toFixed(3) + ")";
+              ctx.beginPath();
+              ctx.arc(sx, ly, dotR * 0.54, 0, Math.PI * 2);
               ctx.fill();
             }
           }
@@ -2423,35 +2748,39 @@
       /* Direct user Tap-Tempo touch ripples ONLY (never playback clutter!) */
       drawRipples(ctx, w, h, dpr, 0, 0, w, h);
 
-      /* Live Sync 4px inline Phase Micro-Scope (only shown during active Live Sync) */
+      /* Live Sync 4px inline Phase Micro-Scope (centered cleanly between beat stations & score) */
       if (isLiveFollowing() && engine.isPlaying) {
-        drawLiveSyncMicroScope(ctx, layout.padLeft + layout.innerW * 0.5, layout.beatY + layout.baseR + 6 * dpr, layout.innerW, dpr, pal);
+        var beatBotY = layout.beatY + layout.baseR * 1.08;
+        var scopeY = beatBotY + (layout.scoreTop - beatBotY) * 0.5;
+        drawLiveSyncMicroScope(ctx, layout.padLeft + layout.innerW * 0.5, scopeY, layout.innerW, dpr, pal);
       }
 
-      /* Idle Tap Tempo invitation OR active 4-tap progress pips (● ● ○ ○) */
+      /* Idle Tap Tempo invitation OR active 4-tap progress pips (● ● ○ ○) with airy margin above bottom band */
       var tapAge = Math.max(0, nowMs - localTapLastMs);
       var tapActive = !engine.isPlaying && localTapTimes.length > 0 && tapAge < 2200;
-      var promptY = h - 14.5 * dpr;
+      var promptY = layout.promptY;
       if (tapActive) {
         var count = Math.min(4, localTapTimes.length);
-        var pipGap = 11 * dpr;
+        var pipGap = lerp(11, 13.5, layout.hNorm) * dpr;
+        var pipR = lerp(3.0, 3.6, layout.hNorm) * dpr;
         var pStartX = w * 0.5 - 1.5 * pipGap;
         for (var tp = 0; tp < 4; tp += 1) {
           var lit = tp < count;
           ctx.beginPath();
-          ctx.arc(pStartX + tp * pipGap, promptY, 3.0 * dpr, 0, Math.PI * 2);
+          ctx.arc(pStartX + tp * pipGap, promptY, pipR, 0, Math.PI * 2);
           if (lit) {
             ctx.fillStyle = rgbaStr(pal.primary, 0.95);
             ctx.fill();
           } else {
-            ctx.strokeStyle = rgbaStr(pal.ink, 0.54);
-            ctx.lineWidth = 1.15 * dpr;
+            ctx.strokeStyle = rgbaStr(pal.ink, 0.58);
+            ctx.lineWidth = 1.2 * dpr;
             ctx.stroke();
           }
         }
       } else if (!engine.isPlaying) {
-        /* P1-9: WCAG AA (>= 8:1 contrast across all 5 dark recessed themes) */
-        ctx.font = "600 " + Math.round(10 * dpr) + "px " + FONT_SANS;
+        /* WCAG AA (>= 8:1 contrast across all 5 dark recessed themes) */
+        var hintPx = Math.round(lerp(9.8, 11.2, layout.hNorm) * dpr);
+        ctx.font = "600 " + hintPx + "px " + FONT_SANS;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = rgbaStr(pal.ink, 0.72);
@@ -2554,19 +2883,20 @@
       drawKitSurfaceTexture(ctx, kit, w, h, dpr, pal);
       if (theme === "terracotta") drawTerracottaFilament(ctx, w, h, dpr);
 
-      var geom = getGridGeometry(cssW, cssH, theme);
+      var geom = computeGridGeometry(gridGeomBuf, cssW, cssH, theme);
       var padLeft = geom.padLeft * dpr;
       var topY = geom.topY * dpr;
       var botY = geom.botY * dpr;
       var innerW = geom.innerW * dpr;
       var innerH = geom.innerH * dpr;
-      var steps = spec.steps;
+      var steps = Math.max(1, Math.min(MAX_STEPS, spec.steps || 16));
       var colW = innerW / steps;
       var laneH = innerH / 4;
 
-      /* Top 3px precision meter grouping strip */
-      var stripY = 2.5 * dpr;
-      var stripH = 3 * dpr;
+      /* Top precision meter grouping strip anchored right above the centered Grid deck */
+      var stripH = lerp(3.0, 3.8, geom.hNorm) * dpr;
+      var stripY = Math.max(2.5 * dpr, topY - (geom.headerH - 2.5) * dpr);
+      var rulerY = stripY + stripH + (topY - (stripY + stripH)) * 0.52;
       var hlAlpha = getMeterHighlightStrength(nowMs);
       if (theme === "field808") {
         drawField808Bar(ctx, spec, padLeft, innerW, stripY, stripH, dpr, nowMs, false);
@@ -2578,8 +2908,8 @@
           var gw = gLen * colW - 2 * dpr;
           var isFirst = sg === 0;
           ctx.fillStyle = isFirst
-            ? rgbaStr(pal.primary, 0.78)
-            : rgbaStr(pal.ink, (sg % 2 === 0 ? 0.24 : 0.14) + hlAlpha * 0.45);
+            ? rgbaStr(pal.primary, 0.82)
+            : rgbaStr(pal.ink, (sg % 2 === 0 ? 0.26 : 0.15) + hlAlpha * 0.45);
           roundRectPath(ctx, gx1, stripY, Math.max(2 * dpr, gw), stripH, 1.2 * dpr);
           ctx.fill();
           accStep += gLen;
@@ -2590,24 +2920,25 @@
         }
       }
 
-      /* Compact monospace beat ruler numbers (1  2  3  4 ...) right under top 3px bar */
+      /* Crisp monospace beat ruler numbers (1  2  3  4 ...) right under top meter bar */
       ctx.save();
-      ctx.font = "600 " + Math.round(9 * dpr) + "px " + FONT_MONO;
+      ctx.font = "600 " + Math.round(lerp(9.2, 11.4, geom.hNorm) * dpr) + "px " + FONT_MONO;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       for (var bIdx = 0; bIdx < spec.bpb; bIdx += 1) {
         var stepOfBeat = Math.min(steps - 1, bIdx * spec.spb);
         var beatCx = padLeft + (stepOfBeat + 0.5) * colW;
         var isCurBeat = engine.isPlaying && state.step >= 0 && Math.floor(state.step / spec.spb) === bIdx;
+        var isLeaderBeat = spec.leaders.indexOf(bIdx) >= 0;
         ctx.fillStyle = isCurBeat
-          ? rgbaStr(pal.primary, 0.98)
-          : (bIdx === 0 ? rgbaStr(pal.brass, 0.88) : rgbaStr(pal.ink, 0.44));
-        ctx.fillText(String(bIdx + 1), beatCx, 12.2 * dpr);
+          ? rgbaStr(pal.primary, 1.0)
+          : (bIdx === 0 ? rgbaStr(pal.brass, 0.95) : (isLeaderBeat ? rgbaStr(pal.brass, 0.74) : rgbaStr(pal.ink, 0.68)));
+        ctx.fillText(String(bIdx + 1), beatCx, rulerY);
       }
       ctx.restore();
 
       /* Live Sync micro-scope on top ruler when active */
-      drawLiveSyncMicroScope(ctx, padLeft + innerW * 0.5, 12.2 * dpr, innerW, dpr, pal);
+      drawLiveSyncMicroScope(ctx, padLeft + innerW * 0.5, rulerY, innerW, dpr, pal);
 
       /* 4% Alternating Beat-Bank Luminance Compartments + Odd-Meter Structural Dividers */
       var bankStart = 0;
@@ -2616,7 +2947,7 @@
         var bx0 = padLeft + bankStart * colW;
         var bw = bCount * colW;
         if (bi % 2 === 0) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.038)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.036)";
           ctx.fillRect(bx0, topY, bw, innerH);
         } else {
           ctx.fillStyle = "rgba(0, 0, 0, 0.10)";
@@ -2625,6 +2956,16 @@
         bankStart += bCount;
       }
 
+      /* Subtle OLED deck top/bottom framing hairlines */
+      ctx.strokeStyle = rgbaStr(pal.ink, 0.08);
+      ctx.lineWidth = 0.85 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, topY);
+      ctx.lineTo(padLeft + innerW, topY);
+      ctx.moveTo(padLeft, botY);
+      ctx.lineTo(padLeft + innerW, botY);
+      ctx.stroke();
+
       /* Crisp beat hairlines & odd-meter 2px group split dividers */
       for (var ds = 1; ds < steps; ds += 1) {
         var isSplitLine = spec.splitAfterStep.indexOf(ds - 1) >= 0;
@@ -2632,9 +2973,9 @@
         if (!isSplitLine && !isBeatLine) continue;
         var lx = padLeft + ds * colW;
         ctx.strokeStyle = isSplitLine
-          ? rgbaStr(pal.brass, 0.34 + hlAlpha * 0.52)
-          : "rgba(255, 255, 255, 0.065)";
-        ctx.lineWidth = (isSplitLine ? 1.6 : 0.9) * dpr;
+          ? rgbaStr(pal.brass, 0.38 + hlAlpha * 0.50)
+          : "rgba(255, 255, 255, 0.09)";
+        ctx.lineWidth = (isSplitLine ? 1.6 : 0.95) * dpr;
         ctx.beginPath();
         ctx.moveTo(lx, topY);
         ctx.lineTo(lx, botY);
@@ -2644,20 +2985,16 @@
       var secKey = state.fillActive ? "fill" : (engine.section === "chorus" ? "chorus" : "verse");
       var bank = g ? g[secKey] : null;
       var isZhGrid = getLang() !== "en";
-      var laneDefs = [
-        { key: "hat",   label: isZhGrid ? "踏鈸" : "HAT", color: engine.topperMode ? [78, 227, 173] : pal.lanes.hat,   dimInPercOnly: false },
-        { key: "rim",   label: isZhGrid ? "鼓框" : "RIM", color: engine.topperMode ? [122, 224, 186] : pal.lanes.rim,  dimInPercOnly: false },
-        { key: "snare", label: isZhGrid ? "小鼓" : "SNR", color: pal.lanes.snare, dimInPercOnly: true },
-        { key: "kick",  label: isZhGrid ? "大鼓" : "KCK", color: pal.lanes.kick,  dimInPercOnly: true }
-      ];
+      var laneDefs = fillLaneDefs(pal, isZhGrid);
 
-      /* Tight narrow-screen slot margins when 5/4 (20 steps) runs on 360px phone */
+      /* Adaptive keycap spacing: crisp on 20-step narrow phones, generously sculpted on tablets */
       var isNarrow = colW < 17 * dpr;
-      var gapX = isNarrow ? 1.6 * dpr : Math.min(3.2 * dpr, colW * 0.14);
-      var gapY = Math.min(4.2 * dpr, laneH * 0.15);
+      var gapX = isNarrow ? 1.6 * dpr : Math.min(lerp(3.2, 4.4, geom.wNorm) * dpr, colW * 0.14);
+      var gapY = Math.min(lerp(4.2, 6.0, geom.hNorm) * dpr, laneH * 0.15);
       var slotW = Math.max(4 * dpr, colW - gapX * 2);
       var slotH = Math.max(12 * dpr, laneH - gapY * 2);
-      var slotR = isNarrow ? 2.4 * dpr : Math.min(4.2 * dpr, slotW * 0.24);
+      var slotR = isNarrow ? 2.4 * dpr : Math.min(lerp(4.2, 5.8, geom.wNorm) * dpr, slotW * 0.24, slotH * 0.24);
+      var restDotR = lerp(1.3, 1.75, geom.hNorm) * dpr;
 
       for (var li = 0; li < 4; li += 1) {
         var ld = laneDefs[li];
@@ -2668,57 +3005,58 @@
 
         /* ---- Left Tactile 3D Drum Pad Button (Reacts directly on every real drum hit!) ---- */
         var activePad = mutedLane ? 0 : Math.max(padPress[li], padStrike[li]);
-        var pSink = activePad * 1.0 * dpr;
+        var pSink = reducedMotion ? 0 : (activePad * 1.0 * dpr);
         var pX = 3.5 * dpr;
-        var pY = laneTop + 2.2 * dpr + pSink;
+        var pY = laneTop + Math.min(3.0 * dpr, laneH * 0.065) + pSink;
         var pW = padLeft - 8.5 * dpr;
-        var pH = laneH - 4.4 * dpr;
-        var pR = Math.min(5.5 * dpr, pH * 0.24);
+        var pH = laneH - Math.min(6.0 * dpr, laneH * 0.13);
+        var pR = Math.min(6.0 * dpr, pH * 0.22);
 
         /* Recessed chassis shadow under pad */
-        ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+        ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
         roundRectPath(ctx, pX, pY + 1.2 * dpr, pW, pH, pR);
         ctx.fill();
 
         /* Tactile keycap body */
         ctx.fillStyle = mutedLane
           ? "rgba(255, 255, 255, 0.03)"
-          : (activePad > 0.04 ? rgbaStr(ld.color, 0.08 + activePad * 0.24) : "rgba(255, 255, 255, 0.075)");
+          : (activePad > 0.04 ? rgbaStr(ld.color, 0.10 + activePad * 0.26) : "rgba(255, 255, 255, 0.075)");
         roundRectPath(ctx, pX, pY, pW, pH, pR);
         ctx.fill();
 
         /* Crisp border illuminates right on THAT voice's drum strike */
         ctx.strokeStyle = activePad > 0.04
-          ? rgbaStr(ld.color, 0.30 + activePad * 0.65)
-          : (mutedLane ? "rgba(255, 255, 255, 0.05)" : "rgba(255, 255, 255, 0.13)");
+          ? rgbaStr(ld.color, 0.34 + activePad * 0.64)
+          : (mutedLane ? "rgba(255, 255, 255, 0.05)" : "rgba(255, 255, 255, 0.15)");
         ctx.lineWidth = (activePad > 0.15 ? 1.25 : 1.0) * dpr;
         ctx.stroke();
 
         /* Mini status LED in top-right corner of pad */
         ctx.fillStyle = mutedLane
           ? "rgba(255, 255, 255, 0.10)"
-          : rgbaStr(ld.color, activePad > 0.08 ? (0.45 + activePad * 0.55) : 0.28);
+          : rgbaStr(ld.color, activePad > 0.08 ? clamp(0.55 + activePad * 0.45, 0, 1) : 0.42);
         ctx.beginPath();
-        ctx.arc(pX + pW - 4.2 * dpr, pY + 4.2 * dpr, (activePad > 0.18 ? 1.85 : 1.45) * dpr, 0, Math.PI * 2);
+        ctx.arc(pX + pW - 4.4 * dpr, pY + 4.4 * dpr, (activePad > 0.18 ? 1.9 : 1.5) * dpr, 0, Math.PI * 2);
         ctx.fill();
 
-        /* Compact drum icon + canonical label */
-        var iconScale = clamp(laneH / (34 * dpr), 0.62, 0.88) * dpr;
+        /* Height-adaptive drum icon + crisp canonical label */
+        var iconScale = clamp(laneH / (34 * dpr), 0.62, 1.16) * dpr;
         var icoCol = mutedLane
           ? "rgba(242, 240, 236, 0.22)"
-          : (activePad > 0.18 ? rgbaStr(ld.color, 0.96) : rgbaStr(pal.ink, 0.82));
+          : (activePad > 0.16 ? rgbaStr(ld.color, 1.0) : rgbaStr(pal.ink, 0.86));
         var gridLblFont = isZhGrid ? FONT_SANS : FONT_MONO;
+        var padLblPx = Math.round(clamp(laneH * 0.22, 8.6 * dpr, 11.2 * dpr));
         if (laneH >= 28 * dpr) {
           drawLaneIcon(ctx, ld.key, pX + pW * 0.46, pY + pH * 0.36, iconScale, icoCol, icoCol);
-          ctx.font = "600 " + Math.round(clamp(8.5 * dpr, 7.5 * dpr, 9.2 * dpr)) + "px " + gridLblFont;
+          ctx.font = (isZhGrid ? "600 " : "700 ") + padLblPx + "px " + gridLblFont;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = mutedLane
             ? "rgba(242, 240, 236, 0.22)"
-            : (activePad > 0.18 ? rgbaStr(pal.ink, 0.96) : rgbaStr(pal.ink, 0.74));
+            : (activePad > 0.16 ? rgbaStr(pal.ink, 1.0) : rgbaStr(pal.ink, 0.82));
           ctx.fillText(ld.label, pX + pW * 0.48, pY + pH * 0.76);
         } else {
-          ctx.font = "700 " + Math.round(8.5 * dpr) + "px " + gridLblFont;
+          ctx.font = "700 " + Math.round(8.8 * dpr) + "px " + gridLblFont;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = icoCol;
@@ -2750,12 +3088,12 @@
           var ringP = mutedLane ? 0 : cellRingAge[hitIdx];
 
           /* Recessed empty key-well housing */
-          ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+          ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
           roundRectPath(ctx, sx, sy, slotW, slotH, slotR);
           ctx.fill();
 
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
-          ctx.lineWidth = 0.8 * dpr;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.065)";
+          ctx.lineWidth = 0.85 * dpr;
           ctx.stroke();
 
           var capRgb = (theme === "field808" && vel >= 0.85)
@@ -2764,43 +3102,44 @@
 
           /* LEVEL 0: REST (vel <= 0.01) — Completely quiet empty well + tiny dimple dot */
           if (vel <= 0.01) {
-            ctx.fillStyle = mutedLane ? "rgba(255, 255, 255, 0.04)" : "rgba(255, 255, 255, 0.14)";
+            ctx.fillStyle = mutedLane ? "rgba(255, 255, 255, 0.04)" : "rgba(255, 255, 255, 0.16)";
             ctx.beginPath();
-            ctx.arc(cx, ly, 1.3 * dpr, 0, Math.PI * 2);
+            ctx.arc(cx, ly, restDotR, 0, Math.PI * 2);
             ctx.fill();
             continue;
           }
 
           var muteScale = mutedLane ? 0.24 : 1.0;
-          var swell = 1 + hit * 0.055;
+          var swell = reducedMotion ? 1.0 : (1 + hit * 0.055);
 
           /* LEVEL 1: GHOST (0.01 < vel <= 0.44) — HOLLOW thin-frame outline keycap (88% height) */
           if (vel <= 0.44) {
-            var gH = Math.min(slotH, slotH * 0.88 * (1 + hit * 0.04));
-            var gW = Math.min(colW - 1 * dpr, slotW * 0.94 * (1 + hit * 0.04));
+            var gScale = reducedMotion ? 1.0 : (1 + hit * 0.04);
+            var gH = Math.min(slotH, slotH * 0.88 * gScale);
+            var gW = Math.min(colW - 1 * dpr, slotW * 0.94 * gScale);
             var gx = cx - gW * 0.5;
             var gy = sy + (slotH - gH) * 0.5;
             var gr = Math.max(2 * dpr, slotR - 0.5 * dpr);
 
             if (hit > 0.03) {
-              drawGlowAt(ctx, cx, ly, Math.max(gW, gH) * 0.80, capRgb, hit * 0.32);
+              drawGlowAt(ctx, cx, ly, Math.max(gW, gH) * 0.80, capRgb, hit * 0.34);
             }
             ctx.fillStyle = rgbaStr(capRgb, (0.10 + hit * 0.32) * muteScale);
             roundRectPath(ctx, gx, gy, gW, gH, gr);
             ctx.fill();
 
-            ctx.strokeStyle = rgbaStr(capRgb, (0.72 + hit * 0.28) * muteScale);
+            ctx.strokeStyle = rgbaStr(capRgb, (0.76 + hit * 0.24) * muteScale);
             ctx.lineWidth = (1.35 + hit * 0.45) * dpr;
             ctx.stroke();
 
-            ctx.fillStyle = hit > 0.25 ? "rgba(255, 255, 255, 0.92)" : rgbaStr(capRgb, 0.55 * muteScale);
+            ctx.fillStyle = hit > 0.25 ? "rgba(255, 255, 255, 0.94)" : rgbaStr(capRgb, 0.62 * muteScale);
             ctx.beginPath();
-            ctx.arc(cx, ly, (1.35 + hit * 0.55) * dpr, 0, Math.PI * 2);
+            ctx.arc(cx, ly, (lerp(1.4, 1.9, geom.hNorm) + hit * 0.55) * dpr, 0, Math.PI * 2);
             ctx.fill();
 
             if (ringP > 0 && ringP < 1 && !reducedMotion) {
               var ge = (1 - Math.pow(1 - ringP, 2.4)) * 2.8 * dpr;
-              ctx.strokeStyle = rgbaStr(capRgb, (1 - ringP) * 0.65);
+              ctx.strokeStyle = rgbaStr(capRgb, (1 - ringP) * 0.68);
               ctx.lineWidth = 1.1 * dpr;
               roundRectPath(ctx, gx - ge, gy - ge, gW + ge * 2, gH + ge * 2, gr + ge * 0.4);
               ctx.stroke();
@@ -2819,7 +3158,7 @@
               drawGlowAt(ctx, cx, ny + nH * 0.5, Math.max(nW, nH) * 0.86, capRgb, hit * 0.40);
             }
 
-            ctx.fillStyle = rgbaStr(capRgb, (0.68 + hit * 0.32) * muteScale);
+            ctx.fillStyle = rgbaStr(capRgb, clamp(0.74 + hit * 0.26, 0, 1) * muteScale);
             roundRectPath(ctx, nx, ny, nW, nH, slotR);
             ctx.fill();
 
@@ -2830,8 +3169,8 @@
               ctx.fill();
             }
 
-            ctx.strokeStyle = rgbaStr(capRgb, (0.34 + hit * 0.64) * muteScale);
-            ctx.lineWidth = (0.9 + hit * 0.4) * dpr;
+            ctx.strokeStyle = rgbaStr(capRgb, clamp(0.38 + hit * 0.62, 0, 1) * muteScale);
+            ctx.lineWidth = (0.95 + hit * 0.4) * dpr;
             ctx.stroke();
 
             /* Tight localized strike outline hugging THIS exact struck keycap */
@@ -2846,8 +3185,8 @@
           }
 
           /* LEVEL 3: ACCENT (vel >= 0.85) — 96% FULL-HEIGHT BRIGHT KEYCAP + PURE WHITE TOP LED CROWN BAR! */
-          var aW = Math.min(colW - 0.8 * dpr, slotW * (1 + hit * 0.065));
-          var aH = Math.min(slotH + 1 * dpr, Math.max(10 * dpr, slotH * 0.96 * (1 + hit * 0.04)));
+          var aW = Math.min(colW - 0.8 * dpr, slotW * (reducedMotion ? 1.0 : (1 + hit * 0.065)));
+          var aH = Math.min(slotH + 1 * dpr, Math.max(10 * dpr, slotH * 0.96 * (reducedMotion ? 1.0 : (1 + hit * 0.04))));
           var ax = cx - aW * 0.5;
           var ay = sy + slotH - aH;
 
@@ -2855,7 +3194,7 @@
             drawGlowAt(ctx, cx, ay + aH * 0.5, Math.max(aW, aH) * 0.95, capRgb, 0.14 + hit * 0.44);
           }
 
-          ctx.fillStyle = rgbaStr(capRgb, (0.92 + hit * 0.08) * muteScale);
+          ctx.fillStyle = rgbaStr(capRgb, clamp(0.94 + hit * 0.06, 0, 1) * muteScale);
           roundRectPath(ctx, ax, ay, aW, aH, slotR);
           ctx.fill();
 
@@ -2868,9 +3207,9 @@
           /* Independent pure-white (#FFFFFF) top LED crown bar (strictly Accent-only!) */
           var pipInset = Math.max(1.4 * dpr, aW * 0.14);
           var pipW = Math.max(2.5 * dpr, aW - pipInset * 2);
-          var pipH = Math.max(2.0 * dpr, Math.min(2.8 * dpr, aH * 0.14));
+          var pipH = clamp(aH * 0.11, 2.0 * dpr, 3.4 * dpr);
           ctx.fillStyle = mutedLane ? "rgba(255, 255, 255, 0.24)" : "#FFFFFF";
-          roundRectPath(ctx, ax + pipInset, ay + 1.8 * dpr, pipW, pipH, pipH * 0.5);
+          roundRectPath(ctx, ax + pipInset, ay + Math.max(1.8 * dpr, aH * 0.06), pipW, pipH, pipH * 0.5);
           ctx.fill();
 
           /* Tight localized strike outline hugging THIS exact struck accent keycap */
@@ -2889,21 +3228,26 @@
         }
       }
 
-      /* Clean Vertical Playhead Hairline synced to exact swung step time */
-      if (engine.isPlaying && state.step >= 0) {
-        var sinceStep = Math.max(0, nowMs - state.lastStepMs);
-        var subFrac = clamp(sinceStep / Math.max(30, state.curStepDurMs || state.stepDurMs), 0, 0.995);
-        var playheadFrac = ((state.step + subFrac) % steps) / steps;
-        var px = padLeft + playheadFrac * innerW;
+      /* Clean Vertical Playhead Hairline synced to exact swung step time (step-locked under reducedMotion) */
+      if (engine.isPlaying && state.step >= 0 && state.step < steps) {
+        var px;
+        if (reducedMotion) {
+          px = padLeft + (state.step + 0.5) * colW;
+        } else {
+          var sinceStep = Math.max(0, nowMs - state.lastStepMs);
+          var subFrac = clamp(sinceStep / Math.max(30, state.curStepDurMs || state.stepDurMs), 0, 0.995);
+          var playheadFrac = ((state.step + subFrac) % steps) / steps;
+          px = padLeft + playheadFrac * innerW;
 
-        var trailW = 10 * dpr;
-        var beamLeft = Math.max(padLeft, px - trailW);
-        var beamGrad = ctx.createLinearGradient(px - trailW, 0, px + 2 * dpr, 0);
-        beamGrad.addColorStop(0, rgbaStr(pal.primary, 0));
-        beamGrad.addColorStop(0.85, rgbaStr(pal.primary, 0.10));
-        beamGrad.addColorStop(1, rgbaStr(pal.primary, 0.02));
-        ctx.fillStyle = beamGrad;
-        ctx.fillRect(beamLeft, topY - 2 * dpr, Math.max(0, px + 2 * dpr - beamLeft), innerH + 4 * dpr);
+          var trailW = 10 * dpr;
+          var beamLeft = Math.max(padLeft, px - trailW);
+          var beamGrad = ctx.createLinearGradient(px - trailW, 0, px + 2 * dpr, 0);
+          beamGrad.addColorStop(0, rgbaStr(pal.primary, 0));
+          beamGrad.addColorStop(0.85, rgbaStr(pal.primary, 0.10));
+          beamGrad.addColorStop(1, rgbaStr(pal.primary, 0.02));
+          ctx.fillStyle = beamGrad;
+          ctx.fillRect(beamLeft, topY - 2 * dpr, Math.max(0, px + 2 * dpr - beamLeft), innerH + 4 * dpr);
+        }
 
         ctx.strokeStyle = rgbaStr(pal.primary, 0.88);
         ctx.lineWidth = (theme === "field808" ? 1.7 : 1.4) * dpr;
@@ -3088,7 +3432,7 @@
             if (stageViewMode === "grid") {
               drawGridStage(ctx, w, h, dim.cssW, dim.cssH, dpr, nowMs, dtSec, theme, pal, kit, g, spec);
             } else {
-              drawFeelStage(ctx, w, h, dim.cssH, dpr, nowMs, dtSec, theme, pal, kit, g, spec);
+              drawFeelStage(ctx, w, h, dim.cssW, dim.cssH, dpr, nowMs, dtSec, theme, pal, kit, g, spec);
             }
           }
         }
@@ -3122,9 +3466,19 @@
     /* ------------------------------------------------------------------------
      * Interactive Pointer Handling (Feel Tap-Tempo + Pixel-Exact Grid Editing)
      * ------------------------------------------------------------------------ */
+    var stageResizeObserver = null;
     function bindCanvasInteraction() {
       var stageCanvas = document.getElementById("wave-canvas");
       if (!stageCanvas) return;
+
+      /* Keep HiDPI buffer crisp immediately whenever flex stage height changes (still 0% CPU at rest) */
+      if (typeof ResizeObserver === "function" && !stageResizeObserver) {
+        stageResizeObserver = new ResizeObserver(function () {
+          ensureLoop();
+        });
+        stageResizeObserver.observe(stageCanvas);
+      }
+
       stageCanvas.addEventListener("pointerdown", function (ev) {
         if (isListening()) return;
         var rect = stageCanvas.getBoundingClientRect();
@@ -3155,15 +3509,19 @@
           return;
         }
 
-        /* Grid Mode: exact shared geometry matching drawGridStage() */
-        var geom = getGridGeometry(cssW, cssH, theme);
-        var ny = clamp((yCss - geom.topY) / geom.innerH, 0, 0.9999);
-        var laneIdx = clamp(Math.floor(ny * 4), 0, 3);
+        /* Grid Mode: exact shared geometry matching drawGridStage() 100% pixel-for-pixel */
+        var grooves = getGrooves();
+        var g = getSelectedGroove() || (grooves && grooves[0]) || null;
+        var steps = (g && g.steps) ? g.steps : 16;
+        var hitRes = hitTestGrid(xCss, yCss, cssW, cssH, theme, steps);
+        if (!hitRes) return;
+
+        var laneIdx = hitRes.laneIdx;
         var laneKeys = ["hat", "rim", "snare", "kick"];
         var bestKey = laneKeys[laneIdx];
 
         /* Left tactile preview pad hit (strictly animates THAT pad!) */
-        if (xCss < geom.padLeft) {
+        if (hitRes.kind === "pad") {
           padPress[laneIdx] = 1.0;
           if (engine && typeof engine.previewVoice === "function") {
             engine.previewVoice(bestKey).catch(function () {});
@@ -3172,11 +3530,7 @@
           return;
         }
 
-        var grooves = getGrooves();
-        var g = getSelectedGroove() || (grooves && grooves[0]) || null;
-        var steps = (g && g.steps) ? g.steps : 16;
-        var nx = clamp((xCss - geom.padLeft) / geom.innerW, 0, 0.999);
-        var stepIdx = Math.floor(nx * steps);
+        var stepIdx = hitRes.stepIdx;
 
         /* P1-7: Always write step override to underlying Verse/Chorus even during Bar-8 Auto-Fill */
         var duringFill = Boolean(engine.fillActive || state.fillActive);
@@ -3226,7 +3580,9 @@
       bindCanvasInteraction: bindCanvasInteraction,
       triggerLockStamp: triggerLockStamp,
       triggerMeterHighlight: triggerMeterHighlight,
-      triggerKitAudition: triggerKitAudition
+      triggerKitAudition: triggerKitAudition,
+      getGridGeometry: getGridGeometry,
+      hitTestGrid: hitTestGrid
     };
   }
 
