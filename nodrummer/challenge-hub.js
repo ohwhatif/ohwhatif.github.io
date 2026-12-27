@@ -157,8 +157,22 @@
     }
   };
 
+  /* Featured v37 Pitch Run stages (always ordered first, default "doremi") */
+  var PITCH_FEATURED_ORDER = ["doremi", "song-twinkle", "song-ode", "song-birthday"];
+
+  var SONG_META = {
+    doremi: { "zh-Hant": "Do-Re-Mi 音階速通", en: "Do-Re-Mi Scale Rush" },
+    "song-twinkle": { "zh-Hant": "小星星", en: "Twinkle Twinkle" },
+    "song-ode": { "zh-Hant": "歡樂頌", en: "Ode to Joy" },
+    "song-birthday": { "zh-Hant": "生日快樂", en: "Happy Birthday" }
+  };
+
   /* Fallback Pitch stage metadata if PocketPitchRunner hasn't loaded yet */
   var FALLBACK_PITCH_STAGES = [
+    { id: "doremi", shortName: { "zh-Hant": "Do-Re-Mi", en: "Do-Re-Mi" }, name: SONG_META.doremi },
+    { id: "song-twinkle", shortName: { "zh-Hant": "小星星", en: "Twinkle" }, name: SONG_META["song-twinkle"] },
+    { id: "song-ode", shortName: { "zh-Hant": "歡樂頌", en: "Ode to Joy" }, name: SONG_META["song-ode"] },
+    { id: "song-birthday", shortName: { "zh-Hant": "生日快樂", en: "Birthday" }, name: SONG_META["song-birthday"] },
     { id: "daily", isDaily: true, name: { "zh-Hant": "每日同關", en: "Daily" } },
     { id: "lv1", name: { "zh-Hant": "Lv.1 暖身定音", en: "Lv.1 Steady Hold" } },
     { id: "lv2", name: { "zh-Hant": "Lv.2 五聲音階", en: "Lv.2 Pentatonic" } },
@@ -169,9 +183,158 @@
     { id: "endless", name: { "zh-Hant": "無盡開嗓", en: "Endless" } }
   ];
 
+  var KNOWN_BLIND_STAGE_IDS = {
+    daily: true,
+    "bb-pop": true,
+    "bb-ukg": true,
+    "bb-jersey": true,
+    "bb-54": true
+  };
+
   /* ---- Pure Utility Helpers ---- */
   function clamp(v, lo, hi) {
     return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function safeBlindStageId(rawId) {
+    var key = String(rawId || "").toLowerCase();
+    return KNOWN_BLIND_STAGE_IDS[key] ? key : "bb-pop";
+  }
+
+  function trackTelemetry(path, opts) {
+    if (!path) return;
+    try {
+      var tel = (typeof window !== "undefined" && window.PocketTelemetry)
+        ? window.PocketTelemetry
+        : (global && global.PocketTelemetry);
+      if (tel && typeof tel.track === "function") {
+        tel.track(path, opts);
+      }
+    } catch (_) {}
+  }
+
+  function orderPitchStages(rawStages) {
+    var list = Array.isArray(rawStages) && rawStages.length ? rawStages : FALLBACK_PITCH_STAGES;
+    var byId = {};
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i] && list[i].id) byId[list[i].id] = list[i];
+    }
+    var out = [];
+    var seen = {};
+
+    /* 1. Featured v37 stages in canonical order first */
+    for (var f = 0; f < PITCH_FEATURED_ORDER.length; f += 1) {
+      var fid = PITCH_FEATURED_ORDER[f];
+      if (byId[fid]) {
+        out.push(byId[fid]);
+        seen[fid] = true;
+      }
+    }
+    /* 2. Daily right after featured songs */
+    if (byId.daily && !seen.daily) {
+      out.push(byId.daily);
+      seen.daily = true;
+    }
+    /* 3. Remaining stages in original order */
+    for (var r = 0; r < list.length; r += 1) {
+      var st = list[r];
+      if (!st || !st.id || seen[st.id]) continue;
+      out.push(st);
+      seen[st.id] = true;
+    }
+    return out;
+  }
+
+  function formatRushTimeSec(timeMs) {
+    if (typeof timeMs !== "number" || !isFinite(timeMs) || timeMs <= 0) return "";
+    var sec = timeMs / 1000;
+    return (sec >= 100 ? sec.toFixed(1) : sec.toFixed(2)) + "s";
+  }
+
+  function resolvePitchSongName(res, lang) {
+    if (!res) return "";
+    var fromStageName = getLocalizedName(res.stageName, lang);
+    if (fromStageName) return fromStageName;
+    var sid = res.songId || res.stageId || "";
+    if (sid && SONG_META[sid]) return getLocalizedName(SONG_META[sid], lang);
+    var stages = (global.PocketPitchRunner && Array.isArray(global.PocketPitchRunner.STAGES))
+      ? global.PocketPitchRunner.STAGES
+      : FALLBACK_PITCH_STAGES;
+    for (var i = 0; i < stages.length; i += 1) {
+      if (stages[i] && stages[i].id === sid) {
+        return getLocalizedName(stages[i].name || stages[i].shortName, lang) || sid;
+      }
+    }
+    return sid || "Pitch Run";
+  }
+
+  function erfFallback(x) {
+    var sign = x < 0 ? -1 : 1;
+    var ax = Math.abs(x);
+    var t = 1 / (1 + 0.3275911 * ax);
+    var poly = (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+    return sign * (1 - poly * Math.exp(-ax * ax));
+  }
+
+  function normalCdfFallback(z) {
+    if (!isFinite(z)) return z > 0 ? 1 : 0;
+    return 0.5 * (1 + erfFallback(z / Math.SQRT2));
+  }
+
+  function inverseNormalApprox(p) {
+    /* Rational approximation (Beasley-Springer-Moro style) for plotting bell-curve marker */
+    var pp = clamp(Number(p) || 0.5, 0.005, 0.995);
+    var q = pp - 0.5;
+    if (Math.abs(q) <= 0.42) {
+      var r = q * q;
+      return q * (((-25.44106049637 * r + 41.39119773534) * r - 18.61500062529) * r + 2.50662823884) /
+        ((((3.13082909833 * r - 21.06224101826) * r + 23.08336743743) * r - 8.47351093090) * r + 1);
+    }
+    var tail = q < 0 ? pp : (1 - pp);
+    var s = Math.sqrt(-2 * Math.log(tail));
+    var z = (((0.010328 * s + 0.802853) * s + 2.515517) / (((0.001308 * s + 0.189269) * s + 1.432788) * s + 1));
+    var val = s - z;
+    return q < 0 ? -val : val;
+  }
+
+  function resolveResultPercentile(res) {
+    if (!res) return null;
+    if (res.mode === "pitch") {
+      if ((res.cleared || 0) <= 0) return null;
+      if (typeof res.percentile === "number" && isFinite(res.percentile)) {
+        return clamp(Math.round(res.percentile), 1, 99);
+      }
+      if (typeof res.avgAbsCents === "number" && isFinite(res.avgAbsCents)) {
+        var cents = Math.max(0.5, res.avgAbsCents);
+        var zPitch = (Math.log(26) - Math.log(cents)) / 0.55;
+        var rawP = normalCdfFallback(zPitch) * 100;
+        var total = Math.max(1, res.totalGates || (res.gates && res.gates.length) || res.cleared);
+        var ratio = clamp((res.cleared || 0) / total, 0, 1);
+        if (!res.allCleared && ratio < 1) {
+          rawP *= (0.30 + 0.65 * ratio);
+        }
+        return clamp(Math.round(rawP), 1, 99);
+      }
+      return null;
+    }
+
+    /* Blind Beat */
+    if (!res.valid) return null;
+    if (typeof res.percentile === "number" && isFinite(res.percentile)) {
+      return clamp(Math.round(res.percentile), 1, 99);
+    }
+    if (typeof res.maeMs !== "number" || !isFinite(res.maeMs)) return null;
+    if (global.PocketBlindBeat && typeof global.PocketBlindBeat.computePercentile === "function") {
+      return global.PocketBlindBeat.computePercentile(res.maeMs, {
+        stageId: res.stageId,
+        bpm: res.bpm,
+        meter: res.meter,
+        beatsPerBar: res.beatsPerBar
+      });
+    }
+    var mae = Math.max(0.5, res.maeMs);
+    var z = (Math.log(28) - Math.log(mae)) / 0.56;
+    return clamp(Math.round(normalCdfFallback(z) * 100), 1, 99);
   }
 
   function fnv1a32(str) {
@@ -356,10 +519,11 @@
   function buildWordleShareText(res, shareUrl, lang) {
     var en = (lang === "en");
     if (!res) return shareUrl;
+    var pct = resolveResultPercentile(res);
 
     if (res.mode === "pitch") {
-      var stageTitle = getLocalizedName(res.stageName, lang) || (res.stageId || "Pitch Run");
-      var dateTag = res.dateStr ? (res.dateStr + (en ? " Daily" : " 每日同關")) : stageTitle;
+      var songTitle = resolvePitchSongName(res, lang);
+      var dateTag = res.dateStr ? (res.dateStr + (en ? " Daily" : " 每日同關")) : songTitle;
       var emojiRow = buildPitchEmojiRow(res);
       var hasCents = (typeof res.avgAbsCents === "number" && isFinite(res.avgAbsCents));
       var avgC = hasCents ? Math.round(res.avgAbsCents) : null;
@@ -369,12 +533,18 @@
       var badge = res.verifiedVoice
         ? (en ? "🎙 Voice Verified" : "🎙 人聲認證")
         : (en ? "👆 Touch Practice" : "👆 觸控試玩");
+      var rushTimeStr = (res.variant === "rush") ? formatRushTimeSec(res.timeMs) : "";
 
       if (en) {
+        var enMetaParts = [];
+        if (rushTimeStr) enMetaParts.push("⚡ " + rushTimeStr + " Speedrun");
+        enMetaParts.push(hasCents ? ("Avg ±" + avgC + " cents") : "Avg N/A");
+        if (pct !== null) enMetaParts.push("Beat " + pct + "% of challengers");
+        enMetaParts.push("Rank: " + rankLabel);
         return [
           "🎙 Pocket Drummer Pitch Run · " + dateTag + " (" + badge + ")",
           emojiRow + " (" + cleared + "/" + total + " gates)",
-          (hasCents ? ("Avg ±" + avgC + " cents") : "Avg N/A") + " · Rank: " + rankLabel,
+          enMetaParts.join(" · "),
           "Try the exact same run 👉 " + shareUrl
         ].join("\n");
       }
@@ -385,10 +555,15 @@
         var dir = wc >= 0 ? ("偏高 +" + wc) : ("偏低 " + wc);
         crashLine = "｜走音急煞：" + dir + " cents";
       }
+      var zhMetaParts = [];
+      if (rushTimeStr) zhMetaParts.push("⚡ 速通 " + rushTimeStr);
+      zhMetaParts.push((hasCents ? ("平均誤差 ±" + avgC + " cents") : "平均誤差 未偵測") + crashLine);
+      if (pct !== null) zhMetaParts.push("超越 " + pct + "% 挑戰者");
+      zhMetaParts.push("評級：" + rankLabel);
       return [
         "🎙 Pocket Drummer 音準闖關｜" + dateTag + "（" + badge + "）",
         emojiRow + "（過關 " + cleared + "/" + total + " 門）",
-        (hasCents ? ("平均誤差 ±" + avgC + " cents") : "平均誤差 未偵測") + crashLine + "｜評級：" + rankLabel,
+        zhMetaParts.join("｜"),
         "換你開口挑戰同一關 👉 " + shareUrl
       ].join("\n");
     }
@@ -418,19 +593,21 @@
     }
 
     if (en) {
+      var bbEnRankLine = "Rank: " + bbRank + (pct !== null ? (" · Beat " + pct + "% of challengers") : "");
       return [
         "🥁 Pocket Drummer Blind Beat · " + bbHeader,
         "Silent bars: " + bbRow,
         "Avg ±" + mae + " ms · SD " + sd + " ms (" + dirText + ")",
-        "Rank: " + bbRank,
+        bbEnRankLine,
         "Mute the drums & beat my clock 👉 " + shareUrl
       ].join("\n");
     }
+    var bbZhRankLine = "評級：" + bbRank + (pct !== null ? ("｜超越 " + pct + "% 挑戰者") : "");
     return [
       "🥁 Pocket Drummer 盲拍挑戰｜" + bbHeader,
       "黑屏盲拍：" + bbRow,
       "平均誤差 ±" + mae + " ms｜穩定度 " + sd + " ms（" + dirText + "）",
-      "評級：" + bbRank,
+      bbZhRankLine,
       "關掉聲音默數兩小節試試看 👉 " + shareUrl
     ].join("\n");
   }
@@ -521,6 +698,9 @@
     return bw;
   }
 
+  var CARD_EARLY_COLOR = "#4CC9F0";
+  var CARD_LATE_COLOR = "#FF8657";
+
   function drawBlindDeviationScope(ctx, box, res, pal, lang) {
     var en = (lang === "en");
     var x = box.x;
@@ -555,12 +735,12 @@
     var midX = x + padL + innerW * 0.5;
     var halfSpan = innerW * 0.5;
     var maxMs = 85;
-    var chartTop = y + 78;
-    var chartBot = y + h - 56;
+    var chartTop = y + 74;
+    var chartBot = y + h - 54;
     var chartH = chartBot - chartTop;
 
-    /* Pocket ±15ms tolerance band */
-    var pocketHalfW = (15 / maxMs) * halfSpan;
+    /* Pocket ±12ms tolerance band */
+    var pocketHalfW = (12 / maxMs) * halfSpan;
     ctx.fillStyle = pal.stageLive;
     ctx.globalAlpha = 0.08;
     ctx.fillRect(midX - pocketHalfW, chartTop - 8, pocketHalfW * 2, chartH + 16);
@@ -578,30 +758,30 @@
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
-    /* Axis headers */
+    /* Axis headers (color-matched to Early / Pocket / Late bars) */
     ctx.font = "700 22px " + FONT_MONO;
-    ctx.fillStyle = pal.stageMuted;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    ctx.fillText(en ? "← RUSH" : "← 搶拍", x + padL, y + 36);
+    ctx.fillStyle = CARD_EARLY_COLOR;
+    ctx.fillText(en ? "← EARLY" : "← 搶拍", x + padL, y + 36);
     ctx.textAlign = "center";
     ctx.fillStyle = pal.stageLive;
     ctx.fillText("0 ms", midX, y + 36);
     ctx.textAlign = "right";
-    ctx.fillStyle = pal.stageMuted;
-    ctx.fillText(en ? "DRAG →" : "拖拍 →", x + w - padR, y + 36);
+    ctx.fillStyle = CARD_LATE_COLOR;
+    ctx.fillText(en ? "LATE →" : "拖拍 →", x + w - padR, y + 36);
 
     var errs = Array.isArray(res.beatErrorsMs) ? res.beatErrorsMs : [];
     var n = Math.max(1, errs.length);
     var rowH = chartH / n;
-    var barH = clamp(rowH * 0.48, 16, 36);
+    var barH = clamp(rowH * 0.48, 15, 34);
 
     for (var i = 0; i < n; i += 1) {
       var cy = chartTop + rowH * (i + 0.5);
       var e = errs[i];
 
       /* Beat label */
-      ctx.font = "700 22px " + FONT_MONO;
+      ctx.font = "700 21px " + FONT_MONO;
       ctx.fillStyle = pal.stageMuted;
       ctx.textAlign = "right";
       ctx.fillText("B" + (i + 1), x + padL - 18, cy);
@@ -612,7 +792,7 @@
       ctx.fill();
 
       if (e === null || e === undefined) {
-        ctx.font = "700 21px " + FONT_MONO;
+        ctx.font = "700 20px " + FONT_MONO;
         ctx.fillStyle = pal.stageRec;
         ctx.textAlign = "center";
         ctx.fillText(en ? "MISS" : "漏拍", midX, cy);
@@ -621,7 +801,9 @@
         var bw = Math.max(10, Math.abs(norm) * halfSpan);
         var bx = norm >= 0 ? midX : (midX - bw);
         var absE = Math.abs(e);
-        var barCol = absE <= 15 ? pal.stageLive : (absE <= 32 ? pal.stageAccent : pal.stageRec);
+        var barCol = absE <= 12
+          ? pal.stageLive
+          : (e < 0 ? CARD_EARLY_COLOR : (absE > 38 ? pal.stageRec : CARD_LATE_COLOR));
 
         /* Crisp vector rounded bar */
         drawRoundedRect(ctx, bx, cy - barH * 0.5, bw, barH, barH * 0.5);
@@ -630,7 +812,7 @@
 
         /* Exact signed ms readout */
         var valStr = (e > 0 ? "+" : "") + e + "ms";
-        ctx.font = "700 20px " + FONT_MONO;
+        ctx.font = "700 19px " + FONT_MONO;
         ctx.fillStyle = pal.stageInk;
         if (norm >= 0) {
           ctx.textAlign = "left";
@@ -654,10 +836,128 @@
     }
 
     /* Bottom Reveal Drop line */
-    ctx.font = "700 20px " + FONT_MONO;
+    ctx.font = "700 19px " + FONT_MONO;
     ctx.fillStyle = pal.stageAccent;
     ctx.textAlign = "center";
-    ctx.fillText(en ? "★ BAR 5 BEAT 1 · REVEAL DROP ★" : "★ 第 5 小節第 1 拍 · 鼓聲回歸揭曉 ★", x + w * 0.5, y + h - 24);
+    ctx.fillText(en ? "★ BAR 5 BEAT 1 · REVEAL DROP ★" : "★ 第 5 小節第 1 拍 · 鼓聲回歸揭曉 ★", x + w * 0.5, y + h - 22);
+    ctx.restore();
+  }
+
+  function drawPercentileDistributionPanel(ctx, box, pct, pal, lang) {
+    var en = (lang === "en");
+    var x = box.x;
+    var y = box.y;
+    var w = box.w;
+    var h = box.h;
+    var pColor = pct >= 75 ? pal.stageLive : (pct >= 40 ? pal.stageAccent : pal.stageRec);
+
+    ctx.save();
+    drawRoundedRect(ctx, x, y, w, h, 22);
+    ctx.fillStyle = pal.stageBg;
+    ctx.fill();
+    ctx.strokeStyle = pal.stageLine;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    /* Header row */
+    ctx.textBaseline = "middle";
+    ctx.font = "700 19px " + FONT_MONO;
+    ctx.fillStyle = pal.stageMuted;
+    ctx.textAlign = "left";
+    ctx.fillText(en ? "CHALLENGER PERCENTILE" : "挑戰者百分位分布", x + 28, y + 30);
+
+    ctx.font = "800 24px " + FONT_UI;
+    ctx.fillStyle = pColor;
+    ctx.textAlign = "right";
+    ctx.fillText(
+      en ? ("Beat " + pct + "% of challengers") : ("超越 " + pct + "% 挑戰者"),
+      x + w - 28,
+      y + 30
+    );
+
+    /* Normal bell-curve plot area */
+    var plotX = x + 36;
+    var plotW = w - 72;
+    var baseY = y + h - 26;
+    var curveH = Math.max(40, h - 84);
+    var zMin = -2.8;
+    var zMax = 2.8;
+    var zVal = clamp(inverseNormalApprox(pct / 100), zMin + 0.12, zMax - 0.12);
+    var zToX = function (z) {
+      return plotX + ((z - zMin) / (zMax - zMin)) * plotW;
+    };
+    var pdfToY = function (z) {
+      var dens = Math.exp(-0.5 * z * z);
+      return baseY - dens * curveH;
+    };
+
+    var steps = 56;
+    /* 1. Shaded area beaten (zMin -> zVal) */
+    ctx.beginPath();
+    ctx.moveTo(plotX, baseY);
+    for (var i = 0; i <= steps; i += 1) {
+      var zi = zMin + (zVal - zMin) * (i / steps);
+      ctx.lineTo(zToX(zi), pdfToY(zi));
+    }
+    ctx.lineTo(zToX(zVal), baseY);
+    ctx.closePath();
+    ctx.fillStyle = pColor;
+    ctx.globalAlpha = 0.28;
+    ctx.fill();
+
+    /* 2. Full bell-curve outline */
+    ctx.beginPath();
+    for (var j = 0; j <= steps; j += 1) {
+      var zj = zMin + (zMax - zMin) * (j / steps);
+      var px = zToX(zj);
+      var py = pdfToY(zj);
+      if (j === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = pal.stageMuted;
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    /* 3. Baseline */
+    ctx.strokeStyle = pal.stageLine;
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(plotX, baseY);
+    ctx.lineTo(plotX + plotW, baseY);
+    ctx.stroke();
+
+    /* 4. Player marker line + dot */
+    var mx = zToX(zVal);
+    var my = pdfToY(zVal);
+    ctx.strokeStyle = pColor;
+    ctx.globalAlpha = 0.95;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(mx, baseY);
+    ctx.lineTo(mx, my);
+    ctx.stroke();
+
+    ctx.fillStyle = pColor;
+    ctx.beginPath();
+    ctx.arc(mx, my, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.stageInk;
+    ctx.beginPath();
+    ctx.arc(mx, my, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* Axis corner captions */
+    ctx.font = "600 16px " + FONT_MONO;
+    ctx.fillStyle = pal.stageMuted;
+    ctx.globalAlpha = 0.80;
+    ctx.textAlign = "left";
+    ctx.fillText("1%", plotX, y + h - 11);
+    ctx.textAlign = "center";
+    ctx.fillText("50%", plotX + plotW * 0.5, y + h - 11);
+    ctx.textAlign = "right";
+    ctx.fillText("99%", plotX + plotW, y + h - 11);
     ctx.restore();
   }
 
@@ -890,6 +1190,8 @@
     var contentW = W - pad * 2;
     var cx = W * 0.5;
     var isPitch = (res.mode === "pitch");
+    var pct = resolveResultPercentile(res);
+    var rushTimeStr = (isPitch && res.variant === "rush") ? formatRushTimeSec(res.timeMs) : "";
 
     /* 2. Header Brand & Verification Stamp */
     var headerY = pad + 24;
@@ -931,18 +1233,26 @@
     ctx.lineTo(W - pad, headerY + 42);
     ctx.stroke();
 
-    /* Stage Subtitle Line */
-    var subY = headerY + (format === "story" ? 86 : 74);
-    var stageLabel = isPitch
-      ? (getLocalizedName(res.stageName, lang) || res.stageId || "Pitch Run")
-      : ((res.isDaily && res.dailyDate ? (res.dailyDate + " · ") : "") + res.bpm + " BPM · " + res.meter + " · " + (getLocalizedName(res.stageName, lang) || ""));
-    ctx.font = "700 " + (format === "story" ? 30 : 25) + "px " + FONT_UI;
+    /* Stage / Song Subtitle Line */
+    var subY = headerY + (format === "story" ? 84 : 70);
+    var stageLabel;
+    if (isPitch) {
+      var songLabel = resolvePitchSongName(res, lang);
+      var variantSuffix = res.variant === "rush"
+        ? (en ? " · Speedrun" : " · 推牆速通")
+        : (res.variant === "survival" ? (en ? " · 3-Life" : " · 3 命生存") : "");
+      stageLabel = songLabel + variantSuffix;
+    } else {
+      stageLabel = (res.isDaily && res.dailyDate ? (res.dailyDate + " · ") : "") +
+        res.bpm + " BPM · " + res.meter + " · " + (getLocalizedName(res.stageName, lang) || "");
+    }
+    ctx.font = "700 " + (format === "story" ? 30 : 24) + "px " + FONT_UI;
     ctx.fillStyle = pal.inkMuted;
     ctx.textAlign = "center";
     ctx.fillText(stageLabel, cx, subY);
 
     /* 3. Hero Big Score + Rank Title */
-    var heroY = subY + (format === "story" ? 112 : 82);
+    var heroY = subY + (format === "story" ? 104 : 74);
     var heroValue;
     var heroColor;
     var rankTitle;
@@ -950,10 +1260,15 @@
     var hasPitchCents = Boolean(isPitch && typeof res.avgAbsCents === "number" && isFinite(res.avgAbsCents));
     if (isPitch) {
       var avgC = hasPitchCents ? Math.round(res.avgAbsCents) : null;
-      heroValue = hasPitchCents ? ("±" + avgC + (en ? " cents" : " 音分")) : (en ? "N/A" : "未偵測");
-      heroColor = (hasPitchCents && res.allCleared && avgC <= 20)
-        ? pal.stageLive
-        : (res.allCleared ? pal.accent : pal.stageRec);
+      if (rushTimeStr && res.allCleared) {
+        heroValue = rushTimeStr;
+        heroColor = pal.stageLive;
+      } else {
+        heroValue = hasPitchCents ? ("±" + avgC + (en ? " cents" : " 音分")) : (en ? "N/A" : "未偵測");
+        heroColor = (hasPitchCents && res.allCleared && avgC <= 20)
+          ? pal.stageLive
+          : (res.allCleared ? pal.accent : pal.stageRec);
+      }
       rankTitle = getLocalizedName(res.rankTitle, lang) || res.grade || (en ? "Pitch Runner" : "音準闖關");
       rankComment = getLocalizedName(res.rankComment, lang) || "";
     } else {
@@ -964,25 +1279,39 @@
       rankComment = (res.rank && res.rank.comment) ? getLocalizedName(res.rank.comment, lang) : "";
     }
 
-    ctx.font = "800 " + (format === "story" ? 116 : 86) + "px " + FONT_MONO;
+    ctx.font = "800 " + (format === "story" ? 110 : 82) + "px " + FONT_MONO;
     ctx.fillStyle = heroColor;
     ctx.textAlign = "center";
     ctx.fillText(heroValue, cx, heroY);
 
-    var rankY = heroY + (format === "story" ? 96 : 70);
-    ctx.font = "800 " + (format === "story" ? 54 : 40) + "px " + FONT_DISPLAY;
+    var rankY = heroY + (format === "story" ? 90 : 64);
+    ctx.font = "800 " + (format === "story" ? 50 : 36) + "px " + FONT_DISPLAY;
     ctx.fillStyle = pal.ink;
     ctx.fillText(rankTitle, cx, rankY);
 
     if (rankComment && format === "story") {
-      ctx.font = "500 28px " + FONT_UI;
+      ctx.font = "500 26px " + FONT_UI;
       ctx.fillStyle = pal.inkMuted;
-      ctx.fillText(rankComment, cx, rankY + 56);
+      ctx.fillText(rankComment, cx, rankY + 50);
+    }
+
+    /* 1:1 Square compact percentile pill right under rank title */
+    if (format === "square" && pct !== null) {
+      var sqPctLabel = en ? ("Beat " + pct + "% of challengers") : ("超越 " + pct + "% 挑戰者");
+      var sqPctBg = pct >= 75 ? pal.stageLive : (pct >= 40 ? pal.stageAccent : pal.stageRec);
+      drawPillBadge(ctx, sqPctLabel, cx, rankY + 46, sqPctBg, "#0B1210", null, "800 20px " + FONT_UI, 20, 34);
     }
 
     /* 4. Center Recessed Dark Oscilloscope Visualization */
-    var scopeTop = rankY + (format === "story" ? 104 : 48);
-    var scopeH = format === "story" ? 720 : 388;
+    var scopeTop;
+    var scopeH;
+    if (format === "story") {
+      scopeTop = rankY + 92;
+      scopeH = (pct !== null) ? 610 : 720;
+    } else {
+      scopeTop = (pct !== null) ? (rankY + 78) : (rankY + 44);
+      scopeH = (pct !== null) ? 344 : 384;
+    }
     var scopeBox = { x: pad, y: scopeTop, w: contentW, h: scopeH };
     if (isPitch) {
       drawPitchReplayScope(ctx, scopeBox, res, pal, lang);
@@ -990,19 +1319,36 @@
       drawBlindDeviationScope(ctx, scopeBox, res, pal, lang);
     }
 
+    /* 4b. Dedicated 9:16 Percentile Distribution Bell-Curve Panel */
+    var afterScopeY = scopeTop + scopeH;
+    if (format === "story" && pct !== null) {
+      var pctTop = afterScopeY + 24;
+      var pctH = 148;
+      drawPercentileDistributionPanel(ctx, { x: pad, y: pctTop, w: contentW, h: pctH }, pct, pal, lang);
+      afterScopeY = pctTop + pctH;
+    }
+
     /* 5. 3-Column Studio Telemetry Strip */
-    var statsTop = scopeTop + scopeH + (format === "story" ? 42 : 24);
-    var statsH = format === "story" ? 148 : 108;
+    var statsTop = afterScopeY + (format === "story" ? 28 : 22);
+    var statsH = format === "story" ? 142 : 104;
     var colW = (contentW - 28) / 3;
 
     var stats;
     if (isPitch) {
       var clearedStr = (res.cleared || 0) + "/" + (res.totalGates || (res.gates && res.gates.length) || 0);
-      stats = [
-        { k: en ? "AVG ERROR" : "平均誤差", v: hasPitchCents ? ("±" + Math.round(res.avgAbsCents) + "c") : "—" },
-        { k: en ? "GATES CLEARED" : "過關數", v: clearedStr },
-        { k: en ? "BEST COMBO" : "最高連擊", v: String(res.maxCombo || 0) + "×" }
-      ];
+      if (rushTimeStr && !res.allCleared) {
+        stats = [
+          { k: en ? "SPEEDRUN" : "速通時間", v: rushTimeStr },
+          { k: en ? "AVG ERROR" : "平均誤差", v: hasPitchCents ? ("±" + Math.round(res.avgAbsCents) + "c") : "—" },
+          { k: en ? "GATES CLEARED" : "過關數", v: clearedStr }
+        ];
+      } else {
+        stats = [
+          { k: en ? "AVG ERROR" : "平均誤差", v: hasPitchCents ? ("±" + Math.round(res.avgAbsCents) + "c") : "—" },
+          { k: en ? "GATES CLEARED" : "過關數", v: clearedStr },
+          { k: en ? "BEST COMBO" : "最高連擊", v: String(res.maxCombo || 0) + "×" }
+        ];
+      }
     } else {
       var bSigned = Math.round(res.biasMs || 0);
       var biasTxt = !res.valid
@@ -1045,7 +1391,7 @@
       ctx.font = "600 " + (format === "story" ? 24 : 19) + "px " + FONT_MONO;
       ctx.fillStyle = pal.inkMuted;
       ctx.textAlign = "center";
-      ctx.fillText(compText, cx, statsTop + statsH + (format === "story" ? 56 : 30));
+      ctx.fillText(compText, cx, statsTop + statsH + (format === "story" ? 50 : 28));
     } else if (isPitch && format === "story") {
       var noteHint = res.verifiedVoice
         ? (en ? "Pure-JS YIN pitch engine · 100% on-device" : "裝置端即時音高追蹤 · 音訊絕不上傳")
@@ -1053,7 +1399,7 @@
       ctx.font = "600 23px " + FONT_UI;
       ctx.fillStyle = pal.inkMuted;
       ctx.textAlign = "center";
-      ctx.fillText(noteHint, cx, statsTop + statsH + 56);
+      ctx.fillText(noteHint, cx, statsTop + statsH + 50);
     }
 
     /* 7. Bottom Footer CTA & URL */
@@ -1199,6 +1545,9 @@
       pitchControls: byId("ch-pitch-controls"),
       pitchStart: byId("ch-pitch-start"),
       pitchInputToggle: byId("ch-pitch-input-toggle"),
+      pitchVariantToggle: byId("ch-pitch-variant-toggle"),
+      pitchCamToggle: byId("ch-pitch-cam-toggle"),
+      camVideo: byId("ch-cam-video"),
       pitchRangeLow: byId("ch-pitch-range-low"),
       pitchRangeMid: byId("ch-pitch-range-mid"),
       pitchRangeHigh: byId("ch-pitch-range-high"),
@@ -1208,6 +1557,7 @@
       resModal: byId("challenge-result-modal"),
       resTitle: byId("ch-res-title"),
       resSub: byId("ch-res-sub"),
+      resPercentile: byId("ch-res-percentile"),
       resFmtStory: byId("ch-res-fmt-story"),
       resFmtSquare: byId("ch-res-fmt-square"),
       resCanvas: byId("ch-res-canvas"),
@@ -1225,7 +1575,10 @@
       mode: "blind", /* "blind" | "pitch" */
       blindStageId: "bb-pop",
       blindCustomParams: null,
-      pitchStageId: "lv1",
+      pitchStageId: "doremi",
+      pitchVariant: "rush", /* "rush" | "survival" */
+      pitchCamEnabled: false,
+      pitchCamBusy: false,
       pitchDateStr: null,
       rivalParams: null,
       savedEngineSnap: null,
@@ -1362,13 +1715,21 @@
         getLang: getLang,
         t: tFn,
         setAudioSessionType: setAudioSessionType,
+        onStart: function (cfg) {
+          trackTelemetry("nd/blind/start/" + safeBlindStageId(cfg && cfg.id));
+        },
         onComplete: function (res) {
           stopClipRecording(true);
+          trackTelemetry("nd/blind/complete/" + safeBlindStageId(res && res.stageId));
+          if (res && res.compensated) {
+            trackTelemetry("nd/blind/bt_comp");
+          }
           if (res && res.isDaily && res.valid) markDailyCompleted("blind", res.dailyDate);
           openResultModal(res);
         },
         onAbort: function () {
           stopClipRecording(false);
+          trackTelemetry("nd/blind/abort");
         }
       });
     }
@@ -1379,11 +1740,15 @@
       if (global.PocketPitchRunner && typeof global.PocketPitchRunner.create === "function") {
         pitchRunner = global.PocketPitchRunner.create({
           canvas: dom.canvas,
+          camVideo: dom.camVideo,
           engine: engine,
           t: tFn,
           getLang: getLang,
           getResolvedTheme: getResolvedTheme,
           setAudioSessionType: setAudioSessionType,
+          onTelemetry: function (p, opts) {
+            trackTelemetry(p, opts);
+          },
           onStateChange: function (pState) {
             syncPitchControlsUi(pState);
           },
@@ -1520,7 +1885,7 @@
       }
     }
 
-    /* ---- WebView & Mic Fallback Zero-Dead-End Banner (Zero Inline Styles) ---- */
+    /* ---- WebView & Mic/Camera Fallback Zero-Dead-End Banner (Zero Inline Styles) ---- */
     function renderWebViewOrMicBanner(alertInfo) {
       var box = dom.webviewHint;
       if (!box) return;
@@ -1540,7 +1905,19 @@
 
       var msgSpan = document.createElement("span");
       msgSpan.className = "ch-webview-msg";
-      if (alertType === "dead_mic" || alertType === "muted") {
+      if (alertType === "cam_denied" || alertType === "cam_unavailable") {
+        msgSpan.textContent = alertType === "cam_unavailable"
+          ? tr(
+              "ch_pr_cam_unavailable",
+              "此瀏覽器不支援前置鏡頭自拍框，音準闖關不受影響。",
+              "Front camera preview is unavailable in this browser. Pitch Run still works normally."
+            )
+          : tr(
+              "ch_pitch_cam_denied",
+              "無法開啟前鏡頭（未授權或裝置不支援），已關閉自拍框，音準闖關不受影響。",
+              "Camera access denied or unavailable — selfie frame turned off. Pitch Run still works normally."
+            );
+      } else if (alertType === "dead_mic" || alertType === "muted") {
         msgSpan.textContent = tr(
           "ch_pitch_dead_mic",
           "偵測不到麥克風訊號（可能被系統靜音或藍牙切換中），可重連或先用觸控試玩。",
@@ -1576,7 +1953,16 @@
       var actionsWrap = document.createElement("div");
       actionsWrap.className = "ch-webview-actions";
 
-      if (alertType === "dead_mic" || alertType === "muted") {
+      if (alertType === "cam_denied" || alertType === "cam_unavailable") {
+        var dismissBtn = document.createElement("button");
+        dismissBtn.type = "button";
+        dismissBtn.className = "ch-webview-btn";
+        dismissBtn.textContent = tr("ch_dismiss", "知道了", "Dismiss");
+        dismissBtn.addEventListener("click", function () {
+          renderWebViewOrMicBanner(null);
+        });
+        actionsWrap.appendChild(dismissBtn);
+      } else if (alertType === "dead_mic" || alertType === "muted") {
         var reconBtn = document.createElement("button");
         reconBtn.type = "button";
         reconBtn.className = "ch-webview-btn";
@@ -1641,19 +2027,11 @@
           : [];
         activeId = state.blindStageId;
       } else {
-        var rawStages = (global.PocketPitchRunner && global.PocketPitchRunner.STAGES)
+        var rawStages = (global.PocketPitchRunner && Array.isArray(global.PocketPitchRunner.STAGES) && global.PocketPitchRunner.STAGES.length)
           ? global.PocketPitchRunner.STAGES
           : FALLBACK_PITCH_STAGES;
-        /* Put Daily first in stage strip for quick access */
-        var dailyFirst = [];
-        var others = [];
-        for (var s = 0; s < rawStages.length; s += 1) {
-          var stObj = rawStages[s];
-          if (!stObj) continue;
-          if (stObj.id === "daily" || stObj.isDaily) dailyFirst.push(stObj);
-          else others.push(stObj);
-        }
-        items = dailyFirst.concat(others);
+        /* Canonical v37 order: doremi, song-twinkle, song-ode, song-birthday first, then daily, lv1..lv6, endless */
+        items = orderPitchStages(rawStages);
         activeId = state.pitchStageId;
       }
 
@@ -1763,7 +2141,39 @@
     function syncPitchControlsUi(pState) {
       var pr = pitchRunner;
       var st = pState || (pr && typeof pr.getState === "function" ? pr.getState() : null);
-      if (!st) return;
+
+      /* Sync v37 variant & camera toggles safely even before runner initializes */
+      if (dom.pitchVariantToggle) {
+        var variant = (st && (st.variant === "survival" || st.variant === "rush"))
+          ? st.variant
+          : state.pitchVariant;
+        state.pitchVariant = variant;
+        var isRush = (variant !== "survival");
+        dom.pitchVariantToggle.textContent = isRush
+          ? tr("ch_pitch_variant_rush", "⚡ 推牆速通", "⚡ Speedrun")
+          : tr("ch_pitch_variant_survival", "♥ 3 命生存", "♥ 3-Life");
+        dom.pitchVariantToggle.classList.toggle("is-active", isRush);
+        dom.pitchVariantToggle.setAttribute("aria-pressed", isRush ? "true" : "false");
+      }
+
+      if (dom.pitchCamToggle) {
+        var camOn = (st && typeof st.camEnabled === "boolean")
+          ? st.camEnabled
+          : ((st && typeof st.cameraEnabled === "boolean")
+            ? st.cameraEnabled
+            : state.pitchCamEnabled);
+        state.pitchCamEnabled = camOn;
+        dom.pitchCamToggle.textContent = camOn
+          ? tr("ch_pitch_cam_on", "📷 自拍框：開", "📷 Selfie: On")
+          : tr("ch_pitch_cam_off", "📷 自拍框", "📷 Selfie");
+        dom.pitchCamToggle.classList.toggle("is-active", camOn);
+        dom.pitchCamToggle.setAttribute("aria-pressed", camOn ? "true" : "false");
+      }
+
+      if (!st) {
+        updateRecButtonUi();
+        return;
+      }
 
       if (dom.pitchStart) {
         var running = Boolean(st.running || st.phase === "running" || st.phase === "countdown" || st.phase === "calibrating");
@@ -1820,6 +2230,17 @@
       if (dom.panel) dom.panel.setAttribute("data-ch-mode", state.mode);
     }
 
+    function disableCameraSafely() {
+      state.pitchCamEnabled = false;
+      state.pitchCamBusy = false;
+      if (pitchRunner && typeof pitchRunner.setCameraEnabled === "function") {
+        try {
+          var p = pitchRunner.setCameraEnabled(false);
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        } catch (_) {}
+      }
+    }
+
     function selectStage(stageId, extraOpts) {
       if (state.mode === "blind") {
         state.blindStageId = stageId;
@@ -1844,8 +2265,9 @@
 
     function setMode(nextMode) {
       var target = (nextMode === "pitch") ? "pitch" : "blind";
-      /* Strict Mutex: stop active mode & release mic in 0ms before switching */
+      /* Strict Mutex: stop active mode, release mic & camera in 0ms before switching */
       stopClipRecording(false);
+      disableCameraSafely();
       if (blindBeat) blindBeat.deactivate();
       if (pitchRunner) {
         try { pitchRunner.stop({ releaseMic: true }); } catch (_) {}
@@ -1880,6 +2302,9 @@
         clearDomHud();
         var pr = ensurePitchRunner();
         if (pr) {
+          if (typeof pr.setVariant === "function") {
+            try { pr.setVariant(state.pitchVariant); } catch (_) {}
+          }
           if (typeof pr.setStage === "function") {
             pr.setStage(state.pitchStageId, {
               dateStr: state.pitchDateStr || undefined,
@@ -1906,10 +2331,11 @@
     function buildCurrentStageUrl(res) {
       var r = res || state.lastResult;
       if (r && r.mode === "pitch") {
+        var rStage = r.stageId || r.songId;
         return buildShareChallengeUrl({
           mode: "pitch",
-          stage: r.stageId === "daily" ? undefined : r.stageId,
-          daily: r.stageId === "daily" ? (r.dateStr || formatDateKey()) : undefined,
+          stage: rStage === "daily" ? undefined : rStage,
+          daily: rStage === "daily" ? (r.dateStr || formatDateKey()) : undefined,
           target: (typeof r.avgAbsCents === "number" && isFinite(r.avgAbsCents)) ? Math.round(r.avgAbsCents) : undefined
         }, storage, getLang());
       }
@@ -1970,6 +2396,7 @@
       if (!res) return;
       state.lastResult = res;
       state.modalOpen = true;
+      var pct = resolveResultPercentile(res);
 
       if (dom.resTitle) {
         if (res.mode === "pitch") {
@@ -1989,7 +2416,17 @@
           var centsSub = hasCentsSub
             ? ("±" + Math.round(res.avgAbsCents) + " cents")
             : (isEn() ? "N/A" : "未偵測");
-          dom.resSub.textContent = badgeStr + " · " + centsSub + " · " + (res.cleared || 0) + "/" + (res.totalGates || 0);
+          var songSub = resolvePitchSongName(res, getLang());
+          var rushStr = (res.variant === "rush") ? formatRushTimeSec(res.timeMs) : "";
+          var subParts = [];
+          if (songSub) subParts.push(songSub);
+          if (rushStr) {
+            subParts.push(tr("ch_res_rush_time", "速通 {sec}", "Speedrun {sec}", { sec: rushStr }));
+          }
+          subParts.push(badgeStr);
+          subParts.push(centsSub);
+          subParts.push((res.cleared || 0) + "/" + (res.totalGates || 0));
+          dom.resSub.textContent = subParts.join(" · ");
         } else {
           var baseSub = res.valid
             ? ("±" + Math.round(res.maeMs || 0) + " ms · SD " + Math.round(res.sdMs || 0) + " ms")
@@ -2000,6 +2437,21 @@
               : (" · 已校正藍牙 +" + res.anchorMs + "ms");
           }
           dom.resSub.textContent = baseSub;
+        }
+      }
+
+      if (dom.resPercentile) {
+        if (pct !== null) {
+          dom.resPercentile.textContent = tr(
+            "ch_res_percentile",
+            "超越 {pct}% 挑戰者",
+            "Beat {pct}% of challengers",
+            { pct: pct }
+          );
+          dom.resPercentile.hidden = false;
+        } else {
+          dom.resPercentile.textContent = "";
+          dom.resPercentile.hidden = true;
         }
       }
 
@@ -2027,6 +2479,7 @@
     }
 
     function handleCopyShare() {
+      trackTelemetry("nd/share/copy_link");
       var url = buildCurrentStageUrl(state.lastResult);
       var copyText = buildWordleShareText(state.lastResult, url, getLang());
       copyTextRobust(copyText).then(function () {
@@ -2041,6 +2494,7 @@
 
     function handleDownloadPng() {
       if (!dom.resCanvas) return;
+      trackTelemetry("nd/share/png_download");
       var fname = buildCardFilename();
       canvasToPngBlob(dom.resCanvas).then(function (blob) {
         triggerBlobDownload(blob, fname);
@@ -2049,6 +2503,7 @@
 
     function handleNativeShare() {
       if (!dom.resCanvas) return;
+      trackTelemetry("nd/share/native");
       var fname = buildCardFilename();
       var url = buildCurrentStageUrl(state.lastResult);
       var shareText = buildWordleShareText(state.lastResult, url, getLang());
@@ -2089,6 +2544,7 @@
     }
 
     function handleRetryFromModal() {
+      trackTelemetry("nd/ch/retry");
       closeResultModal();
       if (state.mode === "blind" && blindBeat) {
         blindBeat.start();
@@ -2116,6 +2572,7 @@
       captureEngineSnapshot();
       bindAudioContextResilience();
       state.active = true;
+      trackTelemetry("nd/act/open_challenge");
       var targetMode = (opts && opts.mode) ? opts.mode : state.mode;
       setMode(targetMode);
       updateRecButtonUi();
@@ -2124,6 +2581,7 @@
     function deactivateAll(opts) {
       var cfg = opts || {};
       stopClipRecording(false);
+      disableCameraSafely();
       if (blindBeat) {
         try { blindBeat.deactivate(); } catch (_) {}
       }
@@ -2139,9 +2597,10 @@
       try { setAudioSessionType("playback"); } catch (_) {}
     }
 
-    /* P1-9: 0ms immediate abort & mic track release on tab/app hide (NEVER 2s setTimeout) */
+    /* P1-9: 0ms immediate abort & mic/camera track release on tab/app hide (NEVER 2s setTimeout) */
     function onVisibilityHidden() {
       stopClipRecording(false);
+      disableCameraSafely();
       if (blindBeat && blindBeat.isRunning()) {
         try { blindBeat.abort("visibility_hidden"); } catch (_) {}
       }
@@ -2175,6 +2634,9 @@
       };
 
       if (mode === "pitch") {
+        if (p.variant === "rush" || p.variant === "survival") {
+          state.pitchVariant = p.variant;
+        }
         if (p.daily) {
           state.pitchStageId = "daily";
           state.pitchDateStr = (typeof p.daily === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.daily))
@@ -2186,7 +2648,7 @@
           state.pitchStageId = stNorm;
           state.pitchDateStr = null;
         } else {
-          state.pitchStageId = "lv1";
+          state.pitchStageId = "doremi";
           state.pitchDateStr = null;
         }
       } else {
@@ -2256,7 +2718,7 @@
       renderStageStrip();
       renderRivalBanner();
       if (blindBeat) blindBeat.refreshVisuals();
-      if (pitchRunner) syncPitchControlsUi();
+      syncPitchControlsUi();
       if (state.mode === "pitch") renderWebViewOrMicBanner(null);
       updateRecButtonUi();
       if (state.modalOpen && state.lastResult) openResultModal(state.lastResult);
@@ -2289,6 +2751,10 @@
 
     listen(dom.blindStart, "click", function () {
       if (!blindBeat) return;
+      var ph = blindBeat.getPhase();
+      if (ph === "finished" || ph === "aborted" || blindBeat.isRunning()) {
+        trackTelemetry("nd/ch/retry");
+      }
       bindAudioContextResilience();
       blindBeat.start();
     });
@@ -2297,6 +2763,9 @@
       var pr = ensurePitchRunner();
       if (!pr) return;
       var st = (typeof pr.getState === "function") ? pr.getState() : null;
+      if (st && (st.running || st.phase === "running" || st.phase === "countdown" || st.phase === "finished")) {
+        trackTelemetry("nd/ch/retry");
+      }
       if (st && (st.running || st.phase === "running" || st.phase === "countdown")) {
         stopClipRecording(false);
         if (typeof pr.retry === "function") {
@@ -2315,6 +2784,78 @@
       if (!pr || typeof pr.toggleInputMode !== "function") return;
       pr.toggleInputMode();
       syncPitchControlsUi();
+    });
+
+    listen(dom.pitchVariantToggle, "click", function () {
+      var pr = ensurePitchRunner();
+      var curSt = (pr && typeof pr.getState === "function") ? pr.getState() : null;
+      var curVariant = (curSt && (curSt.variant === "survival" || curSt.variant === "rush"))
+        ? curSt.variant
+        : state.pitchVariant;
+      var nextVariant = (curVariant === "survival") ? "rush" : "survival";
+      state.pitchVariant = nextVariant;
+      if (pr && typeof pr.setVariant === "function") {
+        try { pr.setVariant(nextVariant); } catch (_) {}
+      }
+      syncPitchControlsUi();
+    });
+
+    listen(dom.pitchCamToggle, "click", function () {
+      if (state.pitchCamBusy) return;
+      var pr = ensurePitchRunner();
+      var curSt = (pr && typeof pr.getState === "function") ? pr.getState() : null;
+      var curOn = (pr && typeof pr.isCameraEnabled === "function")
+        ? Boolean(pr.isCameraEnabled())
+        : ((curSt && typeof curSt.camEnabled === "boolean")
+          ? curSt.camEnabled
+          : ((curSt && typeof curSt.cameraEnabled === "boolean")
+            ? curSt.cameraEnabled
+            : state.pitchCamEnabled));
+      var wantOn = !curOn;
+
+      if (!pr || typeof pr.setCameraEnabled !== "function") {
+        state.pitchCamEnabled = false;
+        syncPitchControlsUi();
+        if (wantOn) renderWebViewOrMicBanner({ type: "cam_denied" });
+        return;
+      }
+
+      state.pitchCamBusy = true;
+      Promise.resolve().then(function () {
+        return pr.setCameraEnabled(wantOn);
+      }).then(function (result) {
+        var afterSt = (typeof pr.getState === "function") ? pr.getState() : null;
+        var afterCam = (afterSt && typeof afterSt.camEnabled === "boolean")
+          ? afterSt.camEnabled
+          : (afterSt && typeof afterSt.cameraEnabled === "boolean" ? afterSt.cameraEnabled : null);
+        if (wantOn) {
+          var failed = (result === false) ||
+            (result && typeof result === "object" && result.ok === false) ||
+            (result === undefined && afterCam === false);
+          if (failed) {
+            state.pitchCamEnabled = false;
+            if (!dom.webviewHint || dom.webviewHint.hidden) {
+              renderWebViewOrMicBanner({ type: "cam_denied" });
+            }
+          } else {
+            state.pitchCamEnabled = true;
+            renderWebViewOrMicBanner(null);
+          }
+        } else {
+          state.pitchCamEnabled = false;
+        }
+      }).catch(function () {
+        state.pitchCamEnabled = false;
+        if (wantOn && (!dom.webviewHint || dom.webviewHint.hidden)) {
+          renderWebViewOrMicBanner({ type: "cam_denied" });
+        }
+      }).then(function () {
+        state.pitchCamBusy = false;
+        var cur = (typeof pr.getState === "function") ? pr.getState() : null;
+        syncPitchControlsUi(cur
+          ? Object.assign({}, cur, { camEnabled: state.pitchCamEnabled, cameraEnabled: state.pitchCamEnabled })
+          : null);
+      });
     });
 
     listen(dom.pitchRangeLow, "click", function () {
@@ -2384,8 +2925,9 @@
       });
     }
 
-    /* Initial hidden state for unsupported MediaRecorder */
+    /* Initial hidden state for unsupported MediaRecorder & v37 button labels */
     updateRecButtonUi();
+    syncPitchControlsUi();
     syncModeToggleUi();
 
     function destroy() {
@@ -2424,9 +2966,17 @@
   }
 
   var api = {
+    VERSION: "37.0",
     WEBVIEW_UA_RE: WEBVIEW_UA_RE,
     CARD_THEMES: CARD_THEMES,
+    PITCH_FEATURED_ORDER: PITCH_FEATURED_ORDER,
+    SONG_META: SONG_META,
     create: create,
+    orderPitchStages: orderPitchStages,
+    formatRushTimeSec: formatRushTimeSec,
+    resolvePitchSongName: resolvePitchSongName,
+    resolveResultPercentile: resolveResultPercentile,
+    safeBlindStageId: safeBlindStageId,
     detectIsIOS: detectIsIOS,
     detectInAppWebView: detectInAppWebView,
     detectCanRecordClip: detectCanRecordClip,

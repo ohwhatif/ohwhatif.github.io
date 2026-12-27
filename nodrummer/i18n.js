@@ -2,8 +2,8 @@
  * PocketI18n — Bilingual Copy (zh-Hant / en), Kit Metadata & Groove Crate Tabs
  * ============================================================================
  * Pure data & formatting module: zero DOM side-effects, zero audio logic.
- * v36.0 — 10 Drum Kits, 36 Grooves (Modern Hot Tab), Pro Taiwan Lexicon,
- *         and Dual-Mode Challenge Hub (Blind Beat + Pitch Run) i18n keys.
+ * v37.0 — 10 Drum Kits, 36 Grooves (Modern Hot Tab), Pro Taiwan Lexicon,
+ *         and Dual-Mode Challenge Hub v2 (Blind Beat Percentile + Pitch Run Rush/Songs/Selfie PIP) i18n keys.
  * ============================================================================ */
 (function (global) {
   "use strict";
@@ -637,7 +637,43 @@
       ch_res_copied_toast: "已複製戰績文案與同關挑戰連結，可直接貼給朋友或發限動。",
       ch_res_share_blind: "我在 Pocket Drummer「盲拍挑戰」拿到【{rank}】！靜音兩小節後誤差 {errText}（{bpm} BPM · {groove}）🥁 敢不敢點開比同一拍？ {url}",
       ch_res_share_pitch_clear: "我在 Pocket Drummer「音準闖關」拿下【{rank}】{verifyBadge}！連過 {cleared}/{total} 門、平均誤差 ±{cents} cents（{stage}）敢不敢來挑戰同一關？ 👉 {url}",
-      ch_res_share_pitch_crash: "我在 Pocket Drummer「音準闖關」第 {failGate} 門走音急煞（{errDir} {cents} cents）當場撞牆 😂 換你開口挑戰同一關，看撐得到第幾門 👉 {url}"
+      ch_res_share_pitch_crash: "我在 Pocket Drummer「音準闖關」第 {failGate} 門走音急煞（{errDir} {cents} cents）當場撞牆 😂 換你開口挑戰同一關，看撐得到第幾門 👉 {url}",
+
+      /* v37.0 Blind Beat v2 & Pitch Run v2 (Rush / Songs / Selfie PIP / Percentile) */
+      ch_dismiss: "知道了",
+      ch_bb_percentile: "超越 {pct}% 挑戰者",
+      ch_bb_axis_early: "← 搶拍",
+      ch_bb_axis_late: "拖拍 →",
+      ch_bb_miss: "漏拍",
+      ch_pitch_variant_rush: "⚡ 推牆速通",
+      ch_pitch_variant_survival: "♥ 3 命生存",
+      ch_pitch_cam_off: "📷 自拍框",
+      ch_pitch_cam_on: "📷 自拍框：開",
+      ch_pitch_cam_denied: "無法開啟前鏡頭（未授權或裝置不支援），已關閉自拍框，音準闖關不受影響。",
+      ch_res_percentile: "超越 {pct}% 挑戰者",
+      ch_res_rush_time: "速通 {sec}",
+      ch_pr_stage_doremi: "Do-Re-Mi 音階速通",
+      ch_pr_stage_doremi_sub: "唱準七色音階・推牆拚秒數",
+      ch_pr_stage_song_twinkle: "名曲・小星星",
+      ch_pr_stage_song_twinkle_sub: "經典旋律闖關・過關旋律回放",
+      ch_pr_stage_song_ode: "名曲・歡樂頌",
+      ch_pr_stage_song_ode_sub: "貝多芬經典樂句・穩鎖音高",
+      ch_pr_stage_song_birthday: "名曲・生日快樂",
+      ch_pr_stage_song_birthday_sub: "完整唱完送祝福・自動回放",
+      ch_pr_variant_rush: "速通推牆",
+      ch_pr_variant_survival: "三命生存",
+      ch_pr_rush_push: "鎖音推牆中…",
+      ch_pr_rush_break: "破牆！",
+      ch_pr_rush_listen: "聽導音…",
+      ch_pr_rush_aim_up: "再唱高一點 ▲",
+      ch_pr_rush_aim_down: "再唱低一點 ▼",
+      ch_pr_rush_cleared: "速通破關！{sec} 秒",
+      ch_pr_rush_replay: "正在回放過關旋律…",
+      ch_pr_rush_touch_hint: "上下拖曳對準瞄準環・穩住 0.35 秒推破音牆",
+      ch_pr_cam_on: "自拍框已開啟（僅裝置端顯示）",
+      ch_pr_cam_denied: "未取得鏡頭權限，自拍框未開啟；不影響音準闖關。",
+      ch_pr_cam_unavailable: "此瀏覽器不支援前置鏡頭自拍框。",
+      ch_pr_cam_local_tag: "本機自拍"
     },
     en: {
       protoTag: "OhWhatIf · Offline Session Drummer",
@@ -1185,7 +1221,43 @@
       ch_res_copied_toast: "Copied your result and same-stage challenge link—ready to share.",
       ch_res_share_blind: "I scored [{rank}] on Pocket Drummer Blind Beat! After 2 silent bars: {errText} ({bpm} BPM · {groove}) 🥁 Think your internal clock can beat mine? {url}",
       ch_res_share_pitch_clear: "I scored [{rank}] on Pocket Drummer Pitch Run ({verifyBadge})! Cleared {cleared}/{total} gates · avg ±{cents}¢ ({stage}). Try the exact same run 👉 {url}",
-      ch_res_share_pitch_crash: "I crashed on Gate {failGate} in Pocket Drummer Pitch Run ({errDir} {cents}¢)! Think you can clear {stage}? 👉 {url}"
+      ch_res_share_pitch_crash: "I crashed on Gate {failGate} in Pocket Drummer Pitch Run ({errDir} {cents}¢)! Think you can clear {stage}? 👉 {url}",
+
+      /* v37.0 Blind Beat v2 & Pitch Run v2 (Rush / Songs / Selfie PIP / Percentile) */
+      ch_dismiss: "Dismiss",
+      ch_bb_percentile: "Beat {pct}% of challengers",
+      ch_bb_axis_early: "← EARLY",
+      ch_bb_axis_late: "LATE →",
+      ch_bb_miss: "MISS",
+      ch_pitch_variant_rush: "⚡ Speedrun",
+      ch_pitch_variant_survival: "♥ 3-Life",
+      ch_pitch_cam_off: "📷 Selfie",
+      ch_pitch_cam_on: "📷 Selfie: On",
+      ch_pitch_cam_denied: "Camera access denied or unavailable — selfie frame turned off. Pitch Run still works normally.",
+      ch_res_percentile: "Beat {pct}% of challengers",
+      ch_res_rush_time: "Speedrun {sec}",
+      ch_pr_stage_doremi: "Do-Re-Mi Scale Rush",
+      ch_pr_stage_doremi_sub: "Lock all 7 solfege walls as fast as you can",
+      ch_pr_stage_song_twinkle: "Song · Twinkle Star",
+      ch_pr_stage_song_twinkle_sub: "Classic melody rush · full playback on clear",
+      ch_pr_stage_song_ode: "Song · Ode to Joy",
+      ch_pr_stage_song_ode_sub: "Beethoven melody · lock every note",
+      ch_pr_stage_song_birthday: "Song · Happy Birthday",
+      ch_pr_stage_song_birthday_sub: "Sing the full song · replay on clear",
+      ch_pr_variant_rush: "Rush",
+      ch_pr_variant_survival: "Survival",
+      ch_pr_rush_push: "Locking wall…",
+      ch_pr_rush_break: "BREAK!",
+      ch_pr_rush_listen: "Listen…",
+      ch_pr_rush_aim_up: "Sing higher ▲",
+      ch_pr_rush_aim_down: "Sing lower ▼",
+      ch_pr_rush_cleared: "CLEARED IN {sec}s!",
+      ch_pr_rush_replay: "Replaying cleared melody…",
+      ch_pr_rush_touch_hint: "Drag vertically onto the ring & hold 0.35s to break",
+      ch_pr_cam_on: "Selfie frame on (on-device only)",
+      ch_pr_cam_denied: "Camera permission denied — selfie frame off. Pitch Run still works normally.",
+      ch_pr_cam_unavailable: "Front camera preview is unavailable in this browser.",
+      ch_pr_cam_local_tag: "LOCAL CAM"
     }
   };
 

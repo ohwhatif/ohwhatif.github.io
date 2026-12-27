@@ -1,8 +1,9 @@
 /* ============================================================================
- * Pocket Drummer — Main Application Controller (v36.0)
+ * Pocket Drummer — Main Application Controller (v37.0)
  * ============================================================================
  * Architecture (clean, single-responsibility modules):
  *   - storage-share.js  : APP_VERSION, validated localStorage & share/challenge URLs
+ *   - telemetry.js      : Zero-cookie GoatCounter funnel telemetry & ?debug=metrics panel
  *   - i18n.js           : Bilingual copy (zh-Hant / en), 10 kit colors, crate tabs
  *   - drum-samples.js   : 25 phase-aligned VCSL CC0 samples & loudness matching
  *   - drum-engine.js    : Zero-latency hybrid acoustic/synth engine & scheduler
@@ -24,10 +25,37 @@
   "use strict";
 
   var STORAGE = window.PocketStorage || {};
-  var APP_VER = STORAGE.APP_VERSION || "36.0";
+  var APP_VER = STORAGE.APP_VERSION || "37.0";
   var WORKLET_URL = "./mic-worklet.js?v=" + APP_VER;
   var SYNC_WORKER_URL = "./sync-worker.js?v=" + APP_VER;
   var NEURAL_WORKER_URL = "./neural-worker.js?v=" + APP_VER;
+
+  var TELEMETRY_ID_RE = /^[a-z0-9_-]+$/;
+  var WEBVIEW_UA_RE = /Line\/|Instagram|Barcelona|Threads|FBAN|FBAV|MicroMessenger|BytedanceWebview|Musical_ly|TikTok|WebView/i;
+
+  function trackMetric(path, opts) {
+    if (window.PocketTelemetry && typeof window.PocketTelemetry.track === "function") {
+      window.PocketTelemetry.track(path, opts);
+    }
+  }
+
+  function trackMetricOnce(path, opts) {
+    if (window.PocketTelemetry && typeof window.PocketTelemetry.trackOnce === "function") {
+      window.PocketTelemetry.trackOnce(path, opts);
+    }
+  }
+
+  function startMetricDwell(key, path, minMs) {
+    if (window.PocketTelemetry && typeof window.PocketTelemetry.startDwell === "function") {
+      window.PocketTelemetry.startDwell(key, path, minMs);
+    }
+  }
+
+  function stopMetricDwell(key) {
+    if (window.PocketTelemetry && typeof window.PocketTelemetry.stopDwell === "function") {
+      window.PocketTelemetry.stopDwell(key);
+    }
+  }
 
   var AUDIO_CFG = {
     preampInit: 4.0,          /* Initial Stage-1 linear preamp gain (for raw OS mic) */
@@ -731,6 +759,28 @@
     }
   }
 
+  function syncPlaybackDwell(playing) {
+    var inChallenge = document.body && document.body.getAttribute("data-app-tab") === "challenge";
+    if (!playing || inChallenge) {
+      stopMetricDwell("groove");
+      stopMetricDwell("kit");
+      return;
+    }
+    var gid = (selectedGroove && typeof selectedGroove.id === "string") ? selectedGroove.id : "";
+    if (gid && TELEMETRY_ID_RE.test(gid) && findGrooveById(gid)) {
+      startMetricDwell("groove", "nd/groove/top/" + gid, 8000);
+    } else {
+      stopMetricDwell("groove");
+    }
+    var kid = (engine && typeof engine.kit === "string") ? engine.kit : "";
+    var validKits = STORAGE && STORAGE.VALID_KITS;
+    if (kid && TELEMETRY_ID_RE.test(kid) && (!validKits || validKits[kid])) {
+      startMetricDwell("kit", "nd/kit/top/" + kid, 8000);
+    } else {
+      stopMetricDwell("kit");
+    }
+  }
+
   function stopDrummerForChallenge() {
     refineGen += 1;
     hideAbstainCard();
@@ -742,6 +792,7 @@
       engine.stop();
       setPlayUI(false);
     }
+    syncPlaybackDwell(false);
     stageView.updateSyncPill(null);
   }
 
@@ -1019,6 +1070,13 @@
     stageView.updateHud();
     stageView.ensureLoop();
     syncWakeLock();
+    var inChallengeTab = document.body && document.body.getAttribute("data-app-tab") === "challenge";
+    if (playing && !inChallengeTab) {
+      trackMetricOnce("nd/act/play_drum");
+      syncPlaybackDwell(true);
+    } else {
+      syncPlaybackDwell(false);
+    }
   }
 
   function setKitUI(kit, previewTap) {
@@ -1051,6 +1109,7 @@
         stageView.spawnRipple(0.5, 0.64, 0.8, I18N.getKitRgb(engine.kit));
       }
     }
+    if (engine.isPlaying) syncPlaybackDwell(true);
     scheduleSaveState();
   }
 
@@ -1143,6 +1202,7 @@
       checkTakeFiveEaster();
     }
     stageView.ensureLoop();
+    if (engine.isPlaying) syncPlaybackDwell(true);
     scheduleSaveState();
   }
 
@@ -1538,6 +1598,7 @@
     var myMicGen = ++micSessionGen;
     isStartingMic = true;
     isTabAudioSession = wantTabAudio;
+    trackMetricOnce("nd/act/listen_mic");
     setAudioSessionType(wantTabAudio ? "playback" : "play-and-record");
 
     var streamPromise = wantTabAudio
@@ -1777,6 +1838,7 @@
 
   /* ---- Tap Tempo, Share & Language Switching ---- */
   function handleTap(ev) {
+    trackMetricOnce("nd/act/tap_tempo");
     hideAbstainCard();
     stopActiveListeningOrCal();
     var perfNow = performance.now();
@@ -2139,8 +2201,36 @@
     }
     selectGroove(defaultG1, true);
     var urlLang = "";
-    try { urlLang = (new URLSearchParams(window.location.search).get("lang") || "").toLowerCase(); } catch (_) {}
+    var urlParams = null;
+    try {
+      urlParams = new URLSearchParams(window.location.search);
+      urlLang = (urlParams.get("lang") || "").toLowerCase();
+    } catch (_) {}
     var challengeParams = STORAGE.parseChallengeUrl ? STORAGE.parseChallengeUrl(window.location.search) : null;
+    var uaStr = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
+    if (WEBVIEW_UA_RE.test(uaStr)) {
+      trackMetricOnce("nd/visit/webview");
+    }
+    var hasRivalParam = Boolean(
+      (challengeParams && (challengeParams.rival || challengeParams.target !== null)) ||
+      (urlParams && (
+        (urlParams.get("rival") || "").trim() ||
+        (urlParams.get("target") || "").trim() ||
+        (urlParams.get("targetMs") || "").trim() ||
+        (urlParams.get("targetCents") || "").trim()
+      ))
+    );
+    if (hasRivalParam) {
+      trackMetricOnce("nd/visit/rival");
+    }
+    var modeQuery = urlParams ? (urlParams.get("mode") || "").trim().toLowerCase() : "";
+    if (modeQuery === "blind" || (challengeParams && challengeParams.mode === "blind")) {
+      trackMetricOnce("nd/visit/blind");
+    } else if (modeQuery === "pitch" || (challengeParams && challengeParams.mode === "pitch")) {
+      trackMetricOnce("nd/visit/pitch");
+    } else {
+      trackMetricOnce("nd/visit/direct");
+    }
     var sharedSnap = (!challengeParams && STORAGE.parseShareUrl) ? STORAGE.parseShareUrl(window.location.search, grooves) : null;
     var savedSnap = (!sharedSnap && STORAGE.loadLastState) ? STORAGE.loadLastState(grooves) : null;
     var isReturningVisitor = Boolean(savedSnap || hasSavedThemePref || visitedBefore);
@@ -2476,6 +2566,7 @@
       }, opts || {});
       window.PocketGrooveCard.exportCard(vinylCanvas, st, cfg).then(function (res) {
         if (res && res.method !== "cancelled") {
+          trackMetric("nd/share/vinyl_card");
           setStatus(t("vinylExported", { name: res.filename || (res.catNo + ".png") }));
         }
       }).catch(function () {});
@@ -2802,6 +2893,7 @@
         setMoreSheetOpen(false);
         setVinylModalOpen(false);
         stopDrummerForChallenge();
+        trackMetricOnce("nd/act/open_challenge");
         if (!(opts && opts.skipAutoEnter) && challengeHub && typeof challengeHub.onEnter === "function") {
           challengeHub.onEnter();
         }

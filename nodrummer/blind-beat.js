@@ -898,6 +898,93 @@
     return Object.assign({ code: "C" }, RANKS.C);
   }
 
+  /* ---- Log-Normal CDF Percentile Model (Stage-Calibrated, Strictly Monotonic) ---- */
+  var PERCENTILE_STAGE_PARAMS = {
+    "bb-pop":    { medianMs: 28, sigma: 0.56 },
+    "bb-ukg":    { medianMs: 31, sigma: 0.58 },
+    "bb-jersey": { medianMs: 33, sigma: 0.60 },
+    "bb-54":     { medianMs: 40, sigma: 0.62 }
+  };
+
+  function erfApprox(x) {
+    /* Abramowitz & Stegun 7.1.26 (max error < 1.5e-7, strictly monotonic on R) */
+    var sign = x < 0 ? -1 : 1;
+    var ax = Math.abs(x);
+    var t = 1 / (1 + 0.3275911 * ax);
+    var poly = (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+    return sign * (1 - poly * Math.exp(-ax * ax));
+  }
+
+  function normalCdf(z) {
+    if (!isFinite(z)) return z > 0 ? 1 : 0;
+    return 0.5 * (1 + erfApprox(z / Math.SQRT2));
+  }
+
+  function getPercentileParams(stageOrOpts) {
+    var opts = (typeof stageOrOpts === "string")
+      ? { stageId: stageOrOpts }
+      : (stageOrOpts && typeof stageOrOpts === "object" ? stageOrOpts : {});
+    var sid = opts.stageId || opts.stage || "";
+    if (sid && sid !== "daily") {
+      var found = findStageDef(sid);
+      if (found && PERCENTILE_STAGE_PARAMS[found.id]) {
+        return {
+          medianMs: PERCENTILE_STAGE_PARAMS[found.id].medianMs,
+          sigma: PERCENTILE_STAGE_PARAMS[found.id].sigma
+        };
+      }
+      if (PERCENTILE_STAGE_PARAMS[sid]) {
+        return {
+          medianMs: PERCENTILE_STAGE_PARAMS[sid].medianMs,
+          sigma: PERCENTILE_STAGE_PARAMS[sid].sigma
+        };
+      }
+    }
+
+    var bpm = clamp(Number(opts.bpm) || 108, 50, 200);
+    var meter = opts.meter || (opts.beatsPerBar === 5 ? "5/4" : (opts.beatsPerBar === 3 ? "3/4" : "4/4"));
+    var medianMs = 28;
+    var sigma = 0.56;
+
+    if (meter === "5/4") {
+      medianMs *= 1.40;
+      sigma += 0.05;
+    } else if (meter === "3/4") {
+      medianMs *= 1.12;
+      sigma += 0.02;
+    }
+
+    if (bpm < 96) {
+      medianMs += (96 - bpm) * 0.35;
+      if (bpm <= 88) sigma += 0.02;
+    } else if (bpm > 122) {
+      medianMs += (bpm - 122) * 0.22;
+      if (bpm >= 128) sigma += 0.02;
+    }
+
+    return {
+      medianMs: round1(clamp(medianMs, 24, 52)),
+      sigma: Math.round(clamp(sigma, 0.45, 0.72) * 100) / 100
+    };
+  }
+
+  /**
+   * Computes integer percentile 1..99 ("Beat X% of challengers") from MAE (ms)
+   * using a difficulty-calibrated Log-Normal survival function:
+   *   P(MAE_pop > maeMs) = Phi((ln(medianMs) - ln(maeMs)) / sigma)
+   * Strictly non-increasing with respect to maeMs.
+   */
+  function computePercentile(maeMs, stageOrOpts) {
+    if (typeof maeMs !== "number" || isNaN(maeMs)) return 1;
+    if (maeMs <= 0) return 99;
+    if (!isFinite(maeMs)) return 1;
+    var p = getPercentileParams(stageOrOpts);
+    var mu = Math.log(p.medianMs);
+    var z = (mu - Math.log(maeMs)) / p.sigma;
+    var pct = normalCdf(z) * 100;
+    return clamp(Math.round(pct), 1, 99);
+  }
+
   /**
    * End-to-end pure scoring pipeline (used by both live engine and Node unit tests).
    */
@@ -908,6 +995,7 @@
     var beatSec = 60.0 / bpm;
     var t0Sec = (typeof cfg.t0Sec === "number" && isFinite(cfg.t0Sec)) ? cfg.t0Sec : 0;
     var anchorBars = (cfg.anchorBars === 2) ? 2 : 1;
+    var meterStr = cfg.meter || (bpb === 5 ? "5/4" : (bpb === 3 ? "3/4" : "4/4"));
 
     var lockInStart = bpb;
     var lockInCount = bpb * anchorBars;
@@ -933,16 +1021,27 @@
     }
 
     var rank = classifyRank(evalRes);
+    var pctOpts = {
+      stageId: cfg.stageId || cfg.stage || null,
+      bpm: bpm,
+      meter: meterStr,
+      beatsPerBar: bpb
+    };
+    var percentile = evalRes.valid ? computePercentile(evalRes.maeMs, pctOpts) : null;
+    var percentileParams = getPercentileParams(pctOpts);
+
     return Object.assign({}, evalRes, {
       mode: "blind",
       bpm: bpm,
       beatsPerBar: bpb,
-      meter: cfg.meter || (bpb === 5 ? "5/4" : (bpb === 3 ? "3/4" : "4/4")),
+      meter: meterStr,
       anchorSec: anchor.anchorSec,
       anchorMs: anchor.anchorMs,
       anchorValidCount: anchor.validCount,
       compensated: anchor.compensated,
       anchorExtended: anchorBars > 1,
+      percentile: percentile,
+      percentileParams: percentileParams,
       rank: rank
     });
   }
@@ -968,6 +1067,7 @@
     var setAudioSessionType = (typeof d.setAudioSessionType === "function")
       ? d.setAudioSessionType
       : function () {};
+    var onStart = (typeof d.onStart === "function") ? d.onStart : function () {};
     var onComplete = (typeof d.onComplete === "function") ? d.onComplete : function () {};
     var onPhaseChange = (typeof d.onPhaseChange === "function") ? d.onPhaseChange : function () {};
     var onAbort = (typeof d.onAbort === "function") ? d.onAbort : function () {};
@@ -987,6 +1087,7 @@
       revealTriggered: false,
       revealAudioSec: 0,
       finishAudioSec: 0,
+      blackoutStartAudioSec: 0,
       blackoutChoked: false,
       clockOffsetSec: 0,
       clockSamples: [],
@@ -997,6 +1098,8 @@
       lastResult: null,
       abortReason: null,
       ripples: [],
+      blackoutPulses: [],
+      scheduledHits: [],
       beatFlashAge: 10,
       lastBeatVisualIdx: -1,
       revealFlashAge: 10,
@@ -1320,6 +1423,20 @@
       if (vRim > 0 && typeof engine.triggerRim === "function") {
         engine.triggerRim(t, vRim, 1.0);
       }
+
+      /* Record actual Web Audio drum strike timestamps for strike-locked canvas motion */
+      if (vKick > 0 || vSnare > 0 || isRevealDownbeat) {
+        state.scheduledHits.push({
+          timeSec: t,
+          kick: vKick,
+          snare: vSnare,
+          isDownbeat: stepInBar === 0,
+          isReveal: Boolean(isRevealDownbeat)
+        });
+        if (state.scheduledHits.length > 48) {
+          state.scheduledHits.splice(0, state.scheduledHits.length - 48);
+        }
+      }
     }
 
     function computeTimelineLayout() {
@@ -1354,6 +1471,7 @@
       if (!state.active || state.phase === "aborted") return state.lastResult;
       var cfg = state.stageConfig;
       var scored = scoreBlindBeatRun({
+        stageId: cfg.id,
         bpm: cfg.bpm,
         beatsPerBar: cfg.beatsPerBar,
         meter: cfg.meter,
@@ -1391,13 +1509,15 @@
       if (elapsedBeats >= tl.revealBeat) {
         if (!state.revealTriggered) {
           state.revealTriggered = true;
-          state.revealFlashAge = 0;
+          state.revealAudioSec = state.t0Sec + tl.revealBeat * state.beatSec;
+          state.revealFlashAge = Math.max(0, now - state.revealAudioSec);
           finalizeRun();
           setPhase("reveal");
         }
       } else if (elapsedBeats >= tl.blackoutStartBeat) {
         if (!state.blackoutChoked) {
           state.blackoutChoked = true;
+          state.blackoutStartAudioSec = state.t0Sec + tl.blackoutStartBeat * state.beatSec;
           chokeActiveAudio();
         }
         if (state.phase !== "blackout") {
@@ -1493,6 +1613,8 @@
         state.ripples.push({ age: 0, kind: "anchor" });
       } else {
         state.ripples.push({ age: 0, kind: "blackout" });
+        state.blackoutPulses.push({ age: 0 });
+        if (state.blackoutPulses.length > 12) state.blackoutPulses.shift();
       }
     }
 
@@ -1523,7 +1645,36 @@
       return false;
     }
 
-    /* ---- 60fps Studio Oscilloscope Canvas Renderer (Layered Phosphor, No Blur) ---- */
+    /* ---- 60fps Studio Oscilloscope Canvas Renderer (Layered Vector, Zero Blur) ---- */
+    var EARLY_BAR_COLOR = "#4CC9F0";
+    var LATE_BAR_COLOR = "#FF8657";
+
+    function safeRgbTriplet(raw, fallback) {
+      var s = String(raw || "").trim();
+      if (/^\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}$/.test(s)) return s;
+      return fallback;
+    }
+
+    function sampleDrumStrikeEnergy(nowAudioSec) {
+      var kickE = 0;
+      var snareE = 0;
+      var hits = state.scheduledHits;
+      for (var i = hits.length - 1; i >= 0; i -= 1) {
+        var age = nowAudioSec - hits[i].timeSec;
+        if (age < 0) continue;
+        if (age > 0.24) break;
+        if (hits[i].kick > 0) {
+          var ke = hits[i].kick * Math.exp(-age * 16);
+          if (ke > kickE) kickE = ke;
+        }
+        if (hits[i].snare > 0) {
+          var se = hits[i].snare * Math.exp(-age * 20);
+          if (se > snareE) snareE = se;
+        }
+      }
+      return { kick: clamp(kickE, 0, 1), snare: clamp(snareE, 0, 1) };
+    }
+
     function resizeCanvasIfNeeded() {
       if (!canvas) return { w: 360, h: 360, dpr: 1 };
       var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
@@ -1540,6 +1691,7 @@
     }
 
     function strokeGlowCircle(ctx, cx, cy, r, color, coreWidth, alpha) {
+      if (r <= 0 || alpha <= 0.004) return;
       ctx.save();
       ctx.strokeStyle = color;
       ctx.globalAlpha = alpha * 0.16;
@@ -1586,70 +1738,289 @@
       ctx.restore();
     }
 
-    function drawDeviationBarsOnStage(ctx, w, h, res) {
-      var padX = Math.max(24, w * 0.10);
-      var barTop = h * 0.42;
-      var barAreaH = Math.min(h * 0.46, 220);
+    function drawBlackoutHeartbeatLine(ctx, w, traceY, cx, minDim, breath) {
+      var tracePad = clamp(w * 0.085, 22, 56);
+      var leftX = tracePad;
+      var rightX = w - tracePad;
+      var halfSpan = Math.max(40, (rightX - leftX) * 0.5);
+      var spikeAmp = clamp(minDim * 0.072, 13, 24);
+      var pulses = state.blackoutPulses;
+
+      ctx.save();
+      /* Subtle center hairline baseline */
+      ctx.strokeStyle = palette.line;
+      ctx.globalAlpha = 0.24 + breath * 0.16;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(leftX, traceY);
+      ctx.lineTo(rightX, traceY);
+      ctx.stroke();
+
+      /* Reduced-motion fallback: static baseline + brief center confirmation tick on user tap */
+      if (reducedMotion) {
+        var recentTap = 0;
+        for (var rm = 0; rm < pulses.length; rm += 1) {
+          if (pulses[rm].age < 0.26) {
+            var a = 1 - pulses[rm].age / 0.26;
+            if (a > recentTap) recentTap = a;
+          }
+        }
+        ctx.fillStyle = recentTap > 0 ? palette.accent : palette.inkMuted;
+        ctx.globalAlpha = 0.35 + recentTap * 0.6;
+        ctx.beginPath();
+        ctx.arc(cx, traceY, 2.8 + recentTap * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+
+      /* User-tap driven symmetric ECG heartbeat trace (0% beat-grid leakage!) */
+      var samples = 96;
+      var ptsX = new Array(samples + 1);
+      var ptsY = new Array(samples + 1);
+      var peakEnergy = 0;
+
+      for (var i = 0; i <= samples; i += 1) {
+        var u = i / samples;
+        var x = leftX + (rightX - leftX) * u;
+        var distFromCenter = Math.abs(x - cx);
+        var dy = 0;
+
+        for (var p = 0; p < pulses.length; p += 1) {
+          var age = pulses[p].age;
+          if (age > 1.15) continue;
+          var front = (age / 1.15) * halfSpan;
+          var s = (distFromCenter - front) / 13.5;
+          if (s > -3.2 && s < 3.2) {
+            var env = Math.exp(-s * s * 0.85);
+            var qrs = (Math.sin(s * 2.4) * 0.36 - Math.cos(s * 1.9) * 0.94) * env;
+            var fade = 1 - age / 1.15;
+            dy += qrs * spikeAmp * fade * fade;
+          }
+          if (age < 0.24) {
+            var cBoost = 1 - age / 0.24;
+            if (cBoost > peakEnergy) peakEnergy = cBoost;
+          }
+        }
+
+        ptsX[i] = x;
+        ptsY[i] = traceY + dy;
+      }
+
+      /* Outer soft phosphor trace (no blur filter) */
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.strokeStyle = palette.accent;
+      ctx.globalAlpha = 0.16 + breath * 0.10 + peakEnergy * 0.16;
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.moveTo(ptsX[0], ptsY[0]);
+      for (var k1 = 1; k1 <= samples; k1 += 1) ctx.lineTo(ptsX[k1], ptsY[k1]);
+      ctx.stroke();
+
+      /* Razor core cardiac line */
+      ctx.strokeStyle = palette.ink;
+      ctx.globalAlpha = 0.52 + breath * 0.18 + peakEnergy * 0.26;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(ptsX[0], ptsY[0]);
+      for (var k2 = 1; k2 <= samples; k2 += 1) ctx.lineTo(ptsX[k2], ptsY[k2]);
+      ctx.stroke();
+
+      /* Center origin node (pulses ONLY on user tap) */
+      ctx.fillStyle = peakEnergy > 0.05 ? palette.accent : palette.inkMuted;
+      ctx.globalAlpha = 0.45 + peakEnergy * 0.55;
+      ctx.beginPath();
+      ctx.arc(cx, traceY, 2.5 + peakEnergy * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawRevealDropBurst(ctx, w, h, cx, cy, minDim, verdictColor, revealAge) {
+      if (reducedMotion || revealAge < 0 || revealAge > 0.60) return;
+      ctx.save();
+
+      /* 1. Full-canvas expanding radial flash wash */
+      if (revealAge < 0.42) {
+        var washU = revealAge / 0.42;
+        var washAlpha = (1 - washU) * (1 - washU) * 0.26;
+        var maxR = Math.max(w, h) * (0.35 + washU * 0.65);
+        var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR);
+        grad.addColorStop(0, verdictColor);
+        grad.addColorStop(0.55, verdictColor);
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.globalAlpha = washAlpha;
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      /* 2. Dual shockwave rings (layered vector glow, 0 blur) */
+      if (revealAge < 0.52) {
+        var u1 = revealAge / 0.52;
+        var e1 = 1 - Math.pow(1 - u1, 3);
+        var r1 = 20 + e1 * Math.max(w, h) * 0.62;
+        strokeGlowCircle(ctx, cx, cy, r1, verdictColor, 2.6, (1 - u1) * 0.85);
+      }
+      if (revealAge > 0.06 && revealAge < 0.58) {
+        var u2 = (revealAge - 0.06) / 0.52;
+        var e2 = 1 - Math.pow(1 - u2, 3);
+        var r2 = 14 + e2 * Math.max(w, h) * 0.48;
+        strokeGlowCircle(ctx, cx, cy, r2, palette.ink, 1.6, (1 - u2) * 0.48);
+      }
+
+      /* 3. 16 deterministic precision radial burst rays */
+      if (revealAge < 0.40) {
+        var ur = revealAge / 0.40;
+        var er = 1 - Math.pow(1 - ur, 3);
+        var innerR = minDim * (0.14 + er * 0.26);
+        var outerR = minDim * (0.24 + er * 0.44);
+        ctx.strokeStyle = verdictColor;
+        ctx.lineCap = "round";
+        ctx.lineWidth = 2.0;
+        ctx.globalAlpha = (1 - ur) * 0.72;
+        for (var i = 0; i < 16; i += 1) {
+          var ang = (i * Math.PI * 2) / 16;
+          var cosA = Math.cos(ang);
+          var sinA = Math.sin(ang);
+          ctx.beginPath();
+          ctx.moveTo(cx + cosA * innerR, cy + sinA * innerR);
+          ctx.lineTo(cx + cosA * outerR, cy + sinA * outerR);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawDeviationBarsOnStage(ctx, w, h, res, revealAge, barTop, barAreaH) {
+      var padX = clamp(w * 0.105, 32, 58);
       var midX = w * 0.5;
-      var halfSpan = (w - padX * 2) * 0.5;
+      var halfSpan = Math.max(40, (w - padX * 2) * 0.5);
       var maxMs = 90;
-      var n = res.beatErrorsMs.length || 8;
+      var errs = Array.isArray(res.beatErrorsMs) ? res.beatErrorsMs : [];
+      var n = errs.length || 8;
       var rowH = barAreaH / n;
+      var bpb = state.stageConfig.beatsPerBar || 4;
+      var barDur = Math.max(1.2, bpb * state.beatSec);
+      var stagger = Math.min(0.072, (barDur * 0.46) / Math.max(1, n));
+      var growDur = 0.20;
+      var instant = Boolean(reducedMotion || state.phase === "finished");
+
+      ctx.save();
+
+      /* Pocket ±12ms reference corridor */
+      var pocketW = (12 / maxMs) * halfSpan;
+      ctx.fillStyle = palette.live;
+      ctx.globalAlpha = 0.08;
+      ctx.fillRect(midX - pocketW, barTop - 4, pocketW * 2, barAreaH + 8);
 
       /* Center zero-error axis */
-      ctx.save();
       ctx.strokeStyle = palette.inkFaint;
-      ctx.globalAlpha = 0.45;
+      ctx.globalAlpha = 0.48;
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.moveTo(midX, barTop - 14);
-      ctx.lineTo(midX, barTop + barAreaH + 6);
+      ctx.moveTo(midX, barTop - 12);
+      ctx.lineTo(midX, barTop + barAreaH + 4);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      /* Axis captions */
-      ctx.font = "600 11px " + FONT_MONO;
-      ctx.fillStyle = palette.inkMuted;
-      ctx.globalAlpha = 0.85;
+      /* Early (cyan) / Pocket (mint) / Late (coral-orange) axis captions */
+      ctx.font = "700 10.5px " + FONT_MONO;
+      ctx.globalAlpha = 0.90;
       ctx.textAlign = "left";
-      ctx.fillText(isEn() ? "← EARLY" : "← 搶拍", padX, barTop - 16);
+      ctx.fillStyle = EARLY_BAR_COLOR;
+      ctx.fillText(tr("ch_bb_axis_early", "← 搶拍", "← EARLY"), padX, barTop - 12);
       ctx.textAlign = "center";
-      ctx.fillText("0 ms", midX, barTop - 16);
+      ctx.fillStyle = palette.live;
+      ctx.fillText("0 ms", midX, barTop - 12);
       ctx.textAlign = "right";
-      ctx.fillText(isEn() ? "LATE →" : "拖拍 →", w - padX, barTop - 16);
+      ctx.fillStyle = LATE_BAR_COLOR;
+      ctx.fillText(tr("ch_bb_axis_late", "拖拍 →", "LATE →"), w - padX, barTop - 12);
+
+      var valFontPx = rowH < 17 ? 9.5 : 10.5;
+      var trackH = clamp(rowH * 0.50, 7, 15);
+      var barH = clamp(rowH * 0.48, 6, 14);
 
       for (var i = 0; i < n; i += 1) {
         var cy = barTop + rowH * (i + 0.5);
-        var err = res.beatErrorsMs[i];
+        var err = errs[i];
+        var rawG = instant ? 1 : clamp((revealAge - (0.06 + i * stagger)) / growDur, 0, 1);
+        var easeG = 1 - Math.pow(1 - rawG, 3);
+
+        /* Beat index on left margin */
+        ctx.fillStyle = palette.inkFaint;
+        ctx.globalAlpha = 0.78;
+        ctx.font = "600 10px " + FONT_MONO;
+        ctx.textAlign = "right";
+        ctx.fillText("#" + (i + 1), padX - 6, cy + 3.5);
+
         /* Track baseline */
         ctx.fillStyle = palette.surface;
-        ctx.globalAlpha = 0.7;
-        ctx.fillRect(padX, cy - Math.max(4, rowH * 0.24), w - padX * 2, Math.max(8, rowH * 0.48));
+        ctx.globalAlpha = 0.72;
+        ctx.fillRect(padX, cy - trackH * 0.5, w - padX * 2, trackH);
 
-        if (err === null) {
-          ctx.fillStyle = palette.rec;
-          ctx.globalAlpha = 0.9;
-          ctx.font = "600 11px " + FONT_MONO;
-          ctx.textAlign = "center";
-          ctx.fillText(isEn() ? "MISS" : "漏拍", midX, cy + 4);
-        } else {
-          var norm = clamp(err / maxMs, -1, 1);
-          var barW = Math.max(4, Math.abs(norm) * halfSpan);
-          var bx = norm >= 0 ? midX : (midX - barW);
-          var absE = Math.abs(err);
-          var barCol = absE <= 15 ? palette.live : (absE <= 32 ? palette.accent : palette.rec);
-          ctx.fillStyle = barCol;
-          ctx.globalAlpha = 0.92;
-          var bh = Math.max(6, rowH * 0.44);
-          ctx.fillRect(bx, cy - bh * 0.5, barW, bh);
+        if (err === null || err === undefined) {
+          if (rawG > 0.25) {
+            ctx.fillStyle = palette.rec;
+            ctx.globalAlpha = clamp((rawG - 0.25) / 0.75, 0, 1) * 0.92;
+            ctx.font = "700 " + valFontPx + "px " + FONT_MONO;
+            ctx.textAlign = "center";
+            ctx.fillText(tr("ch_bb_miss", "漏拍", "MISS"), midX, cy + 3.5);
+          }
+          continue;
+        }
 
-          /* Beat number on left */
-          ctx.fillStyle = palette.inkFaint;
-          ctx.globalAlpha = 0.78;
-          ctx.font = "600 10px " + FONT_MONO;
-          ctx.textAlign = "right";
-          ctx.fillText("#" + (i + 1), padX - 6, cy + 3.5);
+        if (easeG <= 0.005) continue;
+
+        var norm = clamp(err / maxMs, -1, 1);
+        var fullBarW = Math.max(4, Math.abs(norm) * halfSpan);
+        var curBarW = Math.max(2, fullBarW * easeG);
+        var bx = norm >= 0 ? midX : (midX - curBarW);
+        var absE = Math.abs(err);
+        /* Distinct Early (cyan) vs Pocket (mint) vs Late (warm coral) color coding */
+        var barCol = absE <= 12
+          ? palette.live
+          : (err < 0 ? EARLY_BAR_COLOR : (absE > 38 ? palette.rec : LATE_BAR_COLOR));
+
+        ctx.fillStyle = barCol;
+        ctx.globalAlpha = 0.92;
+        ctx.fillRect(bx, cy - barH * 0.5, curBarW, barH);
+
+        /* Crisp leading-edge tip accent while growing */
+        if (!instant && rawG > 0.04 && rawG < 0.98) {
+          var tipX = norm >= 0 ? (bx + curBarW - 2) : bx;
+          ctx.fillStyle = palette.ink;
+          ctx.globalAlpha = 0.85;
+          ctx.fillRect(tipX, cy - barH * 0.5, 2, barH);
+        }
+
+        /* Exact signed ms readout beside each bar */
+        if (rawG > 0.35) {
+          var lblAlpha = clamp((rawG - 0.35) / 0.55, 0, 1);
+          var msStr = (err > 0 ? "+" : "") + err + "ms";
+          ctx.font = "700 " + valFontPx + "px " + FONT_MONO;
+          ctx.fillStyle = palette.ink;
+          ctx.globalAlpha = lblAlpha * 0.94;
+          var estW = msStr.length * (valFontPx * 0.62) + 6;
+          if (norm >= 0) {
+            if (midX + fullBarW + estW > w - padX) {
+              ctx.textAlign = "right";
+              ctx.fillText(msStr, midX - 6, cy + 3.5);
+            } else {
+              ctx.textAlign = "left";
+              ctx.fillText(msStr, bx + curBarW + 5, cy + 3.5);
+            }
+          } else {
+            if (midX - fullBarW - estW < padX) {
+              ctx.textAlign = "left";
+              ctx.fillText(msStr, midX + 6, cy + 3.5);
+            } else {
+              ctx.textAlign = "right";
+              ctx.fillText(msStr, bx - 5, cy + 3.5);
+            }
+          }
         }
       }
       ctx.restore();
@@ -1669,18 +2040,28 @@
       ctx.save();
       ctx.scale(dim.dpr, dim.dpr);
 
-      /* Advance ripples & decay timers */
+      /* Advance ripples, tap heartbeat pulses & decay timers */
       for (var ri = state.ripples.length - 1; ri >= 0; ri -= 1) {
         state.ripples[ri].age += dt;
         if (state.ripples[ri].age > 0.48) state.ripples.splice(ri, 1);
       }
+      for (var bp = state.blackoutPulses.length - 1; bp >= 0; bp -= 1) {
+        state.blackoutPulses[bp].age += dt;
+        if (state.blackoutPulses[bp].age > 1.35) state.blackoutPulses.splice(bp, 1);
+      }
       state.beatFlashAge += dt;
-      state.revealFlashAge += dt;
 
-      /* Subtle horizontal shake on Reveal Drop (disabled under reduced-motion) */
-      if (!reducedMotion && state.phase === "reveal" && state.revealFlashAge < 0.24) {
-        var decay = 1 - state.revealFlashAge / 0.24;
-        var sx = Math.sin(state.revealFlashAge * 85) * 4 * decay;
+      /* Lock reveal animation age directly to Web Audio Bar 5 Beat 1 timestamp */
+      var revealAge = state.revealFlashAge + dt;
+      if (state.phase === "reveal" && engine && engine.ctx && state.revealAudioSec > 0) {
+        revealAge = Math.max(0, engine.ctx.currentTime - state.revealAudioSec);
+      }
+      state.revealFlashAge = revealAge;
+
+      /* Subtle horizontal impact shake on Reveal Drop (disabled under reduced-motion) */
+      if (!reducedMotion && state.phase === "reveal" && revealAge >= 0 && revealAge < 0.22) {
+        var decay = 1 - revealAge / 0.22;
+        var sx = Math.sin(revealAge * 85) * 4 * decay;
         ctx.translate(sx, 0);
       }
 
@@ -1693,41 +2074,76 @@
       var minDim = Math.min(w, h);
       var ringR = clamp(minDim * 0.26, 48, 118);
 
-      /* 2. BLACKOUT PHASE — STRICT ZERO VISUAL BEAT CUES! */
+      /* 2. BLACKOUT PHASE — BREATHING TENSION + USER-TAP HEARTBEAT LINE (0% BEAT LEAKAGE!) */
       if (state.phase === "blackout") {
-        /* Subtle static corner optical framing brackets only */
+        /* Slow ambient luminance breathing — fixed 4.39s wall-clock period, NEVER tied to BPM */
+        var wallSec = nowMs * 0.001;
+        var breath = reducedMotion ? 0.45 : (0.5 + 0.5 * Math.sin(wallSec * 1.43));
+        var accentTriplet = safeRgbTriplet(palette.accentRgb, "234, 136, 60");
+
+        var chamberGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.64);
+        chamberGrad.addColorStop(0, "rgba(" + accentTriplet + ", " + (0.032 + breath * 0.072).toFixed(3) + ")");
+        chamberGrad.addColorStop(0.54, "rgba(" + accentTriplet + ", " + (0.010 + breath * 0.024).toFixed(3) + ")");
+        chamberGrad.addColorStop(1, "rgba(0, 0, 0, 0.30)");
+        ctx.fillStyle = chamberGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        /* One-shot visual convergence right when drums mute (locked to blackoutStartAudioSec) */
+        if (!reducedMotion && engine && engine.ctx && state.blackoutStartAudioSec > 0) {
+          var enterAge = engine.ctx.currentTime - state.blackoutStartAudioSec;
+          if (enterAge >= 0 && enterAge < 0.38) {
+            var eu = enterAge / 0.38;
+            var eEase = 1 - Math.pow(1 - eu, 3);
+            var shrinkR = Math.max(8, ringR * (1 - eEase * 0.78));
+            strokeGlowCircle(ctx, cx, cy, shrinkR, palette.accent, 2.0, (1 - eEase) * 0.58);
+          }
+        }
+
+        /* Gently breathing corner optical framing brackets */
+        ctx.save();
         ctx.strokeStyle = palette.line;
-        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = reducedMotion ? 0.55 : (0.36 + breath * 0.46);
+        ctx.lineWidth = 1.6;
         var m = 18;
-        var bl = 14;
+        var bl = 15;
         ctx.beginPath();
         ctx.moveTo(m, m + bl); ctx.lineTo(m, m); ctx.lineTo(m + bl, m);
         ctx.moveTo(w - m - bl, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + bl);
         ctx.moveTo(m, h - m - bl); ctx.lineTo(m, h - m); ctx.lineTo(m + bl, h - m);
         ctx.moveTo(w - m - bl, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - bl);
         ctx.stroke();
+        ctx.restore();
 
         /* Silent tactile confirmation ripples ONLY when user physically taps */
-        for (var bk = 0; bk < state.ripples.length; bk += 1) {
-          var rp = state.ripples[bk];
-          var prog = rp.age / 0.48;
-          var rRad = ringR * (0.45 + prog * 0.65);
-          strokeGlowCircle(ctx, cx, cy, rRad, palette.inkMuted, 1.8, (1 - prog) * 0.45);
+        if (!reducedMotion) {
+          for (var bk = 0; bk < state.ripples.length; bk += 1) {
+            var rp = state.ripples[bk];
+            var prog = rp.age / 0.48;
+            var rRad = ringR * (0.42 + prog * 0.62);
+            strokeGlowCircle(ctx, cx, cy, rRad, palette.inkMuted, 1.8, (1 - prog) * 0.42);
+          }
         }
 
-        /* Static center blindfold caption (zero motion, zero beat counting!) */
+        /* Center blindfold caption (positioned cleanly above heartbeat line) */
+        var titleY = cy - clamp(minDim * 0.11, 18, 32);
+        var subY = cy + clamp(minDim * 0.015, 2, 7);
         ctx.textAlign = "center";
         ctx.fillStyle = palette.ink;
-        ctx.font = "700 " + Math.round(clamp(minDim * 0.068, 17, 26)) + "px " + FONT_UI;
-        ctx.fillText(tr("ch_bb_canvas_blind_title", "黑屏靜音盲拍", "BLACKOUT · NO CUES"), cx, cy - 6);
+        ctx.font = "700 " + Math.round(clamp(minDim * 0.064, 16, 25)) + "px " + FONT_UI;
+        ctx.fillText(tr("ch_bb_canvas_blind_title", "黑屏靜音盲拍", "BLACKOUT · NO CUES"), cx, titleY);
 
         ctx.fillStyle = palette.inkMuted;
-        ctx.font = "500 " + Math.round(clamp(minDim * 0.042, 12, 15)) + "px " + FONT_UI;
+        ctx.font = "500 " + Math.round(clamp(minDim * 0.040, 11.5, 14.5)) + "px " + FONT_UI;
         ctx.fillText(
           tr("ch_bb_canvas_blind_sub", "照心裡默數繼續敲，第 5 小節鼓聲回歸", "Keep tapping from your internal clock"),
           cx,
-          cy + 22
+          subY,
+          Math.max(140, w - 36)
         );
+
+        /* Thin user-tap ECG heartbeat line (zero hidden beat-grid leakage) */
+        var traceY = Math.min(h - 46, cy + clamp(minDim * 0.19, 30, 56));
+        drawBlackoutHeartbeatLine(ctx, w, traceY, cx, minDim, breath);
 
         ctx.restore();
         return;
@@ -1736,46 +2152,83 @@
       /* 3. Studio Scope Grid for non-blackout states */
       drawScopeGrid(ctx, w, h, 0.55);
 
-      /* 4. REVEAL / FINISHED PHASE — Show Live Deviation Bars & Instant Verdict */
+      /* 4. REVEAL / FINISHED PHASE — Full-Canvas Burst + Staggered Early/Late Deviation Bars */
       if ((state.phase === "reveal" || state.phase === "finished") && state.lastResult) {
         var res = state.lastResult;
-        if (state.revealFlashAge < 0.35) {
-          ctx.save();
-          ctx.fillStyle = res.valid ? (res.maeMs <= 15 ? palette.live : palette.accent) : palette.rec;
-          ctx.globalAlpha = (1 - state.revealFlashAge / 0.35) * 0.16;
-          ctx.fillRect(0, 0, w, h);
-          ctx.restore();
+        var verdictColor = res.valid
+          ? (res.maeMs <= 15 ? palette.live : (res.maeMs <= 30 ? palette.accent : palette.rec))
+          : palette.rec;
+
+        /* Full-canvas Reveal Drop burst locked to Bar 5 Beat 1 */
+        if (state.phase === "reveal") {
+          drawRevealDropBurst(ctx, w, h, cx, cy, minDim, verdictColor, revealAge);
+          /* Subsequent real drum hits in Bar 5 gently illuminate frame border */
+          if (!reducedMotion && engine && engine.ctx) {
+            var revHit = sampleDrumStrikeEnergy(engine.ctx.currentTime);
+            if (revHit.kick > 0.05) {
+              ctx.save();
+              ctx.strokeStyle = verdictColor;
+              ctx.globalAlpha = revHit.kick * 0.35;
+              ctx.lineWidth = 3;
+              ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
+              ctx.restore();
+            }
+          }
         }
 
+        var revTopSafe = 36;
+        var revBotSafe = 38;
+        var revAvailH = Math.max(140, h - revTopSafe - revBotSafe);
+        var heroY = revTopSafe + clamp(revAvailH * 0.13, 18, 44);
+        var rankY = heroY + clamp(revAvailH * 0.105, 18, 30);
+        var subLineY = rankY + clamp(revAvailH * 0.075, 14, 22);
+
         ctx.textAlign = "center";
-        ctx.fillStyle = res.valid ? (res.maeMs <= 15 ? palette.live : (res.maeMs <= 30 ? palette.accent : palette.rec)) : palette.rec;
-        ctx.font = "800 " + Math.round(clamp(minDim * 0.13, 30, 52)) + "px " + FONT_MONO;
-        ctx.fillText(res.valid ? ("±" + Math.round(res.maeMs) + " ms") : tr("ch_bb_incomplete_short", "未完成", "INCOMPLETE"), cx, h * 0.20);
+        ctx.fillStyle = verdictColor;
+        ctx.font = "800 " + Math.round(clamp(minDim * 0.115, 24, 46)) + "px " + FONT_MONO;
+        ctx.fillText(
+          res.valid ? ("±" + Math.round(res.maeMs) + " ms") : tr("ch_bb_incomplete_short", "未完成", "INCOMPLETE"),
+          cx,
+          heroY
+        );
+
+        var rankTitleTxt = isEn() ? res.rank.title.en : res.rank.title["zh-Hant"];
+        var pctBadgeTxt = (res.valid && typeof res.percentile === "number")
+          ? tr("ch_bb_percentile", "超越 {pct}% 挑戰者", "Beat {pct}% of challengers", { pct: res.percentile })
+          : "";
 
         ctx.fillStyle = palette.ink;
-        ctx.font = "700 " + Math.round(clamp(minDim * 0.056, 15, 22)) + "px " + FONT_UI;
-        ctx.fillText(isEn() ? res.rank.title.en : res.rank.title["zh-Hant"], cx, h * 0.29);
+        ctx.font = "700 " + Math.round(clamp(minDim * 0.050, 13.5, 20)) + "px " + FONT_UI;
+        ctx.fillText(
+          pctBadgeTxt ? (rankTitleTxt + " · " + pctBadgeTxt) : rankTitleTxt,
+          cx,
+          rankY,
+          Math.max(160, w - 32)
+        );
 
         ctx.fillStyle = palette.inkMuted;
-        ctx.font = "500 " + Math.round(clamp(minDim * 0.036, 11, 14)) + "px " + FONT_MONO;
+        ctx.font = "500 " + Math.round(clamp(minDim * 0.034, 10.5, 13)) + "px " + FONT_MONO;
         var subLine = res.valid
           ? (formatDirectionLabel(res) + " · SD " + Math.round(res.sdMs) + " ms" +
             (res.compensated ? (" · BT +" + res.anchorMs + "ms") : ""))
           : (isEn() ? res.rank.comment.en : res.rank.comment["zh-Hant"]);
-        ctx.fillText(subLine, cx, h * 0.35);
+        ctx.fillText(subLine, cx, subLineY, Math.max(160, w - 32));
 
-        drawDeviationBarsOnStage(ctx, w, h, res);
+        var barTop = subLineY + clamp(revAvailH * 0.09, 20, 30);
+        var barAreaH = clamp((h - revBotSafe - 4) - barTop, 92, 226);
+        drawDeviationBarsOnStage(ctx, w, h, res, revealAge, barTop, barAreaH);
         ctx.restore();
         return;
       }
 
-      /* 5. LISTEN & ANCHOR PHASES — Live Beat Optical Radar Ring */
+      /* 5. LISTEN & ANCHOR PHASES — Strike-Locked Optical Radar Ring (Actual Drum Hits) */
       var topSafe = 44;
       var botSafe = 48;
       var availH = Math.max(92, h - topSafe - botSafe);
       var bpb = state.stageConfig.beatsPerBar || 4;
       if ((state.phase === "listen" || state.phase === "anchor") && engine && engine.ctx) {
-        var elapsedBeats = (engine.ctx.currentTime - state.t0Sec) / state.beatSec;
+        var nowAudio = engine.ctx.currentTime;
+        var elapsedBeats = (nowAudio - state.t0Sec) / state.beatSec;
         var beatIdx = Math.floor(elapsedBeats);
         var beatFrac = elapsedBeats - beatIdx;
         if (beatIdx >= 0 && beatIdx !== state.lastBeatVisualIdx) {
@@ -1783,7 +2236,9 @@
           state.beatFlashAge = 0;
         }
         var beatInBar = beatIdx >= 0 ? (beatIdx % bpb) : -1;
-        var pulse = Math.max(0, 1 - state.beatFlashAge * 4.5);
+        /* Lock ring expansion directly to real scheduled kick/snare strikes from AudioContext */
+        var strike = sampleDrumStrikeEnergy(nowAudio);
+        var strikePulse = reducedMotion ? 0 : Math.max(strike.kick, strike.snare * 0.55);
         var ringColor = (state.phase === "anchor") ? palette.live : palette.accent;
         var liveR = (h < 260) ? clamp(availH * 0.34, 34, 62) : clamp(Math.min(w, availH) * 0.27, 46, 110);
         var liveCy = topSafe + (availH - 22) * 0.5;
@@ -1795,8 +2250,8 @@
         ctx.arc(cx, liveCy, liveR, 0, Math.PI * 2);
         ctx.stroke();
 
-        /* Active pulsing phosphor ring */
-        strokeGlowCircle(ctx, cx, liveCy, liveR + pulse * 7, ringColor, 2.5, 0.55 + pulse * 0.45);
+        /* Active strike-locked phosphor ring */
+        strokeGlowCircle(ctx, cx, liveCy, liveR + strikePulse * 7.5, ringColor, 2.5, 0.55 + strikePulse * 0.45);
 
         /* Sweep arc for beat fraction (Listen & Anchor ONLY, never in Blackout) */
         if (elapsedBeats >= 0) {
@@ -1812,10 +2267,12 @@
         }
 
         /* Tap ripples */
-        for (var ar = 0; ar < state.ripples.length; ar += 1) {
-          var rObj = state.ripples[ar];
-          var p = rObj.age / 0.48;
-          strokeGlowCircle(ctx, cx, liveCy, liveR * (0.65 + p * 0.55), palette.live, 2, (1 - p) * 0.7);
+        if (!reducedMotion) {
+          for (var ar = 0; ar < state.ripples.length; ar += 1) {
+            var rObj = state.ripples[ar];
+            var p = rObj.age / 0.48;
+            strokeGlowCircle(ctx, cx, liveCy, liveR * (0.65 + p * 0.55), palette.live, 2, (1 - p) * 0.7);
+          }
         }
 
         /* Beat number inside ring */
@@ -1938,6 +2395,8 @@
       state.anchorExtended = false;
       state.nextStepIdx = 0;
       state.revealTriggered = false;
+      state.revealAudioSec = 0;
+      state.blackoutStartAudioSec = 0;
       state.blackoutChoked = false;
       state.clockSamples = [];
       state.allTapsSec = [];
@@ -1947,6 +2406,8 @@
       state.lastResult = null;
       state.abortReason = null;
       state.ripples = [];
+      state.blackoutPulses = [];
+      state.scheduledHits = [];
       state.lastBeatVisualIdx = -1;
       state.beatFlashAge = 10;
       state.revealFlashAge = 10;
@@ -1989,6 +2450,9 @@
             state.rafId = requestAnimationFrame(rafLoop);
           }
           try {
+            onStart(cfg);
+          } catch (_) {}
+          try {
             onPhaseChange("listen", cfg, null);
           } catch (_) {}
           return true;
@@ -2007,6 +2471,8 @@
       state.active = false;
       state.phase = "idle";
       state.ripples = [];
+      state.blackoutPulses = [];
+      state.scheduledHits = [];
       updateHud();
       drawFrame(typeof performance !== "undefined" ? performance.now() : 0);
     }
@@ -2023,6 +2489,8 @@
       if (!wasRunning) return;
       state.abortReason = reason || "interrupted";
       state.phase = "aborted";
+      state.blackoutPulses = [];
+      state.scheduledHits = [];
       updateHud();
       drawFrame(typeof performance !== "undefined" ? performance.now() : 0);
       try {
@@ -2103,8 +2571,10 @@
   }
 
   var api = {
+    VERSION: "37.0",
     STAGES: STAGES,
     RANKS: RANKS,
+    PERCENTILE_STAGE_PARAMS: PERCENTILE_STAGE_PARAMS,
     create: create,
     getStageList: getStageList,
     generateDailyBlindConfig: generateDailyBlindConfig,
@@ -2115,6 +2585,10 @@
     evaluateBlackoutRun: evaluateBlackoutRun,
     scoreBlindBeatRun: scoreBlindBeatRun,
     classifyRank: classifyRank,
+    erfApprox: erfApprox,
+    normalCdf: normalCdf,
+    getPercentileParams: getPercentileParams,
+    computePercentile: computePercentile,
     buildBeatGridSec: buildBeatGridSec,
     filterTapDebounce: filterTapDebounce,
     formatDateKey: formatDateKey,

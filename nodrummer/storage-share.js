@@ -1,8 +1,8 @@
 /* ============================================================================
- * PocketStorage — Last-Session Persistence & Share / Challenge URLs (v36.0)
+ * PocketStorage — Last-Session Persistence & Share / Challenge URLs (v37.0)
  * ============================================================================
  * Single source of truth for:
- *   - APP_VERSION ("36.0") propagated to scripts, workers, and AudioWorklet
+ *   - APP_VERSION ("37.0") propagated to scripts, workers, and AudioWorklet
  *   - Debounced `pd_last_state_v1` auto-save & validated restore on reload
  *   - Strict numeric validation (`isNum`, never coercing `null`/`""` to `0`!)
  *   - Compact validated URL share encoder/decoder (?g=&bpm=&k=&t=&s=&sw=&e=)
@@ -12,7 +12,7 @@
 (function (global) {
   "use strict";
 
-  var APP_VERSION = "36.0";
+  var APP_VERSION = "37.0";
   var LAST_STATE_KEY = "pd_last_state_v1";
   var SHARE_BASE = "https://ohwhatif.com/nodrummer/";
   var VALID_KITS = {
@@ -247,6 +247,12 @@
     }
   }
 
+  function sanitizeRival(raw) {
+    if (typeof raw !== "string") return null;
+    var cleaned = raw.replace(/[\u0000-\u001F\u007F<>"'`]/g, "").trim();
+    return cleaned ? cleaned.slice(0, 32) : null;
+  }
+
   function parseChallengeUrl(searchStr) {
     try {
       var rawSearch = (typeof searchStr === "string")
@@ -274,8 +280,12 @@
         }
       }
 
+      /* Allows v37 hyphenated stage IDs (doremi, song-twinkle, song-ode, song-birthday, bb-pop, lv1..lv6, etc.) */
       var stageRaw = (q.get("stage") || "").trim();
-      var stage = /^[a-z0-9_-]{1,32}$/i.test(stageRaw) ? stageRaw.toLowerCase() : null;
+      var stage = /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(stageRaw) ? stageRaw.toLowerCase() : null;
+
+      var variantRaw = (q.get("variant") || "").trim().toLowerCase();
+      var variant = (variantRaw === "rush" || variantRaw === "survival") ? variantRaw : null;
 
       var bpmRaw = q.get("bpm");
       var bpm = isNum(bpmRaw) ? clamp(Math.round(Number(bpmRaw)), 40, 220) : null;
@@ -291,8 +301,7 @@
       if (targetRaw === null || targetRaw === "") targetRaw = q.get("targetCents");
       var target = isNum(targetRaw) ? clamp(Math.round(Number(targetRaw)), 0, 999) : null;
 
-      var rivalRaw = (q.get("rival") || "").trim();
-      var rival = rivalRaw ? rivalRaw.slice(0, 32) : null;
+      var rival = sanitizeRival(q.get("rival") || "");
 
       var langRaw = (q.get("lang") || "").trim().toLowerCase();
       var lang = langRaw === "en" ? "en" : (langRaw.indexOf("zh") === 0 ? "zh-Hant" : null);
@@ -301,6 +310,7 @@
         mode: mode,
         daily: daily,
         stage: stage,
+        variant: variant,
         bpm: bpm,
         meter: meter,
         groove: groove,
@@ -322,11 +332,15 @@
 
     if (p.daily) {
       q.set("daily", formatLocalDateKey(p.daily === true || p.daily === "1" ? undefined : p.daily));
-    } else if (p.stage && /^[a-z0-9_-]{1,32}$/i.test(String(p.stage))) {
-      q.set("stage", String(p.stage).toLowerCase());
+    } else if (p.stage && /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(String(p.stage).trim())) {
+      q.set("stage", String(p.stage).trim().toLowerCase());
     }
 
-    if (mode !== "pitch") {
+    if (mode === "pitch") {
+      if (p.variant === "rush" || p.variant === "survival") {
+        q.set("variant", p.variant);
+      }
+    } else {
       if (isNum(p.bpm)) q.set("bpm", String(Math.round(clamp(Number(p.bpm), 40, 220))));
       if (p.meter && VALID_METERS[String(p.meter)]) q.set("meter", String(p.meter));
       if (p.groove && /^[a-z0-9_-]{1,40}$/i.test(String(p.groove))) {
@@ -337,8 +351,9 @@
     if (isNum(p.target)) {
       q.set("target", String(Math.round(clamp(Number(p.target), 0, 999))));
     }
-    if (typeof p.rival === "string" && p.rival.trim()) {
-      q.set("rival", p.rival.trim().slice(0, 32));
+    var safeRival = sanitizeRival(p.rival);
+    if (safeRival) {
+      q.set("rival", safeRival);
     }
     if (p.lang === "en") {
       q.set("lang", "en");

@@ -1,12 +1,12 @@
 /* ============================================================================
- * Pocket Drummer — Offline-First Service Worker (v36.0)
+ * Pocket Drummer — Offline-First Service Worker (v37.0)
  * ============================================================================
  * Strategy:
  *   - App shell (HTML/CSS/JS/icons/manifest): network-first for HTML navigations
  *     so new deployments arrive immediately online; cache-first for versioned
- *     assets (?v=36.0) with strict HTTP 200 caching (never 206 Partial Content!).
+ *     assets (?v=37.0) with strict HTTP 200 caching (never 206 Partial Content!).
  *   - Heavy immutable assets (./models/, ./vendor/ort-wasm*, ./samples/):
- *     cache-first in versioned `pd-assets-v36.0` bucket so updated phase-aligned
+ *     cache-first in versioned `pd-assets-v37.0` bucket so updated phase-aligned
  *     CC0 WAVs and on-demand neural weights cache cleanly once requested.
  *   - Supports `{ type: "warm-assets" }` from main app after first load to warm
  *     only the lightweight 25 CC0 drum WAVs (~580 KB) — NEVER pre-fetching
@@ -15,8 +15,8 @@
  * ============================================================================ */
 "use strict";
 
-var VER = "36.0";
-var ASSET_VER = "36.0";
+var VER = "37.0";
+var ASSET_VER = "37.0";
 var SHELL_CACHE = "pd-shell-v" + VER;
 var ASSET_CACHE = "pd-assets-v" + ASSET_VER;
 var KEEP_CACHES = [SHELL_CACHE, ASSET_CACHE];
@@ -32,9 +32,10 @@ var SHELL_URLS = [
   "./grain-dark.png",
   "./styles.css?v=" + VER,
   "./theme-boot.js?v=" + VER,
+  "./storage-share.js?v=" + VER,
+  "./telemetry.js?v=" + VER,
   "./grooves.js?v=" + VER,
   "./i18n.js?v=" + VER,
-  "./storage-share.js?v=" + VER,
   "./analyzer-dsp.js?v=" + VER,
   "./analyzer-style.js?v=" + VER,
   "./analyzer-viterbi.js?v=" + VER,
