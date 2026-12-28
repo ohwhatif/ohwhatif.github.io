@@ -1,5 +1,5 @@
 /* ============================================================================
- * Pocket Drummer — Main Application Controller (v38.0)
+ * Pocket Drummer — Main Application Controller (v39.0)
  * ============================================================================
  * Architecture (clean, single-responsibility modules):
  *   - storage-share.js  : APP_VERSION, validated localStorage & share URLs
@@ -22,7 +22,7 @@
   "use strict";
 
   var STORAGE = window.PocketStorage || {};
-  var APP_VER = STORAGE.APP_VERSION || "38.0";
+  var APP_VER = STORAGE.APP_VERSION || "39.0";
   var WORKLET_URL = "./mic-worklet.js?v=" + APP_VER;
   var SYNC_WORKER_URL = "./sync-worker.js?v=" + APP_VER;
   var NEURAL_WORKER_URL = "./neural-worker.js?v=" + APP_VER;
@@ -160,6 +160,11 @@
 
   var selectedGroove = findGrooveById("synth-nu-disco") || grooves[0];
   var currentMatches = [];
+  var hasDetectedMatches = false;
+  var kitLocked = false;
+  try {
+    if (window.localStorage.getItem("pd_kit_locked_v1") === "1") kitLocked = true;
+  } catch (_) {}
   var detectedStyle = null;
   var activeCrateCat = "modern";
   var pendingAbstainResult = null;
@@ -574,13 +579,6 @@
       if (snap.grooveId) {
         for (var i = 0; i < grooves.length; i += 1) {
           if (grooves[i].id === snap.grooveId) {
-            if (!currentMatches.some(function (m) { return m.groove.id === grooves[i].id; })) {
-              currentMatches = [
-                { groove: grooves[i], score: 1 },
-                currentMatches[0] || { groove: grooves[0], score: 0.9 },
-                currentMatches[1] || { groove: grooves[1], score: 0.85 }
-              ];
-            }
             selectGroove(grooves[i], false);
             break;
           }
@@ -932,6 +930,8 @@
       tryBtn.textContent = t("abstainTryBtn", { bpm: a.bpm, meter: a.meter });
     }
     if (metaEl) metaEl.textContent = t("metaAbstained");
+    hasDetectedMatches = false;
+    renderMatchCards();
     setAbstainedDecks(true);
     card.hidden = false;
     updateTopperHint();
@@ -1057,15 +1057,10 @@
     engine.setKit(kit);
     document.body.setAttribute("data-theme-kit", engine.kit);
     var btns = document.querySelectorAll("button[data-kit]");
-    var activeBtn = null;
     for (var i = 0; i < btns.length; i += 1) {
       var active = btns[i].getAttribute("data-kit") === engine.kit;
       btns[i].classList.toggle("is-active", active);
       btns[i].setAttribute("aria-pressed", active ? "true" : "false");
-      if (active) activeBtn = btns[i];
-    }
-    if (activeBtn && activeBtn.parentElement && activeBtn.parentElement.scrollWidth > activeBtn.parentElement.clientWidth + 4) {
-      try { activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
     }
     applyVisualTheme();
     stageView.updateHud();
@@ -1085,6 +1080,26 @@
     }
     if (engine.isPlaying) syncPlaybackDwell(true);
     scheduleSaveState();
+  }
+
+  function setKitLockUI(locked, announce) {
+    kitLocked = Boolean(locked);
+    try { window.localStorage.setItem("pd_kit_locked_v1", kitLocked ? "1" : "0"); } catch (_) {}
+    var btn = document.getElementById("btn-kit-lock");
+    if (btn) {
+      btn.classList.toggle("is-active", kitLocked);
+      btn.setAttribute("aria-pressed", kitLocked ? "true" : "false");
+    }
+    if (announce) {
+      setStatus(t(kitLocked ? "kitLockOn" : "kitLockOff"));
+    }
+  }
+
+  function updateMobilePageTitle(tab) {
+    var el = document.getElementById("mobile-page-title");
+    if (!el) return;
+    var activeTab = tab || document.body.getAttribute("data-app-tab") || "play";
+    el.textContent = activeTab === "studio" ? t("pageTitleStudio") : t("pageTitleGrooves");
   }
 
   function setSectionUI(section, isUserAction) {
@@ -1137,21 +1152,6 @@
     scheduleSaveState();
   }
 
-  function buildDnaStrip(groove) {
-    var wrap = document.createElement("div");
-    wrap.className = "dna-strip";
-    wrap.setAttribute("aria-hidden", "true");
-    var sig = (groove && groove.signature && groove.signature.length) ? groove.signature : [1, 0, 0.4, 0, 0.8, 0, 0.4, 0];
-    for (var i = 0; i < sig.length; i += 1) {
-      var bar = document.createElement("span");
-      var v = Math.max(0.15, Math.min(1, sig[i] || 0));
-      bar.className = "dna-bar" + (v >= 0.72 ? " is-accent" : "");
-      bar.style.height = Math.round(v * 100) + "%";
-      wrap.appendChild(bar);
-    }
-    return wrap;
-  }
-
   function applySmartGrooveBpm(g, isShowcaseMatch) {
     if (!g || !g.defaultBpm) return;
     var hasLockedSource = isLiveFollowing || Boolean(backingTrack && backingTrack.hasTrack && backingTrack.hasTrack());
@@ -1184,9 +1184,13 @@
   }
 
   function renderMatchCards() {
+    var wrap = document.getElementById("detected-matches-wrap");
     var list = document.getElementById("match-list");
+    var show = Boolean(hasDetectedMatches && currentMatches && currentMatches.length > 0);
+    if (wrap) wrap.hidden = !show;
     if (!list) return;
     while (list.firstChild) list.removeChild(list.firstChild);
+    if (!show) return;
     for (var i = 0; i < currentMatches.length; i += 1) {
       (function (item, idx) {
         var g = item.groove;
@@ -1206,10 +1210,11 @@
         var kitPill = document.createElement("span");
         kitPill.className = "match-kit-pill";
         kitPill.textContent = I18N.getKitLabel(g.defaultKit, currentLang);
-        var meterSpan = document.createElement("span");
-        meterSpan.textContent = g.meter;
+        var bpmMeter = document.createElement("span");
+        var gBpm = g.defaultBpm || engine.bpm || 116;
+        bpmMeter.textContent = gBpm + " BPM · " + g.meter;
         badges.appendChild(kitPill);
-        badges.appendChild(meterSpan);
+        badges.appendChild(bpmMeter);
         rank.appendChild(rankLeft);
         rank.appendChild(badges);
 
@@ -1223,12 +1228,11 @@
         btn.appendChild(rank);
         btn.appendChild(name);
         btn.appendChild(tag);
-        btn.appendChild(buildDnaStrip(g));
 
         btn.addEventListener("click", function () {
           stopActiveListeningOrCal();
           applySmartGrooveBpm(g, true);
-          selectGroove(g, true);
+          selectGroove(g, !kitLocked);
           if (!engine.isPlaying) {
             startPlaybackWithBacking({ leadSec: 0.04, allowCountIn: false });
           }
@@ -1278,36 +1282,38 @@
         card.className = "crate-item" + (selectedGroove && selectedGroove.id === g.id ? " is-selected" : "");
         card.setAttribute("data-groove-id", g.id);
 
-        var top = document.createElement("div");
-        top.className = "crate-item-top";
-        var left = document.createElement("span");
-        left.textContent = I18N.getKitLabel(g.defaultKit, currentLang);
-        var right = document.createElement("span");
-        right.textContent = g.meter + " · " + g.bpmRange[0] + "–" + g.bpmRange[1];
-        top.appendChild(left);
-        top.appendChild(right);
-
+        var main = document.createElement("div");
+        main.className = "crate-item-main";
         var nm = document.createElement("div");
         nm.className = "crate-item-name";
         nm.textContent = (g.name && g.name[currentLang]) || g.id;
         var tg = document.createElement("div");
         tg.className = "crate-item-tag";
         tg.textContent = (g.tag && g.tag[currentLang]) || "";
+        main.appendChild(nm);
+        main.appendChild(tg);
 
-        card.appendChild(top);
-        card.appendChild(nm);
-        card.appendChild(tg);
-        card.appendChild(buildDnaStrip(g));
+        var meta = document.createElement("div");
+        meta.className = "crate-item-meta";
+        var bpmEl = document.createElement("div");
+        bpmEl.className = "crate-item-bpm";
+        var gBpm = g.defaultBpm || (g.bpmRange ? Math.round(0.5 * (g.bpmRange[0] + g.bpmRange[1])) : 116);
+        bpmEl.textContent = gBpm + " BPM";
+        var subEl = document.createElement("div");
+        subEl.className = "crate-item-sub";
+        subEl.textContent = g.meter + " · " + I18N.getKitLabel(g.defaultKit, currentLang);
+        meta.appendChild(bpmEl);
+        meta.appendChild(subEl);
+
+        card.appendChild(main);
+        card.appendChild(meta);
 
         card.addEventListener("click", function () {
           refineGen += 1;
           hideAbstainCard();
           stopActiveListeningOrCal();
           applySmartGrooveBpm(g, false);
-          if (!currentMatches.some(function (m) { return m.groove.id === g.id; })) {
-            currentMatches = [{ groove: g, score: 1 }, currentMatches[0] || { groove: grooves[0], score: 0.9 }, currentMatches[1] || { groove: grooves[1], score: 0.85 }];
-          }
-          selectGroove(g, true);
+          selectGroove(g, !kitLocked);
           if (!engine.isPlaying) {
             startPlaybackWithBacking({ leadSec: 0.03, allowCountIn: false });
           }
@@ -1384,8 +1390,9 @@
         if (bpmChanged || meterChanged || subBpmChanged) {
           if (isLiveFollowing && liveSync && engine.ctx) liveSync.notifyExternalReset(engine.ctx.currentTime);
           detectedStyle = aF.style || detectedStyle;
-          currentMatches = resFull.matches;
-          if (meterChanged) selectGroove(currentMatches[0].groove, false);
+          currentMatches = Array.isArray(resFull.matches) ? resFull.matches : currentMatches;
+          hasDetectedMatches = Boolean(currentMatches && currentMatches.length > 0);
+          if (meterChanged && currentMatches.length > 0) selectGroove(currentMatches[0].groove, false);
           else { updateBpmDisplay(); renderMatchCards(); updateTopperHint(); }
           if (bpmChanged || meterChanged) {
             setStatus(t("statusLiveRefined", {
@@ -1425,10 +1432,12 @@
 
     hideAbstainCard();
     detectedStyle = a.style || null;
-    currentMatches = result.matches;
+    currentMatches = Array.isArray(result.matches) ? result.matches : [];
+    hasDetectedMatches = currentMatches.length > 0;
     userLockedTempoManually = true;
     engine.setBpm(a.rawBpm || a.bpm, { foldOctave: true });
-    selectGroove(currentMatches[0].groove, true);
+    if (currentMatches.length > 0) selectGroove(currentMatches[0].groove, !kitLocked);
+    else { updateBpmDisplay(); renderMatchCards(); }
     updateTopperHint();
     setStatus(t(tier === "medium" ? "statusMatchedMedium" : "statusMatched", {
       bpm: engine.bpm,
@@ -1851,15 +1860,7 @@
       liveSync.notifyExternalReset(engine.ctx.currentTime, { clearUserOffset: true });
     }
     engine.setBpm(res.analysis.exactBpm || res.analysis.bpm, { foldOctave: false });
-    if (res.matches && res.matches.length) {
-      if (selectedGroove && !res.matches.some(function (m) { return m.groove && m.groove.id === selectedGroove.id; })) {
-        currentMatches = [{ groove: selectedGroove, score: 1 }].concat(res.matches.slice(0, 2));
-      } else {
-        currentMatches = res.matches;
-      }
-    }
     updateBpmDisplay();
-    renderMatchCards();
     setStatus(t("statusTapDone", { bpm: engine.bpm }));
     if (stageView && stageView.triggerLockStamp && (tapTimes.length === 4 || engine.bpm !== prevTapBpm)) {
       stageView.triggerLockStamp("tapped", engine.bpm, activeMeter);
@@ -1929,13 +1930,8 @@
     for (var j = 0; j < btns.length; j += 1) {
       btns[j].setAttribute("aria-pressed", btns[j].getAttribute("data-lang") === currentLang ? "true" : "false");
     }
-    var drawer = document.getElementById("all-grooves-drawer");
-    var crateToggle = document.getElementById("btn-all-grooves");
-    if (crateToggle && drawer) {
-      var sp = crateToggle.querySelector("[data-i18n]");
-      if (sp) sp.textContent = drawer.hidden ? t("allGroovesBtn") : t("allGroovesClose");
-    }
 
+    updateMobilePageTitle();
     setPlayUI(engine.isPlaying);
     applyVisualTheme();
     stageView.updateHud();
@@ -2020,10 +2016,12 @@
         } else {
           startedFromPass1 = true;
           detectedStyle = res.analysis.style || null;
-          currentMatches = res.matches;
+          currentMatches = Array.isArray(res.matches) ? res.matches : [];
+          hasDetectedMatches = currentMatches.length > 0;
           userLockedTempoManually = true;
           engine.setBpm(res.analysis.rawBpm || res.analysis.bpm, { foldOctave: true });
-          selectGroove(currentMatches[0].groove, true);
+          if (currentMatches.length > 0) selectGroove(currentMatches[0].groove, !kitLocked);
+          else { updateBpmDisplay(); renderMatchCards(); }
           updateTopperHint();
           setStatus(t(pass1Tier === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
             name: f.name, bpm: engine.bpm, meter: res.analysis.meter, rel: pass1Rel, ms: elapsedMs
@@ -2067,10 +2065,12 @@
               if (!startedFromPass1) {
                 if (tier28 === "low") { showAbstainCard(res28); return; }
                 detectedStyle = a28.style || detectedStyle;
-                currentMatches = res28.matches;
+                currentMatches = Array.isArray(res28.matches) ? res28.matches : [];
+                hasDetectedMatches = currentMatches.length > 0;
                 userLockedTempoManually = true;
                 engine.setBpm(a28.rawBpm || a28.bpm, { foldOctave: true });
-                selectGroove(currentMatches[0].groove, true);
+                if (currentMatches.length > 0) selectGroove(currentMatches[0].groove, !kitLocked);
+                else { updateBpmDisplay(); renderMatchCards(); }
                 updateTopperHint();
                 setStatus(t(tier28 === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
                   name: f.name, bpm: engine.bpm, meter: a28.meter, rel: rel28, ms: Math.round(performance.now() - t0)
@@ -2114,8 +2114,9 @@
               var bpmChanged = Math.abs(engine.bpm - prevBpm28) >= 1;
               var meterChanged = selectedGroove && a28.meter !== selectedGroove.meter;
               if (bpmChanged || meterChanged) {
-                currentMatches = res28.matches;
-                if (meterChanged) selectGroove(currentMatches[0].groove, false);
+                currentMatches = Array.isArray(res28.matches) ? res28.matches : currentMatches;
+                hasDetectedMatches = Boolean(currentMatches && currentMatches.length > 0);
+                if (meterChanged && currentMatches.length > 0) selectGroove(currentMatches[0].groove, false);
                 else { updateBpmDisplay(); renderMatchCards(); }
                 setStatus(t(tier28 === "medium" ? "statusFileDoneMedium" : "statusFileDone", {
                   name: f.name, bpm: engine.bpm, meter: a28.meter, rel: rel28, ms: Math.round(performance.now() - t0)
@@ -2133,13 +2134,8 @@
   /* ---- DOM Wiring & Lazy Model Boot ---- */
   function init() {
     var defaultG1 = findGrooveById("synth-nu-disco") || grooves[0];
-    var defaultG2 = findGrooveById("ukg-2step") || grooves[1] || grooves[0];
-    var defaultG3 = findGrooveById("taipei-indie-groove") || grooves[2] || grooves[0];
-    currentMatches = [
-      { groove: defaultG1, score: 1 },
-      { groove: defaultG2, score: 0.92 },
-      { groove: defaultG3, score: 0.88 }
-    ];
+    currentMatches = [];
+    hasDetectedMatches = false;
 
     engine.onStepCallback = stageView.highlightBeat;
     engine.onHitCallback = function (audioTimeSec, energy, meta) {
@@ -2538,9 +2534,6 @@
         if (ev.target === moreBackdrop) setMoreSheetOpen(false);
       });
     }
-    if (quickKitsBtn && moreBackdrop) {
-      quickKitsBtn.addEventListener("click", function () { setMoreSheetOpen(true); });
-    }
     if (moreCloseBtn) {
       moreCloseBtn.addEventListener("click", function () { setMoreSheetOpen(false); });
     }
@@ -2658,19 +2651,23 @@
       }
     }
 
-    /* Crate & Tune Drawers */
-    var crateBtn = document.getElementById("btn-all-grooves");
-    var crateDrawer = document.getElementById("all-grooves-drawer");
-    if (crateBtn && crateDrawer) {
-      crateBtn.addEventListener("click", function () {
-        var opening = crateDrawer.hidden;
-        crateDrawer.hidden = !opening;
-        crateBtn.setAttribute("aria-expanded", opening ? "true" : "false");
-        var lbl = crateBtn.querySelector("[data-i18n]");
-        if (lbl) lbl.textContent = opening ? t("allGroovesClose") : t("allGroovesBtn");
-        if (opening) { renderCrateFilters(); renderCrateGrid(); }
+    /* Kit Lock Toggle & Dismiss Detected Matches */
+    setKitLockUI(kitLocked, false);
+    var kitLockBtn = document.getElementById("btn-kit-lock");
+    if (kitLockBtn) {
+      kitLockBtn.addEventListener("click", function () {
+        setKitLockUI(!kitLocked, true);
       });
     }
+    var dismissMatchesBtn = document.getElementById("btn-dismiss-matches");
+    if (dismissMatchesBtn) {
+      dismissMatchesBtn.addEventListener("click", function () {
+        hasDetectedMatches = false;
+        renderMatchCards();
+      });
+    }
+
+    /* Tune Drawer */
     var tuneBtn = document.getElementById("btn-tune-drawer");
     var tuneTray = document.getElementById("tune-tray");
     if (tuneBtn && tuneTray) {
@@ -2681,10 +2678,11 @@
       });
     }
 
-    /* 1P iOS / Android 3-Tab Bar & Desktop Inspector */
+    /* 1P iOS / Android 3-Tab Bar & Desktop 4-Tab Inspector */
     function setAppTab(tab) {
       var next = (tab === "grooves" || tab === "studio") ? tab : "play";
       document.body.setAttribute("data-app-tab", next);
+      updateMobilePageTitle(next);
       var navBtns = document.querySelectorAll("[data-nav-tab]");
       for (var ni = 0; ni < navBtns.length; ni += 1) {
         var active = navBtns[ni].getAttribute("data-nav-tab") === next;
@@ -2695,6 +2693,7 @@
       if (next === "play") {
         window.requestAnimationFrame(function () { stageView.ensureLoop(); });
       } else if (next === "grooves") {
+        renderMatchCards();
         renderCrateFilters();
         renderCrateGrid();
         if (setlist) setlist.render();
@@ -2708,7 +2707,7 @@
     }
 
     function setGrooveSub(sub) {
-      var next = (sub === "all" || sub === "setlist") ? sub : "recommended";
+      var next = (sub === "kits" || sub === "setlist") ? sub : "all";
       document.body.setAttribute("data-groove-sub", next);
       var subBtns = document.querySelectorAll("[data-groove-sub-btn]");
       for (var si = 0; si < subBtns.length; si += 1) {
@@ -2716,12 +2715,12 @@
         subBtns[si].classList.toggle("is-active", active);
         subBtns[si].setAttribute("aria-selected", active ? "true" : "false");
       }
-      if (next === "all") { renderCrateFilters(); renderCrateGrid(); }
+      if (next === "all") { renderMatchCards(); renderCrateFilters(); renderCrateGrid(); }
       if (next === "setlist" && setlist) setlist.render();
     }
 
     function setInspectorTab(tab) {
-      var next = (tab === "setlist" || tab === "studio") ? tab : "grooves";
+      var next = (tab === "kits" || tab === "setlist" || tab === "studio") ? tab : "grooves";
       document.body.setAttribute("data-inspector-tab", next);
       var insBtns = document.querySelectorAll("[data-inspector-btn]");
       for (var ii = 0; ii < insBtns.length; ii += 1) {
@@ -2729,7 +2728,7 @@
         insBtns[ii].classList.toggle("is-active", active);
         insBtns[ii].setAttribute("aria-selected", active ? "true" : "false");
       }
-      if (next === "grooves") { renderCrateFilters(); renderCrateGrid(); }
+      if (next === "grooves") { renderMatchCards(); renderCrateFilters(); renderCrateGrid(); }
       if (next === "setlist" && setlist) setlist.render();
       if (next === "studio") {
         if (studioConsole) studioConsole.syncUI();
@@ -2758,8 +2757,22 @@
     var stageGrooveBtn = document.getElementById("stage-groove-btn");
     if (stageGrooveBtn) {
       stageGrooveBtn.addEventListener("click", function () {
-        if (window.innerWidth < 1024) setAppTab("grooves");
-        else setInspectorTab("grooves");
+        if (window.innerWidth < 1024) {
+          setAppTab("grooves");
+          setGrooveSub("all");
+        } else {
+          setInspectorTab("grooves");
+        }
+      });
+    }
+    if (quickKitsBtn) {
+      quickKitsBtn.addEventListener("click", function () {
+        if (window.innerWidth < 1024) {
+          setAppTab("grooves");
+          setGrooveSub("kits");
+        } else {
+          setInspectorTab("kits");
+        }
       });
     }
     var miniPlayerInfo = document.getElementById("mini-player-info");
@@ -2773,6 +2786,8 @@
         if (playBtn) playBtn.click();
       });
     }
+    updateMobilePageTitle();
+    renderMatchCards();
     renderCrateFilters();
     renderCrateGrid();
     if (studioConsole) studioConsole.syncUI();
@@ -2799,9 +2814,11 @@
         if (!res || !res.analysis) return;
         stopActiveListeningOrCal();
         refineGen += 1;
-        currentMatches = res.matches;
+        currentMatches = Array.isArray(res.matches) ? res.matches : [];
+        hasDetectedMatches = currentMatches.length > 0;
         engine.setBpm(res.analysis.bpm, { foldOctave: true });
-        selectGroove(currentMatches[0].groove, true);
+        if (currentMatches.length > 0) selectGroove(currentMatches[0].groove, !kitLocked);
+        else { updateBpmDisplay(); renderMatchCards(); }
         setStatus(t("statusMatchedMedium", { bpm: engine.bpm, meter: res.analysis.meter, rel: typeof res.analysis.reliability === "number" ? res.analysis.reliability : 30 }));
         setAudioSessionType("playback");
         engine.start(0.05, { allowCountIn: false }).then(function () {
@@ -2893,15 +2910,10 @@
         var midA = 0.5 * (a.bpmRange[0] + a.bpmRange[1]), midB = 0.5 * (b.bpmRange[0] + b.bpmRange[1]);
         return Math.abs(curBpm - midA) - Math.abs(curBpm - midB);
       });
-      var top3 = [];
-      for (var pi = 0; pi < pool.length && top3.length < 3; pi += 1) top3.push({ groove: pool[pi], score: 1 - pi * 0.08 });
-      for (var gi = 0; gi < grooves.length && top3.length < 3; gi += 1) {
-        if (!top3.some(function (x) { return x.groove.id === grooves[gi].id; })) top3.push({ groove: grooves[gi], score: 0.72 });
-      }
-      if (top3.length) {
-        currentMatches = top3;
-        selectGroove(top3[0].groove, false);
-        setStatus(t("statusMeterSwitched", { meter: top3[0].groove.meter || targetMeter, bpm: engine.bpm }));
+      var chosen = pool[0] || grooves[0];
+      if (chosen) {
+        selectGroove(chosen, false);
+        setStatus(t("statusMeterSwitched", { meter: chosen.meter || targetMeter, bpm: engine.bpm }));
       }
     }
     var meterBtn = document.getElementById("btn-meter");
