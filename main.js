@@ -15,11 +15,12 @@
       spectrumNavLabel: "作品快速導覽",
       langGroupLabel: "切換語言",
       windTriggerLabel: "幫天空裡的發條雲上發條",
-      heroTagline: "轉兩圈，放它自己飄。",
-      heroStory:
-        "專注做無廣告、免登入、即開即用的專業網頁工具——從北歐極光即時雷達，到瀏覽器本機運算的隨身鼓手。",
-      liveSectionLabel: "正在天上飄的作品",
-      liveSectionHint: "點擊下方可收合這朵雲的起心動念",
+      heroLine1: "如果做出來",
+      heroPunct1: "，",
+      heroLine2: "應該很好玩",
+      heroPunct2: "。",
+      heroWindCue: "點一下那朵雲",
+      liveSectionLabel: "玩玩看",
       liveBadge: "已上線",
       auroraTitle: "極光即時雷達",
       auroraSummary: "結合 NOAA 即時太陽風、2.5km 分層雲量與機場雷射測雲儀，一眼看懂今晚北歐值不值得出門追極光。",
@@ -37,9 +38,8 @@
       spotVerify: "每日儀器驗證",
       notePromptLive: "零下十度那一晚發生了什麼",
       auroraOrigin:
-        "在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一朵雲就是這樣飄起來的。",
-      upcomingSectionLabel: "正在上發條的三個點子",
-      upcomingSectionHint: "點開每一張卡片，讀讀背後的起心動念",
+        "在零下十度的北歐夜裡，開了五個氣象分頁還是拿不定主意要不要出門。後來才懂，追極光最關鍵的往往不是 Kp 指數，而是頭頂哪裡剛好開出雲洞。如果把晴空、黑夜和太陽風揉成三秒看懂的畫面呢？第一個作品就是這樣開始的。",
+      upcomingSectionLabel: "還在想",
       statusProgress: "整理中",
       statusProto: "原型設計中",
       statusBeta: "內測微調中",
@@ -49,7 +49,7 @@
       notePromptPsych: "為什麼只留這 30 秒",
       notePromptMusic: "沒有鼓手時發生了什麼",
       notePromptGame: "為什麼想做反其道的小遊戲",
-      lifeTitle: "生活成分表",
+      lifeTitle: "日常成分表",
       lifeSummary:
         "日常背後的小字，查給你看——90 秒就能滑完的互動小刊物。",
       lifeOrigin:
@@ -58,7 +58,7 @@
       psychSummary: "不填量表、不貼標籤，30 秒把看不見的狀態變成畫面。",
       psychOrigin:
         "現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？",
-      musicTitle: "音樂 · Pocket Drummer",
+      musicTitle: "Pocket Drummer",
       musicSummary: "離線即時隨身鼓手：內建 42 組現代、街舞與古典節奏、10 套鼓組音色、心情隨機抽拍與本機 AI 聽音對拍。",
       musicCta: "開始演奏",
       drumBpm: "聽音測 BPM",
@@ -83,18 +83,19 @@
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 僅匿名計次，不追蹤個人",
       pageTitle: "OhWhatIf｜北歐極光即時雷達 & Pocket Drummer 隨身鼓手 — 獨立網頁工具工作室",
       metaDescription:
-        "OhWhatIf 是專注高精準、無廣告、免登入網頁工具的獨立工作室。主打「Nordic Aurora Radar 極光即時雷達」（結合 NOAA 太陽風、MET Norway 2.5km 分層雲量與機場雷射測雲儀）與「Pocket Drummer 離線隨身鼓手」（瀏覽器本機 AI 節拍偵測、42 組現代／街舞／古典節奏、10 套鼓組、心情隨機抽拍）。"
+        "OhWhatIf — 如果做出來，應該很好玩。無廣告、免登入、零 Cookie 的獨立網頁工具工作室：主打「Nordic Aurora Radar 極光即時雷達」（NOAA 太陽風、MET Norway 2.5km 分層雲量與機場雷射測雲儀）與「Pocket Drummer 離線隨身鼓手」（本機 AI 節拍偵測、42 組現代／街舞／古典節奏、10 套鼓組、心情隨機抽拍）。"
     },
     en: {
       skipLink: "Skip to main content",
       spectrumNavLabel: "Jump to a project",
       langGroupLabel: "Switch language",
       windTriggerLabel: "Wind the cloud in the sky",
-      heroTagline: "Wind it twice. Let it drift.",
-      heroStory:
-        "An independent web studio building precision, ad-free, local-first web instruments—from Nordic Aurora Radar to Pocket Drummer.",
-      liveSectionLabel: "Already in the sky",
-      liveSectionHint: "Read the note behind how this started",
+      heroLine1: "What if we made it",
+      heroPunct1: ",",
+      heroLine2: "just for fun",
+      heroPunct2: "?",
+      heroWindCue: "Tap the cloud",
+      liveSectionLabel: "Play",
       liveBadge: "Live",
       auroraTitle: "Nordic Aurora Radar",
       auroraSummary:
@@ -114,8 +115,7 @@
       notePromptLive: "The -10°C night behind this",
       auroraOrigin:
         "Standing outside in -10°C Nordic wind with five weather tabs open, still guessing whether to head out. Turned out clear skies matter far more than the Kp number, so I built one calm page to answer the only question that counts: should I step outside tonight?",
-      upcomingSectionLabel: "Three more winding up",
-      upcomingSectionHint: "Open any card to read the thought behind it",
+      upcomingSectionLabel: "Brewing",
       statusProgress: "In Progress",
       statusProto: "Prototyping",
       statusBeta: "Private Beta",
@@ -125,7 +125,7 @@
       notePromptPsych: "Why only 30 quiet seconds",
       notePromptMusic: "When there’s no drummer",
       notePromptGame: "Why games without streaks",
-      lifeTitle: "Life Ingredients",
+      lifeTitle: "Everyday Specs",
       lifeSummary:
         "The fine print behind everyday life, distilled into interactive 90-second reads.",
       lifeOrigin:
@@ -135,7 +135,7 @@
         "No quizzes or clinical labels. Just 30 quiet seconds to make an unseen state tangible.",
       psychOrigin:
         "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite: stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
-      musicTitle: "Music · Pocket Drummer",
+      musicTitle: "Pocket Drummer",
       musicSummary:
         "Offline browser session drummer: 42 modern, street-dance freestyle & classical grooves, 10 drum kits, mood randomizer, and local AI beat detection.",
       musicCta: "Start Playing",
@@ -162,14 +162,14 @@
       footerNote: "© 2026 OhWhatIf · Zero cookies · Cookieless aggregate counts only",
       pageTitle: "OhWhatIf — Nordic Aurora Radar & Pocket Drummer | Independent Web Studio",
       metaDescription:
-        "OhWhatIf is an independent web studio building precision, ad-free, zero-cookie web applications: Nordic Aurora Radar (NOAA solar wind, 2.5km layered clouds & airport laser ceilometers) and Pocket Drummer (offline session drummer with 42 grooves, 10 kits, mood randomizer & local AI beat detection)."
+        "OhWhatIf: What if we made it, just for fun? Independent web studio building precision, ad-free, zero-cookie web applications: Nordic Aurora Radar (NOAA solar wind, 2.5km layered clouds & airport laser ceilometers) and Pocket Drummer (offline session drummer with 42 grooves, 10 kits, mood randomizer & local AI beat detection)."
     }
   };
 
   var WORK_TITLE_KEYS = ["auroraTitle", "lifeTitle", "psychTitle", "musicTitle", "gameTitle"];
   var WORK_ACCENTS = [
     [0.23, 0.84, 0.75], /* Aurora (#3ad6be) */
-    [0.66, 0.91, 0.53], /* 生活成分表 (#a9e886) */
+    [0.66, 0.91, 0.53], /* 日常成分表 (#a9e886) */
     [0.94, 0.49, 0.39], /* Psychology & Relations (#f07c64) */
     [0.33, 0.56, 0.96], /* Music (#5590f5) */
     [0.94, 0.72, 0.35]  /* Mini-Games (#f0b758) */

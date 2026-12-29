@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>OhWhatIf</title>
-  <subtitle>Independent web studio building precision, ad-free, local-first tools — Nordic Aurora Radar &amp; Pocket Drummer.</subtitle>
+  <subtitle>如果做出來，應該很好玩。What if we made it, just for fun? Ad-free, local-first web tools — Nordic Aurora Radar &amp; Pocket Drummer.</subtitle>
   <link href="https://ohwhatif.com/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://ohwhatif.com/" rel="alternate" type="text/html"/>
   <id>https://ohwhatif.com/</id>
