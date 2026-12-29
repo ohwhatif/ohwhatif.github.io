@@ -1,5 +1,5 @@
 /* ============================================================================
- * Pocket Drummer (NoDrummer) — v39.0 Tactile Instrument Chassis × Recessed Stage
+ * Pocket Drummer (NoDrummer) — v40.0 Tactile Instrument Chassis × Recessed Stage
  * ============================================================================
  * 5 Cross-Polarity Physical Instrument Themes (2 Light Chassis + 3 Dark Enamel)
  *   1. calfskin   — Calfskin Studio (Default: Warm Cotton Paper × Smoked Stage)
@@ -1993,16 +1993,16 @@ body[data-visual-theme="808"] .live-pad.is-active {
 /* Tactile Keycap Quick Strip (Ends Pill Soup — Tier 2 --r-key) */
 .play-quick-strip {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .quick-pill {
   flex: 1 1 0;
   min-width: 0;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: var(--r-key);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2010,12 +2010,13 @@ body[data-visual-theme="808"] .live-pad.is-active {
   color: var(--ink-muted);
   font-size: 0.76rem;
   font-weight: 600;
+  line-height: 1.2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
-  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease), transform 100ms var(--ease);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 100ms var(--ease);
 }
 
 .quick-pill:hover {
@@ -2036,10 +2037,96 @@ body[data-visual-theme="808"] .live-pad.is-active {
   flex-shrink: 0;
 }
 
+.quick-pill-mood {
+  background: var(--accent-tint);
+  background: color-mix(in srgb, var(--surface) 90%, var(--accent) 10%);
+  border-color: rgba(var(--accent-rgb), 0.28);
+  color: var(--ink);
+}
+
+.quick-pill-mood .ico {
+  color: var(--accent-text);
+}
+
+.quick-pill-mood:hover {
+  background: var(--accent-tint);
+  background: color-mix(in srgb, var(--surface) 84%, var(--accent) 16%);
+  border-color: rgba(var(--accent-rgb), 0.46);
+  color: var(--accent-text);
+}
+
+.quick-pill-mood:active {
+  transform: translateY(1px) scale(0.96);
+}
+
 .quick-pill-accent {
   background: var(--accent-tint);
   border-color: rgba(var(--accent-rgb), 0.36);
   color: var(--accent-text);
+}
+
+@media (max-width: 540px) {
+  .play-quick-strip {
+    gap: 6px;
+  }
+
+  .play-quick-strip .quick-pill {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 46px;
+    padding: 5px 3px;
+    font-size: 0.72rem;
+    line-height: 1.15;
+  }
+
+  .play-quick-strip .quick-pill > span:not(.quick-kit-dot) {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .play-quick-strip .quick-pill .ico {
+    width: 15px;
+    height: 15px;
+  }
+
+  .play-quick-strip .quick-kit-dot {
+    width: 9px;
+    height: 9px;
+    margin: 3px 0;
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.18);
+  }
+
+  .play-quick-strip #btn-sync-one-quick::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    margin: 3px 0;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.22);
+    flex-shrink: 0;
+  }
+
+  :lang(en) .play-quick-strip .quick-pill {
+    font-size: 0.66rem;
+    letter-spacing: -0.015em;
+  }
+
+  body.is-playing .play-quick-strip {
+    gap: 4px;
+  }
+
+  body.is-playing .play-quick-strip .quick-pill {
+    padding: 4px 2px;
+    font-size: 0.65rem;
+  }
+
+  body.is-playing:lang(en) .play-quick-strip .quick-pill {
+    font-size: 0.59rem;
+    letter-spacing: -0.025em;
+  }
 }
 
 /* Subtle Status Whisper, Album Liner Note & Abstain Rescue */
@@ -2562,6 +2649,76 @@ body[data-visual-theme="808"] .live-pad.is-active {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Instant Mood Beat-Roller Strip (Single-Row Horizontal Scroll Above Category Filters) */
+.mood-roll-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 2px 16px 6px 0;
+  border-bottom: 1px solid var(--hairline);
+  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+}
+
+.mood-roll-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.mood-roll-strip:empty {
+  display: none;
+}
+
+.mood-chip {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  background: var(--card-bg);
+  background: color-mix(in srgb, var(--card-bg) 92%, var(--accent) 8%);
+  border: 1px solid rgba(var(--accent-rgb), 0.24);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 95ms var(--ease);
+}
+
+.mood-chip-ico {
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.mood-chip:hover {
+  background: var(--accent-tint);
+  border-color: rgba(var(--accent-rgb), 0.44);
+  color: var(--ink);
+}
+
+.mood-chip:active {
+  transform: scale(0.96);
+}
+
+.mood-chip.is-active,
+.mood-chip[aria-pressed="true"] {
+  background: var(--accent-tint);
+  background: color-mix(in srgb, var(--card-bg) 86%, var(--accent) 14%);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28), var(--shadow-card);
+  color: var(--accent-text);
+  font-weight: 700;
 }
 
 /* Groove Category Filter Pills */
@@ -4029,6 +4186,12 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
   .btn-play {
     min-height: 55px;
   }
+
+  .play-quick-strip .quick-pill {
+    min-height: 48px;
+    padding: 6px 4px;
+    gap: 4px;
+  }
 }
 
 /* ============================================================================
@@ -4079,6 +4242,12 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
 
   .live-act-btn {
     min-height: 46px;
+  }
+
+  .play-quick-strip .quick-pill {
+    min-height: 44px;
+    padding: 4px 3px;
+    gap: 2px;
   }
 
   .status-line {
@@ -4166,6 +4335,30 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
 
   .live-act-btn {
     min-height: 44px;
+  }
+
+  .play-quick-strip {
+    gap: 4px;
+  }
+
+  .play-quick-strip .quick-pill {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 44px;
+    padding: 4px 2px;
+    font-size: 0.66rem;
+    line-height: 1.15;
+  }
+
+  :lang(en) .play-quick-strip .quick-pill {
+    font-size: 0.62rem;
+    letter-spacing: -0.015em;
+  }
+
+  .play-quick-strip .quick-kit-dot {
+    width: 8px;
+    height: 8px;
+    margin: 3px 0;
   }
 
   .tabbar {
@@ -4262,14 +4455,33 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
     font-size: 0.96rem;
   }
 
+  .play-quick-strip {
+    gap: 8px;
+  }
+
   .quick-pill {
     min-height: 48px;
-    font-size: 0.86rem;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 0.84rem;
   }
 
   .status-line {
     font-size: 0.82rem;
     max-width: 460px;
+  }
+
+  .mood-roll-strip {
+    gap: 6px;
+    padding: 2px 0 8px 0;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .mood-chip {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 0.76rem;
   }
 
   .crate-filters {
@@ -4376,7 +4588,7 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
     white-space: nowrap;
   }
 
-  /* Desktop hides redundant mobile quick-kits pill; 2 pills split 50/50, 3rd (Sync Beat 1) splits 33/33/33 */
+  /* Desktop hides redundant mobile quick-kits pill; 3 pills split evenly, 4th (Sync Beat 1) splits 25% each */
   #btn-quick-kits {
     display: none;
   }
@@ -4388,7 +4600,8 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
   .play-quick-strip .quick-pill {
     flex: 1 1 0;
     min-width: 0;
-    padding: 0 14px;
+    padding: 0 12px;
+    gap: 6px;
     background: var(--key-bg);
     box-shadow: var(--shadow-card);
   }
@@ -4397,6 +4610,21 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
     background: var(--surface-2);
     border-color: var(--border-strong);
     color: var(--ink);
+  }
+
+  .play-quick-strip .quick-pill-mood {
+    background: var(--accent-tint);
+    background: color-mix(in srgb, var(--key-bg) 91%, var(--accent) 9%);
+    border-color: rgba(var(--accent-rgb), 0.30);
+    color: var(--ink);
+    box-shadow: var(--shadow-card);
+  }
+
+  .play-quick-strip .quick-pill-mood:hover {
+    background: var(--accent-tint);
+    background: color-mix(in srgb, var(--key-bg) 84%, var(--accent) 16%);
+    border-color: rgba(var(--accent-rgb), 0.48);
+    color: var(--accent-text);
   }
 
   .play-quick-strip .quick-pill-accent {
@@ -4638,6 +4866,22 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
     font-size: 0.72rem;
   }
 
+  .mood-roll-strip {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 5px;
+    padding: 2px 0 8px 0;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .mood-chip {
+    min-height: 31px;
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 0.72rem;
+  }
+
   .crate-filters {
     flex-wrap: wrap;
     overflow-x: visible;
@@ -4715,6 +4959,16 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
   .app-main {
     grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.92fr);
     gap: 18px;
+  }
+
+  .play-quick-strip {
+    gap: 8px;
+  }
+
+  .play-quick-strip .quick-pill {
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 0.74rem;
   }
 }
 
@@ -5063,6 +5317,9 @@ body.is-playing .mini-play-btn .ico-stop { display: block; }
   .brand-nod.is-beat-nod,
   .theme-orb.is-beat-pulse,
   .live-pad.is-beat-thump,
+  .mood-chip:active,
+  .quick-pill:active,
+  .quick-pill-mood:active,
   .pd-metrics-btn:active {
     transform: none;
     animation: none;

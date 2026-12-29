@@ -1,5 +1,5 @@
 /* ============================================================================
- * Pocket Drummer — Main Application Controller (v39.0)
+ * Pocket Drummer — Main Application Controller (v40.0)
  * ============================================================================
  * Architecture (clean, single-responsibility modules):
  *   - storage-share.js  : APP_VERSION, validated localStorage & share URLs
@@ -22,7 +22,7 @@
   "use strict";
 
   var STORAGE = window.PocketStorage || {};
-  var APP_VER = STORAGE.APP_VERSION || "39.0";
+  var APP_VER = STORAGE.APP_VERSION || "40.0";
   var WORKLET_URL = "./mic-worklet.js?v=" + APP_VER;
   var SYNC_WORKER_URL = "./sync-worker.js?v=" + APP_VER;
   var NEURAL_WORKER_URL = "./neural-worker.js?v=" + APP_VER;
@@ -167,6 +167,16 @@
   } catch (_) {}
   var detectedStyle = null;
   var activeCrateCat = "modern";
+  var VALID_MOOD_IDS = {
+    any: true,
+    freestyle: true,
+    chill: true,
+    groove: true,
+    hype: true,
+    classical: true
+  };
+  var lastRolledMood = "any";
+  var recentRolledIds = [];
   var pendingAbstainResult = null;
   var lastEngineSnap = null;
   var wakeLockSentinel = null;
@@ -1242,6 +1252,161 @@
     }
   }
 
+  function grooveMatchesCategory(g, catId) {
+    if (!g) return false;
+    if (catId === "all") return true;
+    if (catId === "modern") return Boolean(g.modern);
+    var tags = I18N.GROOVE_TAGS && I18N.GROOVE_TAGS[g.id];
+    if (Array.isArray(tags) && tags.indexOf(catId) !== -1) return true;
+    var cat = (I18N.GROOVE_CATEGORY && I18N.GROOVE_CATEGORY[g.id]) || "acoustic";
+    return cat === catId;
+  }
+
+  function findMoodDef(moodId) {
+    var deck = (I18N && Array.isArray(I18N.MOOD_DECK)) ? I18N.MOOD_DECK : [];
+    var target = (typeof moodId === "string" && VALID_MOOD_IDS[moodId]) ? moodId : "";
+    if (target) {
+      for (var i = 0; i < deck.length; i += 1) {
+        if (deck[i] && deck[i].id === target) return deck[i];
+      }
+    }
+    for (var j = 0; j < deck.length; j += 1) {
+      if (deck[j] && deck[j].id === "any") return deck[j];
+    }
+    return deck[0] || { id: "any", icon: "🎲", zh: "隨機抽拍", en: "Random", grooves: [], enableAutoFill: false };
+  }
+
+  function syncMoodStripActive() {
+    var bar = document.getElementById("mood-roll-strip");
+    if (!bar) return;
+    var chips = bar.querySelectorAll(".mood-chip[data-mood]");
+    for (var i = 0; i < chips.length; i += 1) {
+      var isAct = chips[i].getAttribute("data-mood") === lastRolledMood;
+      chips[i].classList.toggle("is-active", isAct);
+      chips[i].setAttribute("aria-pressed", isAct ? "true" : "false");
+    }
+  }
+
+  function renderMoodStrip() {
+    var bar = document.getElementById("mood-roll-strip");
+    if (!bar || !I18N || !Array.isArray(I18N.MOOD_DECK)) return;
+    while (bar.firstChild) bar.removeChild(bar.firstChild);
+    for (var i = 0; i < I18N.MOOD_DECK.length; i += 1) {
+      (function (mood) {
+        var b = document.createElement("button");
+        b.type = "button";
+        var active = lastRolledMood === mood.id;
+        b.className = "mood-chip" + (active ? " is-active" : "");
+        b.setAttribute("data-mood", mood.id);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+
+        var ico = document.createElement("span");
+        ico.className = "mood-chip-ico";
+        ico.setAttribute("aria-hidden", "true");
+        ico.textContent = mood.icon || "";
+
+        var lbl = document.createElement("span");
+        lbl.className = "mood-chip-lbl";
+        lbl.textContent = currentLang === "en" ? mood.en : mood.zh;
+
+        b.appendChild(ico);
+        b.appendChild(document.createTextNode(" "));
+        b.appendChild(lbl);
+
+        b.addEventListener("click", function () {
+          rollMoodBeat(mood.id);
+        });
+        bar.appendChild(b);
+      })(I18N.MOOD_DECK[i]);
+    }
+  }
+
+  function rollMoodBeat(moodId) {
+    var allGrooves = (Array.isArray(grooves) && grooves.length)
+      ? grooves
+      : (Array.isArray(window.PocketGrooves) ? window.PocketGrooves : []);
+    if (!allGrooves.length) return;
+
+    var mood = findMoodDef(moodId || lastRolledMood || "any");
+    var safeMoodId = VALID_MOOD_IDS[mood.id] ? mood.id : "any";
+    lastRolledMood = safeMoodId;
+
+    var pool = allGrooves;
+    if (Array.isArray(mood.grooves) && mood.grooves.length > 0) {
+      var wanted = Object.create(null);
+      for (var wi = 0; wi < mood.grooves.length; wi += 1) wanted[mood.grooves[wi]] = true;
+      var matched = allGrooves.filter(function (g) { return g && wanted[g.id]; });
+      if (matched.length > 0) pool = matched;
+    }
+
+    var curId = selectedGroove ? selectedGroove.id : "";
+    var candidates = pool.filter(function (g) {
+      return g && g.id !== curId && recentRolledIds.indexOf(g.id) === -1;
+    });
+    if (!candidates.length) {
+      candidates = pool.filter(function (g) { return g && g.id !== curId; });
+    }
+    if (!candidates.length) candidates = pool;
+
+    var chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+    if (!chosen) return;
+
+    recentRolledIds = recentRolledIds.filter(function (id) { return id !== chosen.id; });
+    recentRolledIds.push(chosen.id);
+    if (recentRolledIds.length > 2) recentRolledIds.shift();
+
+    var isOddOrClassical = Boolean(
+      safeMoodId === "classical" ||
+      (chosen.meter && chosen.meter !== "4/4") ||
+      grooveMatchesCategory(chosen, "classical")
+    );
+    var jitterMax = isOddOrClassical ? 2 : 4;
+    var baseBpm = (typeof chosen.defaultBpm === "number" && isFinite(chosen.defaultBpm))
+      ? chosen.defaultBpm
+      : (Array.isArray(chosen.bpmRange) && chosen.bpmRange.length >= 2
+        ? Math.round(0.5 * (chosen.bpmRange[0] + chosen.bpmRange[1]))
+        : 112);
+    var delta = Math.floor(Math.random() * (jitterMax * 2 + 1)) - jitterMax;
+    var loBpm = (Array.isArray(chosen.bpmRange) && typeof chosen.bpmRange[0] === "number") ? chosen.bpmRange[0] : 40;
+    var hiBpm = (Array.isArray(chosen.bpmRange) && typeof chosen.bpmRange[1] === "number") ? chosen.bpmRange[1] : 220;
+    var targetBpm = Math.max(loBpm, Math.min(hiBpm, Math.round(baseBpm + delta)));
+
+    refineGen += 1;
+    hideAbstainCard();
+    stopActiveListeningOrCal();
+    if (studioConsole && typeof studioConsole.pauseTrainer === "function") {
+      studioConsole.pauseTrainer();
+    }
+    engine.outroPending = false;
+    var outroPadEl = document.getElementById("pad-outro");
+    if (outroPadEl) outroPadEl.classList.remove("is-armed");
+    if (isLiveFollowing && liveSync && engine.ctx) {
+      liveSync.notifyExternalReset(engine.ctx.currentTime, { clearUserOffset: true });
+    }
+    if (mood.enableAutoFill && !engine.autoFillEnabled) {
+      setAutoFillUI(true, false);
+    }
+    engine.setBpm(targetBpm, { foldOctave: false });
+    selectGroove(chosen, !kitLocked);
+    if (!engine.isPlaying) {
+      startPlaybackWithBacking({ leadSec: 0.03, allowCountIn: false });
+    }
+
+    syncMoodStripActive();
+    var moodLabel = (mood.icon ? (mood.icon + " ") : "") + (currentLang === "en" ? mood.en : mood.zh);
+    var grooveName = (chosen.name && chosen.name[currentLang]) || chosen.id;
+    var kitLabel = I18N.getKitLabel(engine.kit, currentLang);
+    setStatus(t("statusMoodRolled", {
+      mood: moodLabel,
+      groove: grooveName,
+      bpm: engine.bpm,
+      kit: kitLabel
+    }));
+
+    trackMetricOnce("nd/act/random_beat");
+    trackMetric("nd/mood/" + safeMoodId);
+  }
+
   function renderCrateFilters() {
     var bar = document.getElementById("crate-filters");
     if (!bar) return;
@@ -1271,12 +1436,7 @@
 
     for (var i = 0; i < grooves.length; i += 1) {
       (function (g) {
-        if (activeCrateCat === "modern") {
-          if (!g.modern) return;
-        } else if (activeCrateCat !== "all") {
-          var cat = I18N.GROOVE_CATEGORY[g.id] || "acoustic";
-          if (cat !== activeCrateCat) return;
-        }
+        if (!grooveMatchesCategory(g, activeCrateCat)) return;
         var card = document.createElement("button");
         card.type = "button";
         card.className = "crate-item" + (selectedGroove && selectedGroove.id === g.id ? " is-selected" : "");
@@ -1936,6 +2096,7 @@
     applyVisualTheme();
     stageView.updateHud();
     renderMatchCards();
+    renderMoodStrip();
     renderCrateFilters();
     renderCrateGrid();
     updateBpmDisplay();
@@ -2336,6 +2497,12 @@
         }
       });
     }
+    var randomBeatBtn = document.getElementById("btn-random-beat");
+    if (randomBeatBtn) {
+      randomBeatBtn.addEventListener("click", function () {
+        rollMoodBeat(lastRolledMood || "any");
+      });
+    }
 
     /* Native 1P More Action Sheet, Expandable Share Choices & 7-Inch Vinyl Card Modal */
     var moreBackdrop = document.getElementById("more-sheet-backdrop");
@@ -2694,6 +2861,7 @@
         window.requestAnimationFrame(function () { stageView.ensureLoop(); });
       } else if (next === "grooves") {
         renderMatchCards();
+        renderMoodStrip();
         renderCrateFilters();
         renderCrateGrid();
         if (setlist) setlist.render();
@@ -2715,7 +2883,7 @@
         subBtns[si].classList.toggle("is-active", active);
         subBtns[si].setAttribute("aria-selected", active ? "true" : "false");
       }
-      if (next === "all") { renderMatchCards(); renderCrateFilters(); renderCrateGrid(); }
+      if (next === "all") { renderMatchCards(); renderMoodStrip(); renderCrateFilters(); renderCrateGrid(); }
       if (next === "setlist" && setlist) setlist.render();
     }
 
@@ -2728,7 +2896,7 @@
         insBtns[ii].classList.toggle("is-active", active);
         insBtns[ii].setAttribute("aria-selected", active ? "true" : "false");
       }
-      if (next === "grooves") { renderMatchCards(); renderCrateFilters(); renderCrateGrid(); }
+      if (next === "grooves") { renderMatchCards(); renderMoodStrip(); renderCrateFilters(); renderCrateGrid(); }
       if (next === "setlist" && setlist) setlist.render();
       if (next === "studio") {
         if (studioConsole) studioConsole.syncUI();
@@ -2788,6 +2956,7 @@
     }
     updateMobilePageTitle();
     renderMatchCards();
+    renderMoodStrip();
     renderCrateFilters();
     renderCrateGrid();
     if (studioConsole) studioConsole.syncUI();
@@ -3101,6 +3270,7 @@
       if (vinylModal && !vinylModal.hidden) return;
       var tag = ev.target && ev.target.tagName;
       var inType = (ev.target && ev.target.type) ? String(ev.target.type).toLowerCase() : "";
+      if (ev.target && ev.target.isContentEditable) return;
       if (tag === "TEXTAREA" || tag === "SELECT") return;
       if (tag === "INPUT" && inType !== "range") return;
       if (tag === "INPUT" && inType === "range" && (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "ArrowUp" || ev.key === "ArrowDown")) return;
@@ -3115,6 +3285,11 @@
         startListening();
       } else if (ev.key === "t" || ev.key === "T") {
         if (!ev.repeat) handleTap(ev);
+      } else if (ev.key === "r" || ev.key === "R") {
+        if (tag !== "INPUT" && !ev.repeat) {
+          ev.preventDefault();
+          rollMoodBeat(lastRolledMood || "any");
+        }
       } else if (ev.key === "s" || ev.key === "S") {
         if (syncOneBtn) syncOneBtn.click();
       } else if (ev.key === "[") {

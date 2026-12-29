@@ -2,7 +2,7 @@
  * PocketI18n — Bilingual Copy (zh-Hant / en), Kit Metadata & Groove Crate Tabs
  * ============================================================================
  * Pure data & formatting module: zero DOM side-effects, zero audio logic.
- * v39.0 — 10 Drum Kits, 36 Grooves (Modern Hot Tab), Pro Taiwan Lexicon.
+ * v40.0 — 10 Drum Kits, 42 Grooves (Freestyle & Classical), Mood Beat Roller, Pro Taiwan Lexicon.
  * ============================================================================ */
 (function (global) {
   "use strict";
@@ -42,6 +42,10 @@
     "warm-rnb-pocket": "electro",
     "modern-trap-808": "electro",
     "lofi-boombap": "electro",
+    /* Street Dance Freestyle */
+    "bboy-breakbeat": "freestyle",
+    "popping-gfunk": "freestyle",
+    "locking-funk": "freestyle",
     /* Acoustic Folk */
     "campfire-folk": "acoustic",
     "syncopated-strum": "acoustic",
@@ -54,24 +58,146 @@
     "latin-samba-groove": "jazzlatin",
     "reggaeton-dembow": "jazzlatin",
     "reggae-onedrop": "jazzlatin",
-    /* Eastern & Odd Meters */
-    "zen-minimal-pulse": "zenmeter",
-    "waltz-34": "zenmeter",
-    "pop-waltz-34": "zenmeter",
-    "slow-68": "zenmeter",
-    "power-68": "zenmeter",
-    "take-five-54": "zenmeter",
-    "prog-pulse-78": "zenmeter"
+    /* Classical & Odd Meters */
+    "classical-march": "classical",
+    "chamber-barcarolle-68": "classical",
+    "minimalist-pulse-54": "classical",
+    "zen-minimal-pulse": "classical",
+    "waltz-34": "classical",
+    "pop-waltz-34": "classical",
+    "slow-68": "classical",
+    "power-68": "classical",
+    "take-five-54": "classical",
+    "prog-pulse-78": "classical"
+  };
+
+  var GROOVE_TAGS = {
+    "bboy-breakbeat":        ["freestyle"],
+    "popping-gfunk":         ["freestyle"],
+    "locking-funk":          ["freestyle"],
+    "jersey-club-bounce":    ["electro", "freestyle"],
+    "ukg-2step":             ["electro", "freestyle"],
+    "afro-amapiano":         ["electro", "freestyle"],
+    "lofi-boombap":          ["electro", "freestyle"],
+    "kpop-house-2step":      ["poprock", "freestyle"],
+    "city-pop-funk":         ["poprock", "freestyle"],
+    "classical-march":       ["classical"],
+    "chamber-barcarolle-68": ["classical"],
+    "minimalist-pulse-54":   ["classical"],
+    "waltz-34":              ["classical"],
+    "pop-waltz-34":          ["classical"],
+    "slow-68":               ["classical"],
+    "power-68":              ["classical"],
+    "take-five-54":          ["classical"],
+    "prog-pulse-78":         ["classical"],
+    "zen-minimal-pulse":     ["classical"]
   };
 
   var CRATE_TABS = [
     { id: "modern",    zh: "現代熱門",     en: "Modern" },
     { id: "all",       zh: "全部",         en: "All" },
+    { id: "freestyle", zh: "街舞",         en: "Freestyle" },
+    { id: "classical", zh: "古典・奇數拍", en: "Classical & Odd" },
     { id: "poprock",   zh: "流行搖滾",     en: "Pop & Rock" },
     { id: "electro",   zh: "808・舞曲",    en: "808 & Club" },
     { id: "acoustic",  zh: "原聲民謠",     en: "Acoustic" },
-    { id: "jazzlatin", zh: "爵士拉丁",     en: "Jazz & Latin" },
-    { id: "zenmeter",  zh: "東方・奇數拍", en: "Eastern & Odd" }
+    { id: "jazzlatin", zh: "爵士拉丁",     en: "Jazz & Latin" }
+  ];
+
+  var MOOD_DECK = [
+    {
+      id: "any",
+      icon: "🎲",
+      zh: "隨機抽拍",
+      en: "Random",
+      grooves: [],
+      enableAutoFill: false
+    },
+    {
+      id: "freestyle",
+      icon: "🔥",
+      zh: "街舞 Freestyle",
+      en: "Freestyle",
+      grooves: [
+        "bboy-breakbeat",
+        "popping-gfunk",
+        "locking-funk",
+        "jersey-club-bounce",
+        "ukg-2step",
+        "afro-amapiano",
+        "lofi-boombap",
+        "kpop-house-2step",
+        "city-pop-funk"
+      ],
+      enableAutoFill: true
+    },
+    {
+      id: "chill",
+      icon: "🌙",
+      zh: "深夜放空",
+      en: "Late Night",
+      grooves: [
+        "lofi-boombap",
+        "warm-rnb-pocket",
+        "taipei-indie-groove",
+        "alt-rnb-trap",
+        "quiet-ballad",
+        "bossa-breeze",
+        "jazz-ride-swing",
+        "chamber-barcarolle-68"
+      ],
+      enableAutoFill: false
+    },
+    {
+      id: "groove",
+      icon: "☀️",
+      zh: "輕快律動",
+      en: "Feel Good",
+      grooves: [
+        "synth-nu-disco",
+        "city-pop-funk",
+        "afro-amapiano",
+        "latin-samba-groove",
+        "acoustic-shuffle",
+        "campfire-folk",
+        "locking-funk"
+      ],
+      enableAutoFill: false
+    },
+    {
+      id: "hype",
+      icon: "⚡",
+      zh: "提神炸場",
+      en: "High Energy",
+      grooves: [
+        "liquid-dnb",
+        "jpop-synco-drive",
+        "modern-pop-stomp",
+        "fast-jrock-punk",
+        "jersey-club-bounce",
+        "four-on-floor",
+        "classic-rock",
+        "bboy-breakbeat"
+      ],
+      enableAutoFill: false
+    },
+    {
+      id: "classical",
+      icon: "🎻",
+      zh: "古典專注",
+      en: "Classical",
+      grooves: [
+        "classical-march",
+        "chamber-barcarolle-68",
+        "minimalist-pulse-54",
+        "waltz-34",
+        "slow-68",
+        "take-five-54",
+        "prog-pulse-78",
+        "zen-minimal-pulse"
+      ],
+      enableAutoFill: false
+    }
   ];
 
   var COPY = {
@@ -134,13 +260,13 @@
       volLabel: "鼓組音量",
       kitModernPop: "現代流行",
       kitModernPopSub: "緊緻大鼓・疊層拍手",
-      kitDescModernPop: "紮實雙層大鼓・俐落拍手小鼓",
+      kitDescModernPop: "紮實大鼓・俐落拍手小鼓",
       kitClub: "現代舞曲",
       kitClubSub: "次低頻大鼓・電子敲邊",
       kitDescClub: "緊緻次低頻大鼓・清脆電子敲邊",
       kitIndie: "獨立類比",
       kitIndieSub: "乾燥套鼓・微暖飽和",
-      kitDescIndie: "乾燥收音套鼓・微暖類比飽和",
+      kitDescIndie: "乾燥套鼓・微暖類比飽和",
       kitCajon: "木箱鼓",
       kitCajonSub: "樺木箱鼓・沙鈴",
       kitDescCajon: "樺木箱鼓低音・自然拍擊與沙鈴",
@@ -152,7 +278,7 @@
       kitDescFolk: "自然楓木套鼓・清澈錄音室空間",
       kitTape: "復古悶音",
       kitTapeSub: "毛巾悶音・類比磁帶",
-      kitDescTape: "毛巾悶音小鼓・溫潤磁帶壓縮",
+      kitDescTape: "悶音小鼓・溫潤磁帶壓縮",
       kit808: "808 鼓機",
       kit808Sub: "次低頻大鼓・電子拍手",
       kitDesc808: "經典類比次低頻・808 拍手踏鈸",
@@ -196,7 +322,7 @@
       padFill: "過門",
       padFillHint: "小節尾過門銜接下一段落",
       footNote: "OhWhatIf · 全程本機運算，音訊絕不上傳 · Beat This! (MIT) · BeatNet (CC BY 4.0) · VCSL (CC0)",
-      kbdHint: "Space 播放 · M 聽音 · T 敲拍 · S 對齊第 1 拍 · 1/2/F/E 主副歌／過門／尾奏 · ◀/▶ 踏板",
+      kbdHint: "Space 播放 · M 聽音 · T 敲拍 · R 抽拍 · S 對齊第 1 拍 · 1/2/F/E 主副歌／過門／尾奏 · ◀/▶ 踏板",
       setlistBtn: "歌單",
       setlistTitle: "我的歌單",
       setlistSaveBtn: "儲存至歌單",
@@ -392,7 +518,11 @@
       vinylExported: "已下載黑膠節奏卡：{name}",
       vinylClose: "關閉",
       ariaVinylFormat: "圖卡比例",
-      ariaVinylSide: "A/B 面切換"
+      ariaVinylSide: "A/B 面切換",
+      randomBeatBtn: "隨機抽拍",
+      titleRandomBeat: "依目前心情隨機抽一組節奏並立即播放（快速鍵 R）",
+      ariaMoodRoll: "依心情隨機抽拍",
+      statusMoodRolled: "{mood}：{groove}（{bpm} BPM · {kit}）"
     },
     en: {
       protoTag: "OhWhatIf · Offline Session Drummer",
@@ -515,7 +645,7 @@
       padFill: "Fill",
       padFillHint: "Turnaround fill into next bar",
       footNote: "OhWhatIf · Processed locally, never uploaded · Beat This! (MIT) · BeatNet (CC BY 4.0) · VCSL (CC0)",
-      kbdHint: "Space Play · M Listen · T Tap · S Beat 1 · 1/2/F/E Sections · ◀/▶ Pedal",
+      kbdHint: "Space Play · M Listen · T Tap · R Roll · S Beat 1 · 1/2/F/E Sections · ◀/▶ Pedal",
       setlistBtn: "Setlist",
       setlistTitle: "My Setlist",
       setlistSaveBtn: "Save to Setlist",
@@ -711,7 +841,11 @@
       vinylExported: "Vinyl groove card saved: {name}",
       vinylClose: "Close",
       ariaVinylFormat: "Card aspect ratio",
-      ariaVinylSide: "Vinyl side"
+      ariaVinylSide: "Vinyl side",
+      randomBeatBtn: "Random Beat",
+      titleRandomBeat: "Roll a random groove for your mood and start playing (shortcut R)",
+      ariaMoodRoll: "Roll a random groove by mood",
+      statusMoodRolled: "{mood}: {groove} ({bpm} BPM · {kit})"
     }
   };
 
@@ -755,7 +889,9 @@
   global.PocketI18n = {
     KIT_META: KIT_META,
     GROOVE_CATEGORY: GROOVE_CATEGORY,
+    GROOVE_TAGS: GROOVE_TAGS,
     CRATE_TABS: CRATE_TABS,
+    MOOD_DECK: MOOD_DECK,
     COPY: COPY,
     detectLang: detectLang,
     t: t,

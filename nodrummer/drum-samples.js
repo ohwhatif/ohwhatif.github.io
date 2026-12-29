@@ -1,7 +1,7 @@
 /* ============================================================================
  * PocketDrumSamples — Kit Constants, Procedural Beds & 25 CC0 Hybrid Samples
  * ============================================================================
- * Studio-grade modern & acoustic drum palette (v36.0):
+ * Studio-grade modern & acoustic drum palette (v40.0, 42 grooves):
  *   - 10 loudness-matched kits (±1.5 dB RMS):
  *       * 3 new flagship modern kits: modern-pop, club, indie
  *       * 7 upgraded classic & specialty kits: 808, folk, tape, arena, cajon, brush, zen
@@ -18,6 +18,7 @@
 (function (global) {
   "use strict";
 
+  /* Micro-timing pocket & phrasing sets across all 42 grooves (v40.0) */
   var GENTLE_GROOVES = {
     "quiet-ballad": true,
     "bossa-breeze": true,
@@ -25,7 +26,10 @@
     "slow-68": true,
     "zen-minimal-pulse": true,
     "jazz-ride-swing": true,
-    "take-five-54": true
+    "take-five-54": true,
+    "classical-march": true,
+    "chamber-barcarolle-68": true,
+    "minimalist-pulse-54": true
   };
 
   var PUSH_HAT_GROOVES = {
@@ -43,7 +47,9 @@
     "kpop-house-2step": true,
     "power-68": true,
     "pop-waltz-34": true,
-    "prog-pulse-78": true
+    "prog-pulse-78": true,
+    "bboy-breakbeat": true,
+    "locking-funk": true
   };
 
   var LAZY_POCKET_GROOVES = {
@@ -54,7 +60,8 @@
     "warm-rnb-pocket": true,
     "reggae-onedrop": true,
     "modern-trap-808": true,
-    "reggaeton-dembow": true
+    "reggaeton-dembow": true,
+    "popping-gfunk": true
   };
 
   /* Loudness-matched studio console colors (kitGain keeps all 10 kits within ±1.5 dB RMS!) */
