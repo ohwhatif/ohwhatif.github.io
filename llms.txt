@@ -1,6 +1,6 @@
 # OhWhatIf
 
-> OhWhatIf is an independent web studio building precision, ad-free, zero-cookie web applications that run directly in the browser. Its two flagship live products are **Nordic Aurora Radar** (real-time aurora forecast combining MET Norway 2.5 km layered cloud cover, 14 NOAA SWPC solar wind feeds, and live airport METAR laser ceilometers) and **Pocket Drummer (NoDrummer)** (offline session drummer with 42 modern, street-dance freestyle & classical grooves, 10 drum kits, mood-based random beat roller, and local browser AI beat detection).
+> What if we made it, just for fun? (如果做出來，應該很好玩。) OhWhatIf is an independent web studio building precision, ad-free, zero-cookie web applications that run directly in the browser. Its two flagship live products are **Nordic Aurora Radar** (real-time aurora forecast combining MET Norway 2.5 km layered cloud cover, 14 NOAA SWPC solar wind feeds, and live airport METAR laser ceilometers) and **Pocket Drummer (NoDrummer)** (offline session drummer with 42 modern, street-dance freestyle & classical grooves, 10 drum kits, mood-based random beat roller, and local browser AI beat detection).
 
 ## Live Projects & Real-Time Feeds
 
@@ -51,7 +51,7 @@
 
 ## Works in Development
 
-- **生活成分表 / Life Ingredients** *(In Progress)*: Interactive 90-second reads looking up the public fine print and datasets behind everyday life—ad-free and login-free.
+- **日常成分表 / Everyday Specs** *(In Progress)*: Interactive 90-second reads looking up the public fine print and datasets behind everyday life—ad-free and login-free.
 - **心理與關係 / Psychology & Relations** *(Prototyping)*: Non-medical, zero-log 30-second interactive tools for turning an unseen inner or shared state into something tangible—then sending you back to real life.
 - **小遊戲 / Mini-Games** *(Brewing)*: Three-minute browser games with no logins, no streaks, and no ads.
 
