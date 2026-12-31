@@ -17,12 +17,12 @@
       windTriggerLabel: "幫天空裡的發條雲上發條",
       heroTagline: "轉兩圈，放它自己飄。",
       heroStory:
-        "把生活裡冒出來的「如果⋯⋯」，做成不用登入的小工具。點一下天上那朵雲，幫它上兩圈發條。",
+        "專注做無廣告、免登入、即開即用的專業網頁工具——從北歐極光即時雷達，到瀏覽器本機運算的隨身鼓手。",
       liveSectionLabel: "正在天上飄的作品",
       liveSectionHint: "點擊下方可收合這朵雲的起心動念",
       liveBadge: "已上線",
       auroraTitle: "極光即時雷達",
-      auroraSummary: "看今晚北歐有沒有極光，值不值得出門吹風。",
+      auroraSummary: "結合 NOAA 即時太陽風、2.5km 分層雲量與機場雷射測雲儀，一眼看懂今晚北歐值不值得出門追極光。",
       auroraCta: "開啟雷達",
       spotTonight: "今晚 15 城排行",
       spotGuide: "預報攻略與 App 評比",
@@ -59,10 +59,8 @@
       psychOrigin:
         "現在多數 App 忙著搶注意力、把人留在螢幕前。我們想反過來試試：如果一個非醫療、零紀錄的小實驗，只在腦袋太吵或兩個人話卡住的那 30 秒，幫你把看不見的狀態變成手摸得到的畫面，然後安靜送你放下手機回到生活呢？",
       musicTitle: "音樂 · Pocket Drummer",
-      musicSummary: "開啟即可聽音對拍，內建 36 組現代與經典節奏、10 套鼓組，還有盲拍與音準雙挑戰。",
+      musicSummary: "離線即時隨身鼓手：內建 42 組現代、街舞與古典節奏、10 套鼓組音色、心情隨機抽拍與本機 AI 聽音對拍。",
       musicCta: "開始演奏",
-      drumBlindChallenge: "盲拍挑戰",
-      drumPitchChallenge: "音準闖關",
       drumBpm: "聽音測 BPM",
       drumCajon: "木箱鼓吉他伴奏",
       drum54: "5/4 五拍爵士",
@@ -77,15 +75,15 @@
       drumReggae: "雷鬼 One-Drop",
       drumJrock: "日搖 J-Rock",
       musicOrigin:
-        "自彈自唱或隨手哼一段時，常常沒有譜，也說不上來該配哪一種鼓；節拍器太乾，從幾百個清單裡慢慢翻又很打斷興致。現在打開手機、平板或電腦就能直接演奏——節拍偵測、回音消除與鼓組伴奏全程於瀏覽器本機運算，內建 36 組現代與經典節奏、10 套鼓組音色、5 種外觀風格，以及「盲拍挑戰」與「音準闖關」雙核玩法，不用登入，音訊絕不上傳。",
+        "自彈自唱、即興練舞或創作寫歌時，節拍器太乾，翻幾百個清單又打斷靈感。現在打開手機、平板或電腦就能直接演奏——節拍偵測、回音消除與鼓組伴奏全程於瀏覽器本機運算，內建 42 組現代、街舞與古典節奏、10 套鼓組音色、6 種心情隨機抽拍與 16 步進編鼓，免登入，音訊絕不上傳。",
       gameTitle: "小遊戲",
       gameSummary: "三分鐘就能開一局的網頁小遊戲，沒教學也能直接上手。",
       gameOrigin:
         "現在多數遊戲忙著發通知、逼人每日簽到，玩完反而更累。想做幾個反過來的小東西：不用登入、沒有廣告，等車或泡咖啡的三分鐘剛好玩完一局，關掉後心情比剛才輕一點。",
       footerNote: "© 2026 OhWhatIf · 零 Cookie · 僅匿名計次，不追蹤個人",
-      pageTitle: "OhWhatIf｜極光即時雷達、Pocket Drummer 與零追蹤免費網頁工具",
+      pageTitle: "OhWhatIf｜北歐極光即時雷達 & Pocket Drummer 隨身鼓手 — 獨立網頁工具工作室",
       metaDescription:
-        "OhWhatIf — 轉兩圈，放它自己飄。把生活中的「如果⋯⋯」做成不用登入的小工具：已上線極光即時雷達與 Pocket Drummer 離線即時鼓組伴奏（含盲拍與音準挑戰），持續醞釀生活成分表、心理與關係與小遊戲。"
+        "OhWhatIf 是專注高精準、無廣告、免登入網頁工具的獨立工作室。主打「Nordic Aurora Radar 極光即時雷達」（結合 NOAA 太陽風、MET Norway 2.5km 分層雲量與機場雷射測雲儀）與「Pocket Drummer 離線隨身鼓手」（瀏覽器本機 AI 節拍偵測、42 組現代／街舞／古典節奏、10 套鼓組、心情隨機抽拍）。"
     },
     en: {
       skipLink: "Skip to main content",
@@ -94,13 +92,13 @@
       windTriggerLabel: "Wind the cloud in the sky",
       heroTagline: "Wind it twice. Let it drift.",
       heroStory:
-        "Tiny, ad-free web tools born from everyday \u201cwhat if\u201d moments. Tap the cloud above to wind it twice.",
+        "An independent web studio building precision, ad-free, local-first web instruments—from Nordic Aurora Radar to Pocket Drummer.",
       liveSectionLabel: "Already in the sky",
       liveSectionHint: "Read the note behind how this started",
       liveBadge: "Live",
       auroraTitle: "Nordic Aurora Radar",
       auroraSummary:
-        "Live Nordic aurora radar, so you know if it's worth heading outside tonight.",
+        "Real-time NOAA solar wind, 2.5km Nordic layered cloud cover, and live airport laser ceilometers—know if it's worth stepping outside tonight.",
       auroraCta: "Open Radar",
       spotTonight: "Tonight 15-City Ranking",
       spotGuide: "2026 Guide & App Comparison",
@@ -139,10 +137,8 @@
         "Most apps fight to keep you scrolling. What if a non-medical, zero-log tool did the opposite: stepping in only for the 30 seconds when your head gets loud or a conversation stalls, turning an unseen state into something your hands can feel, then quietly sending you back to real life?",
       musicTitle: "Music · Pocket Drummer",
       musicSummary:
-        "Open it for real-time beat detection, 36 modern & studio grooves, 10 drum kits, plus Blind Beat & Pitch Run challenges.",
+        "Offline browser session drummer: 42 modern, street-dance freestyle & classical grooves, 10 drum kits, mood randomizer, and local AI beat detection.",
       musicCta: "Start Playing",
-      drumBlindChallenge: "Blind Beat",
-      drumPitchChallenge: "Pitch Run",
       drumBpm: "Mic BPM Detector",
       drumCajon: "Cajon for Guitar",
       drum54: "5/4 Jazz Loop",
@@ -157,16 +153,16 @@
       drumReggae: "Reggae One-Drop",
       drumJrock: "Fast J-Rock / Punk",
       musicOrigin:
-        "When you're playing and singing without sheet music, a click track feels stiff, and scrolling through hundreds of drum presets kills the mood. Open Pocket Drummer on phone, tablet, or desktop—beat detection, echo cancellation, 36 modern & studio grooves, 10 drum kits, 5 color themes, plus Blind Beat and Pitch Run challenges all run locally in your browser, with no login and no audio uploaded.",
+        "When you're jamming, practicing freestyle dance, or writing a song, a click track feels stiff and digging through preset menus kills momentum. Open Pocket Drummer on phone, tablet, or desktop—42 modern, freestyle & classical grooves, 10 studio drum kits, 6 mood-based random beat rolls, 16-step velocity grid, and local AI beat detection all run offline in your browser with no login and no audio uploaded.",
       gameTitle: "Mini-Games",
       gameSummary:
         "Three-minute browser games you can figure out in ten seconds.",
       gameOrigin:
         "Too many modern games nag with streaks and pop-ups until playing feels like a chore. What if a tiny browser game asked for nothing? No login, no ads, three minutes while coffee brews, and you close the tab feeling lighter.",
       footerNote: "© 2026 OhWhatIf · Zero cookies · Cookieless aggregate counts only",
-      pageTitle: "OhWhatIf — Nordic Aurora Radar, Pocket Drummer & Quiet Web Tools",
+      pageTitle: "OhWhatIf — Nordic Aurora Radar & Pocket Drummer | Independent Web Studio",
       metaDescription:
-        "OhWhatIf: Wind it twice. Let it drift. Tiny, ad-free web tools born from everyday what-if moments. Live: Nordic Aurora Radar and Pocket Drummer (offline session drummer with Blind Beat & Pitch Run challenges). In progress: Life Ingredients, Psychology & Relations, and Mini-Games."
+        "OhWhatIf is an independent web studio building precision, ad-free, zero-cookie web applications: Nordic Aurora Radar (NOAA solar wind, 2.5km layered clouds & airport laser ceilometers) and Pocket Drummer (offline session drummer with 42 grooves, 10 kits, mood randomizer & local AI beat detection)."
     }
   };
 
@@ -386,14 +382,6 @@
     var drummerLink = document.getElementById("link-pocket-drummer");
     if (drummerLink) {
       drummerLink.setAttribute("href", currentLang === "en" ? "/nodrummer/?lang=en" : "/nodrummer/");
-    }
-    var blindLink = document.getElementById("link-pocket-blind");
-    if (blindLink) {
-      blindLink.setAttribute("href", currentLang === "en" ? "/nodrummer/?mode=blind&lang=en" : "/nodrummer/?mode=blind");
-    }
-    var pitchLink = document.getElementById("link-pocket-pitch");
-    if (pitchLink) {
-      pitchLink.setAttribute("href", currentLang === "en" ? "/nodrummer/?mode=pitch&lang=en" : "/nodrummer/?mode=pitch");
     }
     var drumLinks = document.querySelectorAll("[data-drum-slug]");
     for (var dIdx = 0; dIdx < drumLinks.length; dIdx += 1) {

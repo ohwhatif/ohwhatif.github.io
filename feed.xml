@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>OhWhatIf</title>
-  <subtitle>轉兩圈，放它自己飄。Wind it twice. Let it drift.</subtitle>
+  <subtitle>Independent web studio building precision, ad-free, local-first tools — Nordic Aurora Radar &amp; Pocket Drummer.</subtitle>
   <link href="https://ohwhatif.com/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://ohwhatif.com/" rel="alternate" type="text/html"/>
   <id>https://ohwhatif.com/</id>
-  <updated>2026-12-26T04:00:00Z</updated>
+  <updated>2026-12-30T00:00:00Z</updated>
   <author>
     <name>OhWhatIf</name>
     <email>hello@ohwhatif.com</email>
   </author>
 
   <entry>
-    <title>Pocket Drummer (NoDrummer)｜離線即時鼓組伴奏</title>
+    <title>Pocket Drummer (NoDrummer)｜離線即時隨身鼓手</title>
     <link href="https://ohwhatif.com/nodrummer/" rel="alternate" type="text/html"/>
     <id>https://ohwhatif.com/nodrummer/</id>
-    <updated>2026-12-26T04:00:00Z</updated>
-    <summary>Free offline session drummer &amp; music challenge hub for phone, tablet, and desktop: 36 modern &amp; studio grooves (Nu-Disco, UKG 2-Step, Jersey Club, Amapiano, Liquid DnB, Alt-R&amp;B Trap, 3/4, 6/8, 5/4, 7/8), 10 drum kits, Blind Beat &amp; Pitch Run challenges, 5 cross-polarity themes, 7-inch Vinyl Groove Card PNG export, background music mixing, and .MID/.WAV export — runs locally in your browser with no uploads or login.</summary>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Free offline session drummer for phone, tablet, and desktop: 42 modern, street-dance freestyle, classical &amp; studio grooves (Nu-Disco, UKG 2-Step, Jersey Club, Amapiano, Liquid DnB, Breaking Breakbeat, Popping, Locking, Classical March, 6/8 Barcarolle, 5/4, 7/8), 10 drum kits, 6 mood-based random beat rolls, 5 cross-polarity themes, 16-step velocity grid, 7-inch Vinyl Groove Card PNG export, background music mixing, and .MID/.WAV export — runs locally in your browser with no uploads or login.</summary>
   </entry>
 
   <entry>
     <title>Aurora Forecast Tonight — Live 15-City Clear-Sky &amp; Kp Ranking｜今晚極光預報即時排行</title>
     <link href="https://ohwhatif.com/aurora-tonight/" rel="alternate" type="text/html"/>
     <id>https://ohwhatif.com/aurora-tonight/</id>
-    <updated>2026-12-05T03:15:00Z</updated>
+    <updated>2026-12-30T00:00:00Z</updated>
     <summary>Auto-updated every 3 hours with live NOAA solar wind, layered clouds, and ranked tonight aurora chances across 15 Northern and Southern Lights destinations (EN &amp; Traditional Chinese).</summary>
   </entry>
 
@@ -39,7 +39,7 @@
     <title>Nordic Aurora Radar｜極光即時雷達</title>
     <link href="https://ohwhatif.com/nordic-aurora-radar/" rel="alternate" type="text/html"/>
     <id>https://ohwhatif.com/nordic-aurora-radar/</id>
-    <updated>2026-11-29T00:00:00Z</updated>
-    <summary>看今晚北歐有沒有極光，值不值得出門吹風。Live Nordic aurora radar, so you know if it's worth heading outside tonight.</summary>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Free real-time aurora forecast radar combining MET Norway 2.5km layered clouds, 14 NOAA SWPC live solar wind feeds, airport METAR laser ceilometers, and a 360° clear-sky driving radar.</summary>
   </entry>
 </feed>

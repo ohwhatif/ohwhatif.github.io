@@ -6,10 +6,10 @@
 
 - **Live App**: [https://ohwhatif.com/nodrummer/](https://ohwhatif.com/nodrummer/)
 - **On-Demand Offline Beat Detection**: Runs ONNX WASM Beat This! (MIT) + BeatNet (CC BY 4.0) + hybrid PBFDAF/Wiener acoustic echo cancellation locally inside your browser—loaded only when you start Listen & Sync or Import Audio, and microphone audio never leaves your device.
-- **42 Modern, Street Dance Freestyle, Classical & Classic Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five & Minimalist Pulse), and 7/8 (Prog) across Modern Hot (Synth-Pop / Nu-Disco, Modern Pop Stomp, UK Garage 2-Step, Jersey Club Bounce, Afrobeats / Amapiano, Liquid DnB, Alt-R&B Trap, J-Pop Driving Syncopation, Modern Indie / Neo-City Pop), Street Dance Freestyle (Breaking Breakbeat, Popping G-Funk Bounce, Locking Funk Pocket), Classical & Odd Meters (Classical Snare March, Chamber 6/8 Barcarolle, Minimalist 5/4 Pulse, 3/4 Waltz, 6/8 Ballad, 5/4, 7/8, Eastern Pulse), Pop & Rock, 808 & Club, Acoustic Folk, and Jazz & Latin styles.
-- **Mood Beat Roller (Random Beat by Mood)**: Roll an instant playable groove tailored to 6 moods—Random (all 42 grooves), Street Dance Freestyle (auto-fill enabled), Late Night, Feel Good, High Energy, and Classical—with natural sweet-spot BPM variation, recent-roll anti-repeat memory, and desktop shortcut `R`.
-- **10 Studio & Electronic Drum Kits**: Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, and Eastern Perc (0 ms parallel glue bus, kick mono-choke, electronic hats, open-hat & 32nd-note hat rolls, plus 25 phase-aligned VCSL CC0 acoustic samples).
-- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 beat pulse stage (tap 4 beats anywhere on stage for Tap Tempo) with a switch to an editable 16-step 4-track velocity grid (Kick, Snare, Hi-Hat, Rim — Rest · Ghost · Medium · Accent).
+- **42 Modern, Street-Dance Freestyle & Classical Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five / Minimalist Pulse), and 7/8 (Prog) across Modern Hot (Synth-Pop / Nu-Disco, Modern Pop Stomp, UK Garage 2-Step, Jersey Club Bounce, Afrobeats / Amapiano, Liquid DnB, Alt-R&B Trap, J-Pop Driving Syncopation, Modern Indie), Street-Dance Freestyle (Breaking Breakbeat, Popping / G-Funk Bounce, Locking Funk Pocket), Classical & Chamber (Classical Snare March, Chamber 6/8 Barcarolle, Minimalist 5/4 Pulse), Pop & Rock, 808 & Club, Acoustic Folk, and Jazz & Latin styles.
+- **10 Studio & Electronic Drum Kits**: Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, and Eastern Perc (0 ms parallel glue bus, kick mono-choke, electronic hats, open-hat & 32nd-note hat rolls, plus 25 phase-aligned VCSL CC0 acoustic samples) with optional Kit Lock across groove changes.
+- **6 Mood-Based Random Beat Rolls**: One-tap Random, Street-Dance Freestyle, Late Night Chill, Feel Good Groove, High Energy, and Classical Focus rolls (shortcut `R`) for instant freestyle dance, jamming, or songwriting inspiration without repeating recent grooves.
+- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 strike-locked beat stage (tap 4 beats anywhere on stage for Tap Tempo) with a switch to an editable 4-track step grid (Kick, Snare, Hi-Hat, Rim — Rest · Ghost · Medium · Accent).
 - **5 Cross-Polarity Themes**: Calfskin Studio, Field 808, Blue Note, Studio Green, and Warm Tube—automatically following your active kit and groove (with late-night darkroom protection) or manually chosen.
 - **7-Inch Vinyl Groove Card & Sharing**: Export any groove (including your custom step edits) as a 1:1 or 9:16 7-inch vinyl center-label PNG rendered locally in your browser, or copy a compact shareable URL.
 - **Follow Any Song Workflow**: Optional Background Audio Mix, imported backing track player with Pitch Lock + Low-Cut + Mute Track toggle, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.
@@ -33,5 +33,6 @@
 ## Technical & Privacy Notes
 
 - Runs entirely client-side in your browser; no audio uploads, no login, no cookies.
-- Sitemap: [https://ohwhatif.com/nodrummer/sitemap.xml](https://ohwhatif.com/nodrummer/sitemap.xml)
+- App Sitemap: [https://ohwhatif.com/nodrummer/sitemap.xml](https://ohwhatif.com/nodrummer/sitemap.xml)
+- Drum Guides Sitemap: [https://ohwhatif.com/sitemap-drum-beats.xml](https://ohwhatif.com/sitemap-drum-beats.xml)
 - Studio Index: [https://ohwhatif.com/llms.txt](https://ohwhatif.com/llms.txt)

@@ -294,16 +294,16 @@ function renderPresetPage(p, g, kitMeta, grooveCount, lang, allPages) {
   <link rel="alternate" hreflang="en" href="${urlEn}">
   <link rel="alternate" hreflang="zh-Hant" href="${urlZh}">
   <link rel="alternate" hreflang="x-default" href="${urlEn}">
-  <link rel="icon" type="image/svg+xml" href="/nodrummer/favicon.svg?v=36.0">
+  <link rel="icon" type="image/svg+xml" href="/nodrummer/favicon.svg?v=40.0">
   <meta property="og:type" content="website">
   <meta property="og:title" content="${esc(isEn ? p.enTitle : p.zhTitle)}">
   <meta property="og:description" content="${esc(isEn ? p.enLead : p.zhLead)}">
   <meta property="og:url" content="${selfUrl}">
-  <meta property="og:image" content="${SITE}/nodrummer/og-image.png?v=36.0">
+  <meta property="og:image" content="${SITE}/nodrummer/og-image.png?v=40.0">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="${SITE}/nodrummer/og-image.png?v=36.0">
+  <meta name="twitter:image" content="${SITE}/nodrummer/og-image.png?v=40.0">
   <link rel="stylesheet" href="/aurora-pages.css">
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
@@ -338,7 +338,7 @@ function renderPresetPage(p, g, kitMeta, grooveCount, lang, allPages) {
         <h2>${isEn ? 'Good To Know Before You Play' : '適合怎麼用・幾個實話提醒'}</h2>
         <p><strong>${isEn ? 'Best for:' : '最適合：'}</strong> ${esc(isEn ? p.enUse : p.zhUse)}</p>
         <ul>
-          <li><strong>${isEn ? 'Play right away—beat detection loads on demand:' : '立即演奏，不需等待下載：'}</strong> ${isEn ? 'Play, Tap Tempo (T), Blind Beat, and Pitch Run work immediately. Offline beat-detection models (~15 MB cached locally) only download when you tap Listen & Sync or Import Audio.' : '播放鼓組、敲拍測速（T）、盲拍挑戰與音準闖關皆可立即使用；離線節拍偵測引擎僅在您點選「聽音對拍」或「匯入音檔」時才會按需快取至瀏覽器。'}</li>
+          <li><strong>${isEn ? 'Play right away—beat detection loads on demand:' : '立即演奏，不需等待下載：'}</strong> ${isEn ? 'Play, Tap Tempo (T), Mood Randomizer (R), and 16-step editing work immediately. Offline beat-detection models (~15 MB cached locally) only download when you tap Listen & Sync or Import Audio.' : '播放鼓組、敲拍測速（T）、心情隨機抽拍（R）與 16 步進編鼓皆可立即使用；離線節拍偵測引擎僅在您點選「聽音對拍」或「匯入音檔」時才會按需快取至瀏覽器。'}</li>
           <li><strong>${isEn ? 'Bluetooth headphones tip:' : '藍牙耳機提醒：'}</strong> ${isEn ? 'Bluetooth adds 150–250 ms of lag. Use speakers or wired headphones for live mic tracking, or run Latency → Tap Cal (5s) for tighter Bluetooth sync.' : 'AirPods 等藍牙耳機有 150–250ms 硬體延遲；即時聽音對拍建議用喇叭或有線耳機，或用控台的「延遲校準 → 聽拍校準」花 5 秒校準。'}</li>
           <li><strong>${isEn ? 'Free-tempo (rubato) songs:' : '自由速度先不硬配鼓：'}</strong> ${isEn ? 'On rubato ballads where a rigid drum grid would fight your phrasing, Pocket Drummer holds back instead of guessing wildly—tap 4 beats anytime to set the tempo yourself.' : '遇到速度收放很自由的抒情段落，無法穩定鎖定拍點時會先暫停自動配鼓以免干擾演奏；直接敲拍 4 下就能自己定速。'}</li>
         </ul>
@@ -373,18 +373,16 @@ function buildNodrummerLlms(grooveCount, kitCount) {
   ).join('\n');
   return `# Pocket Drummer (NoDrummer｜鼓手沒來)
 
-> Free offline session drummer and dual-mode music challenge hub by OhWhatIf. Runs locally in your browser on phone, tablet, and desktop—no audio uploads, no cookies, no login.
+> Free offline session drummer by OhWhatIf. Runs locally in your browser on phone, tablet, and desktop—no audio uploads, no cookies, no login.
 
 ## Live App & Core Capabilities
 
 - **Live App**: [https://ohwhatif.com/nodrummer/](https://ohwhatif.com/nodrummer/)
 - **On-Demand Offline Beat Detection**: Runs ONNX WASM Beat This! (MIT) + BeatNet (CC BY 4.0) + hybrid PBFDAF/Wiener acoustic echo cancellation locally inside your browser—loaded only when you start Listen & Sync or Import Audio, and microphone audio never leaves your device.
-- **${grooveCount} Modern & Studio Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five), and 7/8 (Prog) across Modern Hot (Synth-Pop / Nu-Disco, Modern Pop Stomp, UK Garage 2-Step, Jersey Club Bounce, Afrobeats / Amapiano, Liquid DnB, Alt-R&B Trap, J-Pop Driving Syncopation, Modern Indie / Neo-City Pop), Pop & Rock, 808 & Club, Acoustic Folk, Jazz & Latin, and Eastern/Odd-Meter styles.
-- **${kitCount} Studio & Electronic Drum Kits**: Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, and Eastern Perc (0 ms parallel glue bus, kick mono-choke, electronic hats, open-hat & 32nd-note hat rolls, plus 25 phase-aligned VCSL CC0 acoustic samples).
-- **Dual-Mode Challenge Hub (Blind Beat & Pitch Run)**:
-  - **Blind Beat**: 4-phase internal-clock rhythm challenge with Bar-2 automatic Bluetooth/device latency anchoring, silent blackout bars, and Bar-5 Reveal Drop.
-  - **Pitch Run**: Real-time YIN vocal pitch obstacle course (1-second personal base-pitch calibration, 6 progressive stages + Daily + Endless warmup, plus Touch Practice fallback for quiet spaces or in-app browsers), with 9:16 & 1:1 result cards.
-- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 beat pulse stage (tap 4 beats anywhere on stage for Tap Tempo) with a switch to an editable 4-track step grid (Kick, Snare, Hi-Hat, Rim — Rest · Ghost · Medium · Accent).
+- **${grooveCount} Modern, Street-Dance Freestyle & Classical Grooves**: Covers 4/4, 3/4, 6/8, 5/4 (Take Five / Minimalist Pulse), and 7/8 (Prog) across Modern Hot (Synth-Pop / Nu-Disco, Modern Pop Stomp, UK Garage 2-Step, Jersey Club Bounce, Afrobeats / Amapiano, Liquid DnB, Alt-R&B Trap, J-Pop Driving Syncopation, Modern Indie), Street-Dance Freestyle (Breaking Breakbeat, Popping / G-Funk Bounce, Locking Funk Pocket), Classical & Chamber (Classical Snare March, Chamber 6/8 Barcarolle, Minimalist 5/4 Pulse), Pop & Rock, 808 & Club, Acoustic Folk, and Jazz & Latin styles.
+- **${kitCount} Studio & Electronic Drum Kits**: Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, and Eastern Perc (0 ms parallel glue bus, kick mono-choke, electronic hats, open-hat & 32nd-note hat rolls, plus 25 phase-aligned VCSL CC0 acoustic samples) with optional Kit Lock across groove changes.
+- **6 Mood-Based Random Beat Rolls**: One-tap Random, Street-Dance Freestyle, Late Night Chill, Feel Good Groove, High Energy, and Classical Focus rolls (shortcut \`R\`) for instant freestyle dance, jamming, or songwriting inspiration without repeating recent grooves.
+- **Feel & Grid Stage Modes**: Defaults to an intuitive 1-2-3-4 strike-locked beat stage (tap 4 beats anywhere on stage for Tap Tempo) with a switch to an editable 4-track step grid (Kick, Snare, Hi-Hat, Rim — Rest · Ghost · Medium · Accent).
 - **5 Cross-Polarity Themes**: Calfskin Studio, Field 808, Blue Note, Studio Green, and Warm Tube—automatically following your active kit and groove (with late-night darkroom protection) or manually chosen.
 - **7-Inch Vinyl Groove Card & Sharing**: Export any groove (including your custom step edits) as a 1:1 or 9:16 7-inch vinyl center-label PNG rendered locally in your browser, or copy a compact shareable URL.
 - **Follow Any Song Workflow**: Optional Background Audio Mix, imported backing track player with Pitch Lock + Low-Cut + Mute Track toggle, and Desktop Chromium direct Tab Audio follow so drums keep playing even when you pause the original song.
@@ -397,7 +395,8 @@ ${llmsLines}
 ## Technical & Privacy Notes
 
 - Runs entirely client-side in your browser; no audio uploads, no login, no cookies.
-- Sitemap: [https://ohwhatif.com/nodrummer/sitemap.xml](https://ohwhatif.com/nodrummer/sitemap.xml)
+- App Sitemap: [https://ohwhatif.com/nodrummer/sitemap.xml](https://ohwhatif.com/nodrummer/sitemap.xml)
+- Drum Guides Sitemap: [https://ohwhatif.com/sitemap-drum-beats.xml](https://ohwhatif.com/sitemap-drum-beats.xml)
 - Studio Index: [https://ohwhatif.com/llms.txt](https://ohwhatif.com/llms.txt)
 `;
 }
@@ -439,7 +438,7 @@ async function run() {
   }
 
   // Always refresh nodrummer/llms.txt alongside the 24 live preset pages
-  const nodrummerLlms = buildNodrummerLlms(grooveCount || 36, kitCount);
+  const nodrummerLlms = buildNodrummerLlms(grooveCount || 42, kitCount);
   fs.writeFileSync(path.join(ROOT, 'nodrummer', 'llms.txt'), nodrummerLlms, 'utf8');
   console.log('[build-nodrummer-seo] Refreshed nodrummer/llms.txt.');
 
@@ -468,7 +467,20 @@ async function run() {
     fs.writeFileSync(ndHtmlPath, nextNdHtml, 'utf8');
   }
 
-  // 3. Generate dedicated nodrummer/sitemap.xml (25 URLs with hreflang, independent of 3-hourly Aurora workflow!)
+  // 3a. Generate strictly path-scoped nodrummer/sitemap.xml (only /nodrummer/ URLs)
+  const nodrummerSitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${APP_URL}</loc>
+    <lastmod>${isoDate}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+</urlset>
+`;
+  fs.writeFileSync(path.join(ROOT, 'nodrummer', 'sitemap.xml'), nodrummerSitemap, 'utf8');
+
+  // 3b. Generate root-scoped sitemap-drum-beats.xml (24 EN/ZH /drum-beats/ URLs with hreflang)
   const presetBlocks = PRESET_PAGES.flatMap(p => {
     const enU = `${SITE}/drum-beats/${p.slug}/`;
     const zhU = `${SITE}/zh/drum-beats/${p.slug}/`;
@@ -494,21 +506,15 @@ async function run() {
     ];
   }).join('\n');
 
-  const nodrummerSitemap = `<?xml version="1.0" encoding="UTF-8"?>
+  const drumBeatsSitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url>
-    <loc>${APP_URL}</loc>
-    <lastmod>${isoDate}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
-  </url>
 ${presetBlocks}
 </urlset>
 `;
-  fs.writeFileSync(path.join(ROOT, 'nodrummer', 'sitemap.xml'), nodrummerSitemap, 'utf8');
+  fs.writeFileSync(path.join(ROOT, 'sitemap-drum-beats.xml'), drumBeatsSitemap, 'utf8');
 
-  // 4. Register nodrummer/sitemap.xml inside top-level sitemap.xml
+  // 4. Register all 4 properly scoped sitemaps inside top-level sitemap.xml
   const sitemapIndexPath = path.join(ROOT, 'sitemap.xml');
   const sitemapIndex = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -524,10 +530,14 @@ ${presetBlocks}
     <loc>${SITE}/nodrummer/sitemap.xml</loc>
     <lastmod>${isoDate}</lastmod>
   </sitemap>
+  <sitemap>
+    <loc>${SITE}/sitemap-drum-beats.xml</loc>
+    <lastmod>${isoDate}</lastmod>
+  </sitemap>
 </sitemapindex>
 `;
   fs.writeFileSync(sitemapIndexPath, sitemapIndex, 'utf8');
-  console.log('[build-nodrummer-seo] Wrote nodrummer/sitemap.xml (25 URLs) and sitemap.xml.');
+  console.log('[build-nodrummer-seo] Wrote nodrummer/sitemap.xml (1 URL), sitemap-drum-beats.xml (24 URLs), and sitemap.xml.');
 
   if (pingIndexNow) {
     const urls = [

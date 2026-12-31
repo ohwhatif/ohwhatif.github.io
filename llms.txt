@@ -1,11 +1,11 @@
 # OhWhatIf
 
-> Wind it twice. Let it drift. (轉兩圈，放它自己飄。) OhWhatIf is an independent digital studio collecting everyday "what if" observations and turning them into quiet, ad-free, zero-cookie web tools.
+> OhWhatIf is an independent web studio building precision, ad-free, zero-cookie web applications that run directly in the browser. Its two flagship live products are **Nordic Aurora Radar** (real-time aurora forecast combining MET Norway 2.5 km layered cloud cover, 14 NOAA SWPC solar wind feeds, and live airport METAR laser ceilometers) and **Pocket Drummer (NoDrummer)** (offline session drummer with 42 modern, street-dance freestyle & classical grooves, 10 drum kits, mood-based random beat roller, and local browser AI beat detection).
 
 ## Live Projects & Real-Time Feeds
 
 - [Nordic Aurora Radar｜極光即時雷達](https://ohwhatif.com/nordic-aurora-radar/): Free, open-source real-time aurora forecast radar (PWA) combining MET Norway (Yr.no) 2.5 km layered clouds, 14 NOAA SWPC live solar wind feeds, live airport METAR laser ceilometers, NASA JPL DE441-verified astronomy, and a 360° clear-sky driving radar.
-- [Pocket Drummer (NoDrummer)｜離線即時鼓組伴奏](https://ohwhatif.com/nodrummer/): Free offline session drummer and dual-mode music challenge hub (PWA for phone, tablet, and desktop) running directly in your browser with on-demand Beat This! ONNX + BeatNet beat detection, acoustic echo cancellation, 36 modern & studio grooves (including Nu-Disco, UKG 2-Step, Jersey Club, Amapiano, Liquid DnB, Alt-R&B Trap, 3/4, 6/8, 5/4, 7/8), 10 drum kits (Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, Eastern Perc), Blind Beat & Pitch Run challenges, 5 cross-polarity themes, 7-inch Vinyl Groove Card PNG export, background music mixing, backing track sync, and GM `.MID`/`.WAV` export. Audio stays on your device.
+- [Pocket Drummer (NoDrummer)｜離線即時隨身鼓手](https://ohwhatif.com/nodrummer/): Free offline session drummer (PWA for phone, tablet, and desktop) running locally in your browser with on-demand Beat This! ONNX + BeatNet beat detection, acoustic echo cancellation, 42 modern, street-dance freestyle, classical & studio grooves (Nu-Disco, UKG 2-Step, Jersey Club, Amapiano, Liquid DnB, Alt-R&B Trap, Breaking Breakbeat, Popping, Locking, Classical March, 6/8 Barcarolle, 5/4, 7/8), 10 drum kits (Modern Pop, Club / UKG, Indie Dry, 808 Kit, Studio Kit, Vintage Tape, Arena Rock, Cajon, Brushes, Eastern Perc), 6 mood-based random beat rolls, 5 cross-polarity themes, 7-inch Vinyl Groove Card PNG export, background music mixing, backing track sync, and GM `.MID`/`.WAV` export. Audio stays on your device.
 - [Pocket Drummer LLM Reference (`nodrummer/llms.txt`)](https://ohwhatif.com/nodrummer/llms.txt): Complete Pocket Drummer technical and drum-preset reference for AI search engines.
 - [Aurora Forecast Tonight — Live 15-City Ranking (EN)](https://ohwhatif.com/aurora-tonight/): Auto-updated every 3 hours with live NOAA Kp, solar wind Bz, layered cloud cover, and ranked best viewing cities tonight.
 - [今晚極光預報即時總覽 — 15 城晴空與 Kp 排行 (繁體中文)](https://ohwhatif.com/zh/aurora-tonight/): 每 3 小時自動更新的全球 15 座極光熱點即時排行與晴空結論。
@@ -58,10 +58,11 @@
 ## Site Index & Machine-Readable Files
 
 - [Studio Home](https://ohwhatif.com/): Bilingual (Traditional Chinese / English) homepage with Wind-Up Cloud sky experience and per-project origin notes.
-- [Sitemap Index](https://ohwhatif.com/sitemap.xml): Top-level XML sitemap index covering the studio root, Nordic Aurora Radar, and Pocket Drummer.
+- [Sitemap Index](https://ohwhatif.com/sitemap.xml): Top-level XML sitemap index covering the studio root, Nordic Aurora Radar, Pocket Drummer, and drum preset guides.
 - [Home Sitemap](https://ohwhatif.com/sitemap-home.xml): XML sitemap for the studio homepage and live aurora hubs.
 - [Nordic Aurora Radar Sitemap](https://ohwhatif.com/nordic-aurora-radar/sitemap.xml): XML sitemap for Nordic Aurora Radar and all 15 destination guides.
-- [Pocket Drummer Sitemap](https://ohwhatif.com/nodrummer/sitemap.xml): XML sitemap for Pocket Drummer and all 24 EN/ZH drum preset pages.
+- [Pocket Drummer App Sitemap](https://ohwhatif.com/nodrummer/sitemap.xml): XML sitemap for the Pocket Drummer web application.
+- [Drum Beat Guides Sitemap](https://ohwhatif.com/sitemap-drum-beats.xml): Root-scoped XML sitemap for all 24 EN/ZH drum preset & BPM detector guides.
 - [Nordic Aurora Radar `llms.txt`](https://ohwhatif.com/nordic-aurora-radar/llms.txt): Project-level LLM overview.
 - [Pocket Drummer `llms.txt`](https://ohwhatif.com/nodrummer/llms.txt): Project-level LLM overview.
 
