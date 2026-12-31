@@ -42,6 +42,7 @@
     "warm-rnb-pocket": "electro",
     "modern-trap-808": "electro",
     "lofi-boombap": "electro",
+    "midnight-rain-lofi": "electro",
     /* Street Dance Freestyle */
     "bboy-breakbeat": "freestyle",
     "popping-gfunk": "freestyle",
@@ -59,6 +60,7 @@
     "reggaeton-dembow": "jazzlatin",
     "reggae-onedrop": "jazzlatin",
     /* Classical & Odd Meters */
+    "classical-nocturne-34": "classical",
     "classical-march": "classical",
     "chamber-barcarolle-68": "classical",
     "minimalist-pulse-54": "classical",
@@ -79,8 +81,10 @@
     "ukg-2step":             ["electro", "freestyle"],
     "afro-amapiano":         ["electro", "freestyle"],
     "lofi-boombap":          ["electro", "freestyle"],
+    "midnight-rain-lofi":    ["electro", "acoustic"],
     "kpop-house-2step":      ["poprock", "freestyle"],
     "city-pop-funk":         ["poprock", "freestyle"],
+    "classical-nocturne-34": ["classical"],
     "classical-march":       ["classical"],
     "chamber-barcarolle-68": ["classical"],
     "minimalist-pulse-54":   ["classical"],
@@ -137,16 +141,20 @@
       zh: "深夜放空",
       en: "Late Night",
       grooves: [
-        "lofi-boombap",
-        "warm-rnb-pocket",
-        "taipei-indie-groove",
-        "alt-rnb-trap",
+        "midnight-rain-lofi",
         "quiet-ballad",
-        "bossa-breeze",
-        "jazz-ride-swing",
-        "chamber-barcarolle-68"
+        "chamber-barcarolle-68",
+        "classical-nocturne-34",
+        "lofi-boombap",
+        "warm-rnb-pocket"
       ],
-      enableAutoFill: false
+      section: "verse",
+      enableAutoFill: false,
+      disableAutoFill: true,
+      bpmRange: [56, 74],
+      jitterMax: 2,
+      dynamicsScale: 0.72,
+      preferredKits: ["tape", "brush"]
     },
     {
       id: "groove",
@@ -160,6 +168,8 @@
         "latin-samba-groove",
         "acoustic-shuffle",
         "campfire-folk",
+        "bossa-breeze",
+        "taipei-indie-groove",
         "locking-funk"
       ],
       enableAutoFill: false
@@ -187,16 +197,19 @@
       zh: "古典專注",
       en: "Classical",
       grooves: [
-        "classical-march",
+        "classical-nocturne-34",
         "chamber-barcarolle-68",
         "minimalist-pulse-54",
-        "waltz-34",
-        "slow-68",
-        "take-five-54",
-        "prog-pulse-78",
-        "zen-minimal-pulse"
+        "zen-minimal-pulse",
+        "quiet-ballad"
       ],
-      enableAutoFill: false
+      section: "verse",
+      enableAutoFill: false,
+      disableAutoFill: true,
+      bpmRange: [50, 70],
+      jitterMax: 2,
+      dynamicsScale: 0.66,
+      preferredKits: ["brush", "zen"]
     }
   ];
 

@@ -3,7 +3,7 @@
   "name": "Pocket Drummer｜鼓手沒來",
   "short_name": "Pocket Drummer",
   "lang": "zh-Hant",
-  "description": "敲四下，它就跟上你。免登入、全程本機運算的離線隨身鼓手：支援即時節拍偵測與回音消除、心情隨機抽拍、16 步進力度編鼓、伴奏同步與 MIDI/WAV 匯出，內建 42 組現代、街舞 Freestyle、古典器樂與經典節奏型及 10 套鼓組音色。",
+  "description": "敲四下，它就跟上你。免登入、全程本機運算的離線隨身鼓手：支援即時節拍偵測與回音消除、心情隨機抽拍、16 步進力度編鼓、伴奏同步與 MIDI/WAV 匯出，內建 44 組現代、街舞 Freestyle、深夜 Lo-Fi、古典器樂與經典節奏型及 10 套鼓組音色。",
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",

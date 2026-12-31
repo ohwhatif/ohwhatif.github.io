@@ -82,6 +82,7 @@
     this.section = "verse";  /* verse | chorus */
     this.topperMode = false; /* Percussion-only overlay for songs that already have full drums */
     this.autoFillEnabled = true; /* Human 8-bar natural phrasing & soft fill */
+    this.dynamicsScale = 1.0; /* Mood-level velocity restraint (0.45..1.0) for calm/classical play */
     this.fillPending = false;
     this.fillActive = false;
     this.fillAtHalfBar = false;
@@ -1847,11 +1848,15 @@
     var tSnare = Math.max(now + 0.002, time + snareOff);
     var tHat = Math.max(now + 0.002, time + hatOff);
 
+    var dyn = (typeof this.dynamicsScale === "number" && isFinite(this.dynamicsScale))
+      ? clamp(this.dynamicsScale, 0.45, 1.0)
+      : 1.0;
+
     var vCrash = 0;
     if (stepIndex === 0 && this.crashOnNextOne) {
       this.crashOnNextOne = false;
       var gentle = Boolean(GENTLE_GROOVES[g.id]);
-      vCrash = (gentle ? 0.38 : 0.76) * (this.topperMode ? 0.45 : 1.0);
+      vCrash = (gentle ? 0.38 : 0.76) * (this.topperMode ? 0.45 : 1.0) * dyn;
       this.triggerCrash(tKick, vCrash);
     }
 
@@ -1885,6 +1890,14 @@
 
     if (this.breakMuted) {
       vKick = 0; vSnare = 0; vHat = 0; vRim = 0; vTom = 0;
+    }
+
+    if (dyn < 0.999) {
+      vKick *= dyn;
+      vSnare *= dyn;
+      vHat *= dyn;
+      vRim *= dyn;
+      vTom *= dyn;
     }
 
     var jitK = this.strictGrid ? 1.0 : (0.95 + Math.random() * 0.09);
@@ -2249,6 +2262,15 @@
     this.autoFillEnabled = Boolean(enabled);
   };
 
+  PocketDrumEngine.prototype.setDynamicsScale = function (scale) {
+    var v = Number(scale);
+    if (!isFinite(v)) {
+      this.dynamicsScale = 1.0;
+      return;
+    }
+    this.dynamicsScale = clamp(v, 0.45, 1.0);
+  };
+
   /* v36.0 strict mathematical grid (0ms random jitter & 0ms snare lag for Blind Beat accuracy) */
   PocketDrumEngine.prototype.setStrictGrid = function (enabled) {
     this.strictGrid = Boolean(enabled);
@@ -2266,6 +2288,7 @@
       roomScale: this.roomScale,
       subHPF: this.outputHighpassHz,
       autoFillEnabled: this.autoFillEnabled,
+      dynamicsScale: this.dynamicsScale,
       topperMode: this.topperMode,
       countInEnabled: this.countInEnabled,
       userSwing: this.userSwing,
@@ -2300,6 +2323,7 @@
     if (typeof snap.roomScale === "number" && isFinite(snap.roomScale)) this.setRoomAmount(snap.roomScale);
     if (typeof snap.subHPF === "number" && isFinite(snap.subHPF)) this.setOutputHighpass(snap.subHPF);
     if (typeof snap.autoFillEnabled === "boolean") this.setAutoFill(snap.autoFillEnabled);
+    if (typeof snap.dynamicsScale === "number" && isFinite(snap.dynamicsScale)) this.setDynamicsScale(snap.dynamicsScale);
     if (typeof snap.topperMode === "boolean") this.setTopperMode(snap.topperMode);
     if (typeof snap.countInEnabled === "boolean") this.setCountIn(snap.countInEnabled);
     if (snap.userSwing !== undefined) this.setSwing(snap.userSwing);
@@ -2816,6 +2840,7 @@
     temp.setSection(this.section);
     temp.setTopperMode(this.topperMode);
     temp.setAutoFill(false);
+    temp.setDynamicsScale(this.dynamicsScale);
     temp.setSwing(this.userSwing);
     temp.setRoomAmount(this.roomScale);
     temp.voiceGains = Object.assign({}, this.voiceGains);

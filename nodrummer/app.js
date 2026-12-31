@@ -1,5 +1,5 @@
 /* ============================================================================
- * Pocket Drummer — Main Application Controller (v40.0)
+ * Pocket Drummer — Main Application Controller (v40.1)
  * ============================================================================
  * Architecture (clean, single-responsibility modules):
  *   - storage-share.js  : APP_VERSION, validated localStorage & share URLs
@@ -22,7 +22,7 @@
   "use strict";
 
   var STORAGE = window.PocketStorage || {};
-  var APP_VER = STORAGE.APP_VERSION || "40.0";
+  var APP_VER = STORAGE.APP_VERSION || "40.1";
   var WORKLET_URL = "./mic-worklet.js?v=" + APP_VER;
   var SYNC_WORKER_URL = "./sync-worker.js?v=" + APP_VER;
   var NEURAL_WORKER_URL = "./neural-worker.js?v=" + APP_VER;
@@ -1116,6 +1116,9 @@
     if (isUserAction !== false && !isRestoringState) {
       trackMetricOnce("nd/act/section_switch");
       if (liveSync) liveSync.markManualSectionHold();
+      if (section === "chorus" && typeof engine.setDynamicsScale === "function") {
+        engine.setDynamicsScale(1.0);
+      }
     }
     engine.setSection(section);
     var pads = document.querySelectorAll("[data-section]");
@@ -1241,6 +1244,7 @@
 
         btn.addEventListener("click", function () {
           stopActiveListeningOrCal();
+          if (typeof engine.setDynamicsScale === "function") engine.setDynamicsScale(1.0);
           applySmartGrooveBpm(g, true);
           selectGroove(g, !kitLocked);
           if (!engine.isPlaying) {
@@ -1360,15 +1364,35 @@
       (chosen.meter && chosen.meter !== "4/4") ||
       grooveMatchesCategory(chosen, "classical")
     );
-    var jitterMax = isOddOrClassical ? 2 : 4;
+    var jitterMax = (typeof mood.jitterMax === "number" && isFinite(mood.jitterMax))
+      ? mood.jitterMax
+      : (isOddOrClassical ? 2 : 4);
     var baseBpm = (typeof chosen.defaultBpm === "number" && isFinite(chosen.defaultBpm))
       ? chosen.defaultBpm
       : (Array.isArray(chosen.bpmRange) && chosen.bpmRange.length >= 2
         ? Math.round(0.5 * (chosen.bpmRange[0] + chosen.bpmRange[1]))
         : 112);
-    var delta = Math.floor(Math.random() * (jitterMax * 2 + 1)) - jitterMax;
     var loBpm = (Array.isArray(chosen.bpmRange) && typeof chosen.bpmRange[0] === "number") ? chosen.bpmRange[0] : 40;
     var hiBpm = (Array.isArray(chosen.bpmRange) && typeof chosen.bpmRange[1] === "number") ? chosen.bpmRange[1] : 220;
+    if (Array.isArray(mood.bpmRange) && mood.bpmRange.length >= 2) {
+      var mLo = Number(mood.bpmRange[0]);
+      var mHi = Number(mood.bpmRange[1]);
+      if (isFinite(mLo) && isFinite(mHi) && mLo <= mHi) {
+        var interLo = Math.max(loBpm, mLo);
+        var interHi = Math.min(hiBpm, mHi);
+        if (interLo <= interHi) {
+          loBpm = interLo;
+          hiBpm = interHi;
+        } else {
+          loBpm = mLo;
+          hiBpm = mHi;
+        }
+        if (baseBpm < loBpm || baseBpm > hiBpm) {
+          baseBpm = Math.round(loBpm + (hiBpm - loBpm) * 0.55);
+        }
+      }
+    }
+    var delta = Math.floor(Math.random() * (jitterMax * 2 + 1)) - jitterMax;
     var targetBpm = Math.max(loBpm, Math.min(hiBpm, Math.round(baseBpm + delta)));
 
     refineGen += 1;
@@ -1383,11 +1407,28 @@
     if (isLiveFollowing && liveSync && engine.ctx) {
       liveSync.notifyExternalReset(engine.ctx.currentTime, { clearUserOffset: true });
     }
-    if (mood.enableAutoFill && !engine.autoFillEnabled) {
+    if (mood.section === "verse" || mood.section === "chorus") {
+      setSectionUI(mood.section, false);
+    }
+    if (mood.disableAutoFill) {
+      if (engine.autoFillEnabled) setAutoFillUI(false, false);
+      engine.fillPending = false;
+      engine.fillActive = false;
+      engine.fillAtHalfBar = false;
+      engine.crashOnNextOne = false;
+    } else if (mood.enableAutoFill && !engine.autoFillEnabled) {
       setAutoFillUI(true, false);
+    }
+    if (typeof engine.setDynamicsScale === "function") {
+      engine.setDynamicsScale(typeof mood.dynamicsScale === "number" ? mood.dynamicsScale : 1.0);
     }
     engine.setBpm(targetBpm, { foldOctave: false });
     selectGroove(chosen, !kitLocked);
+    if (!kitLocked && Array.isArray(mood.preferredKits) && mood.preferredKits.length > 0) {
+      if (mood.preferredKits.indexOf(engine.kit) === -1) {
+        setKitUI(mood.preferredKits[0], false);
+      }
+    }
     if (!engine.isPlaying) {
       startPlaybackWithBacking({ leadSec: 0.03, allowCountIn: false });
     }
@@ -1472,6 +1513,7 @@
           refineGen += 1;
           hideAbstainCard();
           stopActiveListeningOrCal();
+          if (typeof engine.setDynamicsScale === "function") engine.setDynamicsScale(1.0);
           applySmartGrooveBpm(g, false);
           selectGroove(g, !kitLocked);
           if (!engine.isPlaying) {
