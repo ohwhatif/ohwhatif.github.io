@@ -1,10 +1,10 @@
 /* ============================================================================
- * Pocket Drummer — Offline-First Service Worker (v40.0)
+ * Pocket Drummer — Offline-First Service Worker (v40.1)
  * ============================================================================
  * Strategy:
  *   - App shell (HTML/CSS/JS/icons/manifest): network-first for HTML navigations
  *     so new deployments arrive immediately online; cache-first for versioned
- *     assets (?v=40.0) with strict HTTP 200 caching (never 206 Partial Content!).
+ *     assets (?v=40.1) with strict HTTP 200 caching (never 206 Partial Content!).
  *   - Heavy immutable assets (./models/, ./vendor/ort-wasm*, ./samples/):
  *     cache-first in versioned `pd-assets-v40.0` bucket so updated phase-aligned
  *     CC0 WAVs and on-demand neural weights cache cleanly once requested.
@@ -15,7 +15,7 @@
  * ============================================================================ */
 "use strict";
 
-var VER = "40.0";
+var VER = "40.1";
 var ASSET_VER = "40.0";
 var SHELL_CACHE = "pd-shell-v" + VER;
 var ASSET_CACHE = "pd-assets-v" + ASSET_VER;

@@ -1,8 +1,8 @@
 /* ============================================================================
- * PocketStorage — Last-Session Persistence & Share URLs (v40.0)
+ * PocketStorage — Last-Session Persistence & Share URLs (v40.1)
  * ============================================================================
  * Single source of truth for:
- *   - APP_VERSION ("40.0") propagated to scripts, workers, and AudioWorklet
+ *   - APP_VERSION ("40.1") propagated to scripts, workers, and AudioWorklet
  *   - Debounced `pd_last_state_v1` auto-save & validated restore on reload
  *   - Strict numeric validation (`isNum`, never coercing `null`/`""` to `0`!)
  *   - Compact validated URL share encoder/decoder (?g=&bpm=&k=&t=&s=&sw=&e=)
@@ -11,7 +11,7 @@
 (function (global) {
   "use strict";
 
-  var APP_VERSION = "40.0";
+  var APP_VERSION = "40.1";
   var LAST_STATE_KEY = "pd_last_state_v1";
   var SHARE_BASE = "https://ohwhatif.com/nodrummer/";
   var VALID_KITS = {

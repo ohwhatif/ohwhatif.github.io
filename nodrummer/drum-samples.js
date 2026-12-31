@@ -1,7 +1,7 @@
 /* ============================================================================
  * PocketDrumSamples — Kit Constants, Procedural Beds & 25 CC0 Hybrid Samples
  * ============================================================================
- * Studio-grade modern & acoustic drum palette (v40.0, 42 grooves):
+ * Studio-grade modern & acoustic drum palette (v40.1, 44 grooves):
  *   - 10 loudness-matched kits (±1.5 dB RMS):
  *       * 3 new flagship modern kits: modern-pop, club, indie
  *       * 7 upgraded classic & specialty kits: 808, folk, tape, arena, cajon, brush, zen
@@ -18,7 +18,7 @@
 (function (global) {
   "use strict";
 
-  /* Micro-timing pocket & phrasing sets across all 42 grooves (v40.0) */
+  /* Micro-timing pocket & phrasing sets across all 44 grooves (v40.1) */
   var GENTLE_GROOVES = {
     "quiet-ballad": true,
     "bossa-breeze": true,
@@ -29,7 +29,9 @@
     "take-five-54": true,
     "classical-march": true,
     "chamber-barcarolle-68": true,
-    "minimalist-pulse-54": true
+    "minimalist-pulse-54": true,
+    "classical-nocturne-34": true,
+    "midnight-rain-lofi": true
   };
 
   var PUSH_HAT_GROOVES = {
@@ -57,6 +59,7 @@
     "alt-rnb-trap": true,
     "taipei-indie-groove": true,
     "lofi-boombap": true,
+    "midnight-rain-lofi": true,
     "warm-rnb-pocket": true,
     "reggae-onedrop": true,
     "modern-trap-808": true,
